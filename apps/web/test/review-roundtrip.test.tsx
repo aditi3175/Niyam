@@ -112,16 +112,16 @@ describe('review screen round trip', () => {
     assert.ok(!html.includes(NOT_GRANTED_LINE), 'the guarantee line is never shown over a refused batch');
   });
 
-  test('full addresses on this screen, with the characters that differ from the look-alike highlighted', () => {
+  test('full addresses on this screen: the start and end shared with the look-alike highlighted, the middle dimmed', () => {
     const rb = fixtures.find((f) => f.file === 'base-real-lookalike.json')!.rb;
     const html = renderToStaticMarkup(<ReviewScreen rb={rb} explorer={EXPLORER} />);
     const payee = rb.payees.find((p) => p.included)!.subject;
     const z = rb.hazards.find((h) => h.verdict === 'planted')!;
     const m = html.match(new RegExp(`<code class="full-addr">((?:(?!</code>).)*)</code>`, 'g'))!.find((c) => c.replace(/<[^>]+>/g, '').toLowerCase().includes(payee.toLowerCase().slice(2)))!;
     assert.ok(m, 'the payee is rendered in full');
-    const marked = [...m.matchAll(/<mark>(.)<\/mark>/g)].length;
-    const differing = [...payee].filter((c, i) => i >= 2 && c.toLowerCase() !== z.poison![i]!.toLowerCase()).length;
-    assert.equal(marked, differing, 'exactly the characters that differ from the look-alike are marked');
+    const marks = [...m.matchAll(/<mark class="same">([^<]*)<\/mark>/g)].map((x) => x[1]);
+    assert.deepEqual(marks, [payee.slice(0, 2 + z.sharedPrefix), payee.slice(42 - z.sharedSuffix)], 'the shared start and end are highlighted');
+    assert.match(m, new RegExp(`<span class="differ">${payee.slice(2 + z.sharedPrefix, 42 - z.sharedSuffix)}</span>`), 'the differing middle is dimmed');
     assert.ok(!html.includes('…'), 'no shortened address on the review screen');
   });
 

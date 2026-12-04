@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import type { Rulebook } from '@niyam/author';
 import { RulebookView } from './rulebook-view';
@@ -57,12 +57,13 @@ export async function runScan(address: string, network: string, opts: { fetch?: 
   }
 }
 
-export function ScanErrorBox({ error }: { error: ScanError }) {
+export function ScanErrorBox({ error, onRetry }: { error: ScanError; onRetry?: () => void }) {
   return (
-    <div id="scan-error" role="alert" className="error-box">
+    <div id="scan-error" role="alert" className="error-box scan-error">
       <p><strong>{error.coverageError ? 'Coverage error — no partial rulebook is shown.' : 'Scan failed.'}</strong> {error.error}</p>
-      {error.gaps?.length ? <ul>{error.gaps.map((g, i) => <li key={i}>{g.source}: blocks {g.fromBlock.toLocaleString()}–{g.toBlock.toLocaleString()} — {g.reason}</li>)}</ul> : null}
+      {error.gaps?.length ? <ul>{error.gaps.map((g, i) => <li key={i}>{g.source}: blocks {g.fromBlock.toLocaleString('en-US')}–{g.toBlock.toLocaleString('en-US')} — {g.reason}</li>)}</ul> : null}
       {error.hint ? <p>{EXAMPLES_HINT}</p> : null}
+      {onRetry && error.hint ? <button type="button" className="primary" onClick={onRetry}>Try again</button> : null}
     </div>
   );
 }
@@ -71,7 +72,15 @@ export function ScanErrorBox({ error }: { error: ScanError }) {
  * The scan, the rulebook and the review. With `provision`, the provisioning flow follows the review (/provision);
  * otherwise the review ends with a link there carrying the same address or example.
  */
-export function ScanForm({ networks, provision = false, initialAddress = '', initialExample }: { networks: Net[]; provision?: boolean; initialAddress?: string; initialExample?: string }) {
+export function ScanForm({ networks, provision = false, initialAddress = '', initialExample, hero, heroArt, afterHero }: {
+  networks: Net[]; provision?: boolean; initialAddress?: string; initialExample?: string;
+  /** Home only: the form sits in the hero's right column, under this copy, beside the नियम wordmark. */
+  hero?: ReactNode;
+  /** Home only: the picture under the wordmark. */
+  heroArt?: ReactNode;
+  /** Home only: rendered between the hero and the result (the proven cards). */
+  afterHero?: ReactNode;
+}) {
   const first = initialExample ? EXAMPLES.find((x) => x.id === initialExample) ?? null : null;
   const [address, setAddress] = useState(ADDRESS_RE.test(initialAddress) ? initialAddress : '');
   const [network, setNetwork] = useState(networks[0]?.key ?? 'base');
@@ -82,6 +91,16 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
   const [error, setError] = useState<ScanError | null>(null);
   const [choice, setChoice] = useState<ReviewChoice | null>(null);
   const inflight = useRef<AbortController | null>(null);
+  const resultRef = useRef<HTMLDivElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const shown = result ? `${result.subject}:${result.tipBlock}` : error ? 'error' : '';
+
+  // On the home page the result renders right under the hero: bring it into view when one arrives.
+  useEffect(() => {
+    if (!hero || !shown) return;
+    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    resultRef.current?.scrollIntoView?.({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+  }, [hero, shown]);
 
   useEffect(() => {
     if (!busy) return;
@@ -116,41 +135,70 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
   const net = networks.find((n) => n.key === (result?.network ?? network)) ?? networks[0]!;
   const scanNet = networks.find((n) => n.key === network)?.name ?? 'Base';
 
-  return (
-    <section>
-      <form onSubmit={onSubmit} className="scan">
+  const controls = (
+    <>
+      <form ref={formRef} onSubmit={onSubmit} className="scan">
         <label htmlFor="address" className="sr-only">Address</label>
-        <input id="address" name="address" placeholder="0x… any address, including your own" value={address} onChange={(e) => setAddress(e.target.value)}
+        <input id="address" name="address" placeholder="0x… paste an address" value={address} onChange={(e) => setAddress(e.target.value)}
           autoComplete="off" spellCheck={false} aria-invalid={error && !result ? true : undefined} aria-describedby={error ? 'scan-error' : undefined} />
         <label htmlFor="network" className="sr-only">Network</label>
         <select id="network" value={network} onChange={(e) => setNetwork(e.target.value)} disabled={busy}>
           {networks.map((n) => <option key={n.key} value={n.key}>{n.name}</option>)}
         </select>
-        <button type="submit" disabled={busy} aria-disabled={busy}>{busy ? 'Reading…' : 'Read the rulebook'}</button>
+        <button type="submit" disabled={busy} aria-disabled={busy}>{busy ? 'Reading…' : hero ? 'Write my niyam' : 'Read the rulebook'}</button>
       </form>
 
       <div className="examples" aria-label="Pre-scanned examples">
-        <p className="muted small">Or try an example (pre-scanned, loads instantly, no live call):</p>
-        {EXAMPLES.map((x) => (
-          <button key={x.id} type="button" className="example" data-example={x.id} onClick={() => showExample(x)} aria-pressed={example?.id === x.id}>
-            <strong>{x.label}</strong> <code>{short(x.rulebook.subject)}</code>
-            <span className="muted small"> {x.blurb}</span>
-          </button>
-        ))}
+        <p className="muted small">No address handy? Try a pre-scanned one, it loads instantly:</p>
+        <div className="chips">
+          {EXAMPLES.map((x) => (
+            <button key={x.id} type="button" className="example" data-example={x.id} onClick={() => showExample(x)} aria-pressed={example?.id === x.id} data-tip={x.blurb}>
+              <strong>{x.label}</strong> <code>{short(x.rulebook.subject)}</code>
+            </button>
+          ))}
+        </div>
       </div>
+    </>
+  );
 
-      {busy && <p className="muted" aria-live="polite" data-progress>Reading full history from {scanNet}… {elapsed}s, large histories take up to ~45s.</p>}
-      {error && <ScanErrorBox error={error} />}
-      {example && <p className="notice" data-example-stamp>Example, not a live scan: <code>{short(example.rulebook.subject)}</code> {exampleStamp(example)}.</p>}
-      {result && <RulebookView rb={result} explorer={net.explorer} cache={result.cache} />}
-      {result && <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} />}
-      {result && provision && choice && <ProvisionFlow key={result.subject} choice={choice} network="base-sepolia" />}
-      {result && !provision ? (
-        <p className="notice small">
-          Want these rules on your own accounts?{' '}
-          <Link href={example ? `/provision?example=${example.id}` : `/provision?address=${result.subject}`}>Provision them from this rulebook →</Link>
-        </p>
-      ) : null}
+  return (
+    <section>
+      {hero ? (
+        <header className="hero">
+          <div className="hero-art">
+            <p className="wordmark" lang="hi" aria-hidden="true">नियम</p>
+            {heroArt}
+          </div>
+          <div className="hero-copy">{hero}<div data-reveal style={{ ['--d' as string]: 3 }}>{controls}</div></div>
+        </header>
+      ) : controls}
+
+      <div ref={resultRef} className="result-anchor">
+        {busy && <p className="muted" aria-live="polite" data-progress>Reading full history from {scanNet}… {elapsed}s, large histories take up to ~45s.</p>}
+        {error && <ScanErrorBox error={error} onRetry={() => formRef.current?.requestSubmit()} />}
+        {example && <p className="notice" data-example-stamp>Example, not a live scan: <code>{short(example.rulebook.subject)}</code> {exampleStamp(example)}.</p>}
+        {result && provision ? (
+          // /provision: what was read on the left, minting it on the right, side by side
+          <div className="prov-split">
+            <div className="prov-split-read">
+              <RulebookView rb={result} explorer={net.explorer} cache={result.cache} />
+              <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} />
+            </div>
+            <div className="prov-split-mint">
+              {choice ? <ProvisionFlow key={result.subject} choice={choice} network="base-sepolia" /> : null}
+            </div>
+          </div>
+        ) : null}
+        {result && !provision && <RulebookView rb={result} explorer={net.explorer} cache={result.cache} />}
+        {result && !provision && <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} />}
+        {result && !provision ? (
+          <div className="next-step">
+            <p>Want these rules on your own accounts?</p>
+            <Link className="btn primary" href={example ? `/provision?example=${example.id}` : `/provision?address=${result.subject}`}>Provision them from this rulebook →</Link>
+          </div>
+        ) : null}
+      </div>
+      {afterHero}
     </section>
   );
 }

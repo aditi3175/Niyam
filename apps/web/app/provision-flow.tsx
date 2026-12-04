@@ -89,10 +89,10 @@ export function ProvisionFlow({ choice, network }: { choice: ReviewChoice; netwo
     <section className="review" aria-labelledby="prov-h">
       <h2 id="prov-h">Provision: mint and protect your two accounts</h2>
       <p className="muted small">
-        Mints on {net.name} ({net.chainId}), Niyam&apos;s deployment network, whatever network the history above came from. Your wallet becomes the owner of both accounts (self-owner mint) and signs every batch shown above.
+        Mints on {net.name} ({net.chainId}), Niyam&apos;s deployment network, whatever network the history above came from. Your wallet becomes the owner of both accounts (self-owner mint) and signs every batch in the review.
         Niyam holds no key. Each account&apos;s broadcaster submits what you signed; for the Vault, use a second device or a second person.
       </p>
-      {!ready ? <p className="warn">Nothing to provision yet: the review above must offer batches for both accounts.</p> : null}
+      {!ready ? <p className="warn">Nothing to provision yet: the review must offer batches for both accounts.</p> : null}
       <ol className="prov-steps">
         {step(1, 'Connect the owner wallet', owner
           ? <p>Owner: <code title={owner}>{short(owner)}</code></p>

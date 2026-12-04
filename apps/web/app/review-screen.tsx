@@ -6,6 +6,8 @@ import {
   encodeRulebook, reviewBatches, EncodeRefused, NOT_GRANTED_LINE, TARGET_CAVEAT, signatureOf,
   type Encoded, type Review, type ReviewItem, type Profile,
 } from '@niyam/encoder';
+import { AddrDiff, closest } from './addr-diff';
+import { clean } from './format';
 
 const day = (s: number) => (s ? new Date(s * 1000).toISOString().slice(0, 10) : '—');
 const lc = (s: string) => s.toLowerCase();
@@ -26,17 +28,15 @@ function partnersOf(rb: Rulebook): Partners {
 }
 
 /**
- * A full address (this screen only: it is where the owner checks what they sign), with every character that differs
- * from any look-alike of it highlighted. The shortened form hides exactly the part that tells them apart.
+ * A full address (this screen only: it is where the owner checks what they sign). If it has a look-alike in the
+ * history, the same rule as the look-alike cards: matching start and end highlighted, differing middle dimmed.
  */
 export function FullAddr({ a, partners, explorer }: { a: string; partners: Partners; explorer?: string }) {
-  const others = partners.get(lc(a)) ?? [];
-  const chars = [...a].map((ch, i) => (i >= 2 && others.some((o) => lc(o[i] ?? '') !== lc(ch)) ? <mark key={i}>{ch}</mark> : ch));
-  const code = <code className="full-addr">{chars}</code>;
+  const code = <code className="full-addr"><AddrDiff a={a} other={closest(a, partners.get(lc(a)) ?? [])} /></code>;
   return explorer ? <a href={`${explorer}/address/${a}`} target="_blank" rel="noreferrer">{code}</a> : code;
 }
 function Text({ s, partners }: { s: string; partners: Partners }) {
-  const parts = s.split(/(0x[0-9a-fA-F]{40})(?![0-9a-fA-F])/g);
+  const parts = clean(s).split(/(0x[0-9a-fA-F]{40})(?![0-9a-fA-F])/g);
   return <>{parts.map((p, i) => (i % 2 ? <FullAddr key={i} a={p} partners={partners} /> : p))}</>;
 }
 
@@ -79,8 +79,8 @@ export function ReviewScreen({ rb, explorer, initialTicked = [], initialVaultPay
         Each account gets a guard config batch and a role config batch. The <strong>owner signs</strong> each one and that
         account&apos;s <strong>broadcaster submits</strong> it (the Vault&apos;s from a second device or a second person); Niyam holds
         neither key. Submit every guard batch before any role batch. Rule changes take effect immediately, with no waiting period.
-        Addresses are shown in full here: compare every character, and look hardest at the <mark>highlighted</mark> ones, which
-        differ from a look-alike in your history.
+        Addresses are shown in full here: compare every character. Where an address has a look-alike in your history, the
+        matching start and end are <mark className="same">highlighted</mark> and the middle, where they differ, is <span className="differ">dimmed</span>.
       </p>
 
       <h3>Vault — payees only, every payment waits one day</h3>
@@ -173,7 +173,7 @@ export function BatchDiff({ review, rules, explorer, partners }: { review: Revie
           <h4>{review.profile === 'vault' ? 'Vault' : 'Spend'} {b.kind === 'guard' ? 'guard config batch' : 'role config batch'}{b.parts > 1 ? ` ${b.part} of ${b.parts}` : ''}</h4>
           <p className="muted small">
             Runs <code>{b.kind === 'guard' ? 'executeGuardConfigBatch' : 'executeRoleConfigBatch'}</code> (<code>{b.executionSelector}</code>) inside the account,
-            via <code>{b.handlerSelector}</code>. Inner gas {Number(b.innerGas).toLocaleString()}; transaction gas limit {Number(b.outerGas).toLocaleString()}.
+            via <code>{b.handlerSelector}</code>. Inner gas {Number(b.innerGas).toLocaleString('en-US')}; transaction gas limit {Number(b.outerGas).toLocaleString('en-US')}.
           </p>
           <ol>{b.items.map((i) => <Line key={`${b.id}#${i.index}`} i={i} profile={review.profile} review={review} rules={rules} explorer={explorer} partners={partners} />)}</ol>
         </div>

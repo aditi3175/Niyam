@@ -2,6 +2,8 @@
 
 import { Fragment } from 'react';
 import type { Hazard, Risk, Rule, Rulebook } from '@niyam/author';
+import { AddrDiff } from './addr-diff';
+import { clean } from './format';
 
 /** Same rule as mostlyTokens in @niyam/author (kept here so no server code enters the client bundle). */
 const mostlyTokens = (r: Rule) => { const e = r.assets?.find((a) => a.asset === 'ETH')?.count ?? 0; return r.evidence.occurrences - e > e; };
@@ -20,7 +22,7 @@ const SELECTOR_NAMES: Record<string, string> = {
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 /** Full addresses never appear on the page: every 40-hex address inside generated text is shortened. */
-const shorten = (text: string) => text.replace(/0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/g, short);
+const shorten = (text: string) => clean(text).replace(/0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/g, short);
 const day = (s: number) => (s ? new Date(s * 1000).toISOString().slice(0, 10) : '—');
 function units(v: string | undefined, decimals = 18, max = 6): string {
   if (!v) return '0';
@@ -59,18 +61,18 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
         <li><strong>{rb.payees.filter((p) => !p.included).length + rb.targets.filter((t) => !t.included).length}</strong>held back</li>
         <li className={planted ? 'hot' : undefined}><strong>{planted}</strong>planted look-alike{planted === 1 ? '' : 's'}</li>
         <li><strong>{rb.risks.length}</strong>risk{rb.risks.length === 1 ? '' : 's'}</li>
-        <li>blocks 0–{rb.coverage.toBlock.toLocaleString()}</li>
+        <li>blocks 0–{rb.coverage.toBlock.toLocaleString('en-US')}</li>
       </ul>
 
 
       {rb.blocked.length ? (
           <div className="error-box" role="alert">
             {rb.blocked.map((b, i) => <p key={i}><strong>{shorten(b)}</strong></p>)}
-            <ul>{rb.coverage.gaps.map((g, i) => <li key={i}>{g.source}: blocks {g.fromBlock.toLocaleString()}–{g.toBlock.toLocaleString()} — {shorten(g.reason)}</li>)}</ul>
+            <ul>{rb.coverage.gaps.map((g, i) => <li key={i}>{g.source}: blocks {g.fromBlock.toLocaleString('en-US')}–{g.toBlock.toLocaleString('en-US')} — {shorten(g.reason)}</li>)}</ul>
           </div>
         ) : null}
 
-      <Section title="Look-alikes" sub="Pairs already in this history that share their first and last characters. The matching start and end are highlighted; the middle, where they differ, is dimmed. A planted look-alike is never proposed.">
+      <Section title="Look-alikes" sub="Pairs already in this history that share their first and last characters. A planted look-alike is never proposed.">
         {rb.hazards.length ? <LookalikeCards hazards={rb.hazards} payees={rb.payees} explorer={explorer} /> : <p className="muted">No look-alike pairs.</p>}
       </Section>
 
@@ -81,7 +83,7 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
             {r.planted?.map((x) => (
               <p key={x.address} className="planted">A look-alike of this address, <Addr a={x.address} explorer={explorer} />, was planted in your history on {day(x.firstSeen)}, tx <Txs hashes={[x.tx]} explorer={explorer} />. It is excluded.</p>
             ))}
-            {mostlyTokens(r) ? <p className="scope-note">Whitelisted for ETH payments via Niyam. Token payments to this address are not enforced (see README scope).</p> : null}
+            {mostlyTokens(r) ? <p className="scope-note">Whitelisted for ETH payments via Niyam. Token payments to this address are not enforced.</p> : null}
           </>} />
       </Section>
 
@@ -118,8 +120,8 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
 
       <section className="coverage rb-section" aria-label="Coverage">
         <p>
-          <strong>Coverage:</strong> blocks 0–{rb.coverage.toBlock.toLocaleString()} ({rb.stats.transfers.toLocaleString()} transfers, {rb.stats.calls.toLocaleString()} contract calls, {rb.stats.approvals} live approvals).
-          {cache?.hit ? <> Served from cache: no activity between block {cache.coveredBlock.toLocaleString()} and {cache.checkedBlock.toLocaleString()}.</> : null}
+          <strong>Coverage:</strong> blocks 0–{rb.coverage.toBlock.toLocaleString('en-US')} ({rb.stats.transfers.toLocaleString('en-US')} transfers, {rb.stats.calls.toLocaleString('en-US')} contract calls, {rb.stats.approvals} live approvals).
+          {cache?.hit ? <> Served from cache: no activity between block {cache.coveredBlock.toLocaleString('en-US')} and {cache.checkedBlock.toLocaleString('en-US')}.</> : null}
         </p>
         {rb.blocked.length ? <p className="warn">Incomplete: see the coverage error above.</p> : <p className="ok">Complete: every source covered the full range.</p>}
         <ul className="notes">{rb.coverage.notes.map((n, i) => <li key={i}>{shorten(n)}</li>)}</ul>
@@ -171,7 +173,7 @@ function RiskList({ risks, explorer }: { risks: Risk[]; explorer: string }) {
 }
 
 const VERDICT: Record<Hazard['verdict'], string> = {
-  planted: 'planted: you never signed anything to one side',
+  planted: 'planted look-alike',
   'paid-both': 'you may have paid a look-alike',
   unclear: 'held back',
 };
@@ -193,7 +195,7 @@ function LookalikeCards({ hazards, payees, explorer }: { hazards: Hazard[]; paye
               <span className={`tag verdict-${z.verdict}`}>{VERDICT[z.verdict]}</span>
               <span className="muted">{z.severity} · {z.sharedPrefix} leading + {z.sharedSuffix} trailing characters shared</span>
             </header>
-            <p className="caption">Same start, same end. That&apos;s all most people check.</p>
+            <p className="caption">Highlighted: the matching start and end, all most people check. Dimmed: the middle, where they differ.</p>
             {sides.map((a) => {
               const other = a === sides[0] ? sides[1]! : sides[0]!;
               const sd = z.signed[a];
@@ -224,15 +226,4 @@ function LookalikeCards({ hazards, payees, explorer }: { hazards: Hazard[]; paye
       {hazards.length > shown.length ? <p className="muted small">{hazards.length - shown.length} more pairs not shown.</p> : null}
     </>
   );
-}
-
-/**
- * The full address as a person glances at it: the leading and trailing characters it shares with `other` are
- * highlighted (what gets checked), the middle where they differ is dimmed.
- */
-function AddrDiff({ a, other }: { a: string; other: string }) {
-  const x = a.slice(2).toLowerCase(), y = other.slice(2).toLowerCase();
-  let p = 0; while (p < 40 && x[p] === y[p]) p++;
-  let q = 0; while (q < 40 - p && x[39 - q] === y[39 - q]) q++;
-  return <><mark className="same">{a.slice(0, 2 + p)}</mark><span className="differ">{a.slice(2 + p, 42 - q)}</span><mark className="same">{a.slice(42 - q)}</mark></>;
 }

@@ -21,3 +21,9 @@ export interface ProofData {
 }
 
 export const PROOF = raw as unknown as ProofData;
+
+/** Attempts the account itself refused (a revert), across every group but setup. Home and /proof both show this. */
+export const REFUSED_ATTEMPTS = PROOF.groups
+  .filter((g) => g.id !== 'other')
+  .flatMap((g) => g.rows)
+  .filter((r) => r.ok && !r.actual.startsWith('not run') && /^reverted/.test(r.actual)).length;
