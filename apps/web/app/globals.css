@@ -89,3 +89,12 @@ mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: in
 .batch ol li { margin: 0.4rem 0; }
 .hazard-notes { margin: 0.2rem 0 0 1rem; font-size: 0.9rem; }
 .weak li { margin: 0.5rem 0; }
+
+.prov-steps { padding-left: 1.2rem; }
+.prov-steps > li { margin: 0.8rem 0; }
+.prov-steps h4 { margin: 0 0 0.3rem; }
+.roles-form label { display: block; margin: 0.25rem 0; }
+.prov-sign { margin: 0.3rem 0; }
+.ok { color: #1a7f37; }
+.full-addr { word-break: break-all; }
+.full-addr mark { background: #ffd33d; color: inherit; font-weight: 700; }

@@ -3,8 +3,8 @@ import type { Hazard, Rule, Rulebook } from '@niyam/author';
 import type { Encoded, EncodedBatch } from './encode';
 import { operationNameOf } from './encode';
 import {
-  FORBIDDEN_SELECTORS, GC, GC_OPS, GRANTS, GuardConfigActionType, NIYAM_PAY_OPERATION, NIYAM_PAY_SELECTOR, NIYAM_PAY_SIGNATURE,
-  RBAC, RBAC_OPS, ROLES, RoleConfigActionType, SUPPORTED_ACTIONS, SYSTEM_SELECTORS, TX_ACTION_NAMES, lc,
+  FORBIDDEN_SELECTORS, GC, GC_OPS, PROFILES, GuardConfigActionType, NIYAM_PAY_OPERATION, NIYAM_PAY_SELECTOR, NIYAM_PAY_SIGNATURE,
+  RBAC, RBAC_OPS, ROLES, RoleConfigActionType, SYSTEM_SELECTORS, TX_ACTION_NAMES, lc,
 } from './constants';
 import { nameOf, signatureOf } from './signatures';
 
@@ -31,6 +31,9 @@ export interface ReviewBatch {
 }
 
 export interface Review {
+  profile: 'vault' | 'spend';
+  /** True when a contract target is in the batches: the target caveat must be shown beside it. */
+  hasTargets: boolean;
   /** False if any action in any batch could not be explained: the batches must not be offered (§8 invariant 4). */
   offerable: boolean;
   refusals: string[];
@@ -56,6 +59,9 @@ const decodeActions = (params: Hex) =>
 export function reviewBatches(enc: Encoded, rb: Rulebook): Review {
   const refusals: string[] = [];
   const refuse = (m: string) => refusals.push(m);
+  const P = PROFILES[enc.profile];
+  if (!P) return { profile: enc.profile, hasTargets: false, offerable: false, refusals: [`Unknown account profile ${String(enc.profile)}.`], batches: [], sentences: {}, hazardsFor: {}, grantedSelectors: [], noForbiddenGrant: false };
+  const supportedNames = P.supported.map((x) => TX_ACTION_NAMES[x]!).join(' + ');
   const rules = new Map<string, Rule>([...rb.payees, ...rb.targets].map((r) => [r.id, r]));
   const approved = new Set(enc.approved);
   const approvedRules = [...approved].map((id) => rules.get(id)).filter((r): r is Rule => !!r);
@@ -91,11 +97,12 @@ export function reviewBatches(enc: Encoded, rb: Rulebook): Review {
         if (!approvedSelectors.has(selector)) fail(`registers ${signature}, which no approved rule needs.`);
         if (selector === lc(NIYAM_PAY_SELECTOR) ? signature !== NIYAM_PAY_SIGNATURE || operation !== NIYAM_PAY_OPERATION : signatureOf(selector) !== signature || operation !== operationNameOf(selector)) fail(`registration of ${signature} is not in Niyam's form.`);
         if (FORBIDDEN_SELECTORS[selector] || SYSTEM_SELECTORS[selector]) fail(`registers a forbidden or system selector ${selector}.`);
-        if (acts.length !== SUPPORTED_ACTIONS.length || acts.some((x, i) => x !== SUPPORTED_ACTIONS[i])) fail(`supported actions [${actionNames.join(', ')}] are not exactly owner-sign + broadcaster-execute.`);
+        if (acts.length !== P.supported.length || acts.some((x, i) => x !== P.supported[i])) fail(`supported actions [${actionNames.join(', ')}] are not exactly ${supportedNames} for the ${enc.profile} account.`);
         items.push({ batch: id, index, kind: 'register', selector, signature, operation, actions: actionNames });
+        const how = enc.profile === 'vault' ? 'requested by the owner, approved by the owner after the time lock, cancellable by the owner' : 'signed by the owner and submitted by the broadcaster, with no wait';
         sentences[key] = selector === lc(NIYAM_PAY_SELECTOR)
-          ? `Register niyamPay() — the only way this account pays ETH — signed by the owner and submitted by the broadcaster.`
-          : `Register ${nameOf(signature)} (${selector}) so the account can call it, signed by the owner and submitted by the broadcaster.`;
+          ? `Register niyamPay() — the only way this account pays ETH — ${how}.`
+          : `Register ${nameOf(signature)} (${selector}) so the account can call it, ${how}.`;
       } else if (b.kind === 'guard' && a.actionType === GuardConfigActionType.ADD_TARGET_TO_WHITELIST) {
         const [sel, target] = decodeAbiParameters(parseAbiParameters('bytes4, address'), a.data) as [Hex, Hex];
         const selector = lc(sel) as Hex;
@@ -118,12 +125,16 @@ export function reviewBatches(enc: Encoded, rb: Rulebook): Review {
         if (FORBIDDEN_SELECTORS[selector]) fail(`grants ${FORBIDDEN_SELECTORS[selector]}.`);
         if (SYSTEM_SELECTORS[selector]) fail(`grants the account's own ${SYSTEM_SELECTORS[selector]} (a gate).`);
         if (!approvedSelectors.has(selector)) fail(`grants ${selector}, which no approved rule needs.`);
-        if (bits !== 1 << GRANTS[role]) fail(`grants ${role} [${actions.join(', ')}], not exactly ${TX_ACTION_NAMES[GRANTS[role]]}.`);
+        const want = P.grants[role];
+        if (want === undefined) fail(`grants ${role} on the ${enc.profile} account, which gets no grant there.`);
+        else if (bits !== want) fail(`grants ${role} [${actions.join(', ')}], not exactly what the ${enc.profile} account needs.`);
         if (handlers.length !== 1 || handlers[0] !== selector) fail(`handler list [${handlers.join(', ')}] is not the selector itself.`);
         granted.add(selector);
         items.push({ batch: id, index, kind: 'grant', role, selector, actions, handlers });
         const what = selector === lc(NIYAM_PAY_SELECTOR) ? 'niyamPay (ETH payments to the listed payees)' : `${nameOf(signatureOf(selector) ?? selector)} (${selector})`;
-        sentences[key] = role === 'OWNER' ? `The owner may sign ${what}.` : `The broadcaster may submit ${what} that the owner signed.`;
+        sentences[key] = enc.profile === 'vault'
+          ? `The owner may request ${what}, approve it once the one-day time lock has passed, and cancel it while it waits.`
+          : role === 'OWNER' ? `The owner may sign ${what}.` : `The broadcaster may submit ${what} that the owner signed.`;
       } else {
         fail(`action type ${a.actionType} in a ${b.kind} batch is not one Niyam encodes (register, whitelist, grant).`);
       }
@@ -136,7 +147,8 @@ export function reviewBatches(enc: Encoded, rb: Rulebook): Review {
     const sel = r.kind === 'payee' ? lc(NIYAM_PAY_SELECTOR) : lc(r.selector!);
     if (!whitelisted.has(lc(r.subject))) refuse(`Approved rule ${r.id} is not whitelisted by any batch.`);
     const roles = batches.flatMap((b) => b.items).filter((i) => i.kind === 'grant' && i.selector === sel).map((i) => (i as { role: string }).role);
-    if (!roles.includes('OWNER') || !roles.includes('BROADCASTER')) refuse(`Approved rule ${r.id}: ${sel} is not granted to both OWNER and BROADCASTER.`);
+    const need = (Object.keys(P.grants) as ('OWNER' | 'BROADCASTER')[]);
+    if (!need.every((x) => roles.includes(x))) refuse(`Approved rule ${r.id}: ${sel} is not granted to ${need.join(' and ')}.`);
   }
 
   const hazardsFor: Record<string, Hazard[]> = {};
@@ -146,7 +158,8 @@ export function reviewBatches(enc: Encoded, rb: Rulebook): Review {
   }
   const grantedSelectors = [...granted] as Hex[];
   const noForbiddenGrant = grantedSelectors.every((s) => !FORBIDDEN_SELECTORS[s] && !SYSTEM_SELECTORS[s]);
-  return { offerable: refusals.length === 0 && noForbiddenGrant, refusals, batches, sentences, hazardsFor, grantedSelectors, noForbiddenGrant };
+  const hasTargets = batches.some((b) => b.items.some((i) => i.kind === 'whitelist' && i.selector !== lc(NIYAM_PAY_SELECTOR)));
+  return { profile: enc.profile, hasTargets, offerable: refusals.length === 0 && noForbiddenGrant, refusals, batches, sentences, hazardsFor, grantedSelectors, noForbiddenGrant };
 }
 
 function checkEnvelope(b: EncodedBatch, refuse: (m: string) => void) {

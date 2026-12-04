@@ -1,0 +1,42 @@
+{
+  "network": {
+    "key": "base",
+    "chainId": 8453,
+    "explorer": "https://basescan.org"
+  },
+  "startedAt": "2026-12-04T15:03:00.369Z",
+  "finishedAt": "2026-12-04T15:03:04.498Z",
+  "stoppedReason": "OWNER balance is below what this run needs. Nothing was sent.",
+  "packages": {
+    "sdk": "2.0.2",
+    "contracts": "2.0.0"
+  },
+  "roles": {
+    "OWNER": "0xeD0eaaebb65D359423d4117bD601112B5bBB8D12",
+    "GUARDIAN": "0x76F3B83F2a6B14864A34BD630D08713fa3d70090",
+    "VAULT_BROADCASTER": "0x36dcED39A3344c3f72b0ea580cFB6c0b41858c13",
+    "SPEND_BROADCASTER": "0x3840E9486877112b3A805931ebB601c71F53f7b4"
+  },
+  "historySource": "0xeD0eaaebb65D359423d4117bD601112B5bBB8D12",
+  "payWei": "100000000000000",
+  "vault": {},
+  "spend": {},
+  "clocks": {},
+  "payment": {},
+  "gasCalibration": [],
+  "preflight": {
+    "nominal": {
+      "gasPriceWei": "9982318",
+      "ownerWei": "0",
+      "ownerNeedsWei": "1833466141040153"
+    }
+  },
+  "steps": [
+    {
+      "id": "0-balance",
+      "title": "OWNER balance check",
+      "verdict": "FAIL",
+      "detail": "OWNER 0xeD0eaaebb65D359423d4117bD601112B5bBB8D12 has 0 ETH; this run needs ~0.001833466141040153 ETH on Base."
+    }
+  ]
+}

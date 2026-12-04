@@ -399,3 +399,66 @@ from the `TransactionEvent` log, not the receipt.
 - **Rehearsal note:** the first fork rehearsal gave config batches a 60,000-gas inner limit. `executeGuardConfigBatch`
   ran out of gas inside, yet the outer transaction succeeded with the record `FAILED`. That is FEEDBACK item 9 caught
   on our own mistake. Config batches now forward 1,500,000 gas.
+
+
+## 8. Provisioning rehearsal (Base Sepolia, 84532)
+
+`pnpm provision -- --bootstrap-payees` (scripts/provision.ts, 2026-12-04): self-owner mint of a Vault and a Spend
+account from the OWNER wallet, each account's guard and role batches from `@niyam/encoder`, signed by the owner in one
+package (sequential meta-tx nonces, EngineBlox.sol:1804, 1849) and submitted by that account's own broadcaster, then a
+read-back of every role, one allowed payment and two clocks. **23 steps, 0 FAIL.** Evidence:
+`docs/onchain/provision-84532-2026-12-04T15-05-04-158Z.json`. The history source was OWNER's own Sepolia history, made
+real first by `--bootstrap-payees` (OWNER paid two fresh EOAs twice each), because OWNER had no repeat payee.
+
+| Step | Result | Tx |
+| --- | --- | --- |
+| Mint Vault (broadcaster = VAULT_BROADCASTER, recovery = GUARDIAN, 86,400 s) | [`0xA6a3…7dA2`](https://sepolia.basescan.org/address/0xA6a3304f74D7b62B79b34353be84c099d65C7dA2) | [`0x4ab3…71e9`](https://sepolia.basescan.org/tx/0x4ab3a43c93e9e9239caab94d8e871d84bdb2bb67e20c85471838408b716671e9) |
+| Mint Spend (broadcaster = SPEND_BROADCASTER, recovery = GUARDIAN, 86,400 s) | [`0xAD67…CfB1`](https://sepolia.basescan.org/address/0xAD673a9bd9d1879f647cc2bfbBc21682713ECfB1) | [`0x503a…a0b5`](https://sepolia.basescan.org/tx/0x503a21b444758a6211ee7aa0b66ffcb3a906d28aa5e45d511486039bbb61a0b5) |
+| Vault guard batch: register niyamPay [time-delay request, approve, cancel] + 1 payee | `COMPLETED` | [`0x5b9e…71b7`](https://sepolia.basescan.org/tx/0x5b9e8120587d187c51e4a424cbbc6eca39643999c8b460be24de4368c3c671b7) |
+| Vault role batch: OWNER bitmap 7 on niyamPay | `COMPLETED` | [`0xc9b5…0aed`](https://sepolia.basescan.org/tx/0xc9b5b680a3aa24059509768ddafddc77a130255a0a1eff01e03899e9d7550aed) |
+| Spend guard batch: register niyamPay [sign, execute] + 4 payees | `COMPLETED` | [`0x6658…d13b`](https://sepolia.basescan.org/tx/0x6658bdc03095ae0cc1df0e2389e7704c27eb251bdf0abbd94c6332958bfdd13b) |
+| Spend role batch: OWNER sign, BROADCASTER execute on niyamPay | `COMPLETED` | [`0xc9a2…bc6b`](https://sepolia.basescan.org/tx/0xc9a2cde46d923bee7257f72df09a1dc638b99df2627978e4fc2c9e64e8e9bc6b) |
+| Read-back, both accounts | whitelists exact; Vault niyamPay bitmaps OWNER 7 / BROADCASTER none; Spend OWNER 8 / BROADCASTER 64; **no role holds native transfer, transfer, transferFrom or approve** | — |
+| Allowed: Spend niyamPay 0.0001 ETH → payee, owner-signed, Spend broadcaster submits | `COMPLETED`, payee +0.0001 ETH | [`0xf213…2d3a`](https://sepolia.basescan.org/tx/0xf2136bdeb712fc3c7d3f48d6aa3960d0840ba2090c48651be538ccad79682d3a) |
+| Clock 1: Vault time-locked niyamPay request (OWNER), txId 3 | `PENDING`, releaseTime 1796483141 (2026-12-05 15:05:41 UTC) | [`0xa3b8…82c7`](https://sepolia.basescan.org/tx/0xa3b8127e7c5e2fe609bc84e825fe48ce968216d983b0b3cc458cd8cbf54182c7) |
+| Clock 2: Vault guardian recovery request (GUARDIAN), txId 4 | `PENDING`, releaseTime 1796483143 (2026-12-05 15:05:43 UTC) | [`0x676f…bdfb`](https://sepolia.basescan.org/tx/0x676fbde47834368565a30fd3514e182525330371510e70196c74618ba239bdfb) |
+
+Clock 1 is approved by OWNER (`approveTimeLockExecution`) after its releaseTime, or cancelled by OWNER before. Clock 2,
+if approved (by OWNER or GUARDIAN), makes GUARDIAN the Vault's owner; GUARDIAN can cancel it.
+
+### 8.1 Gas: actual against Niyam's estimate
+
+An earlier run the same day (`docs/onchain/provision-84532-2026-12-04T15-01-35-693Z.json`, 29 steps, 0 FAIL, same
+path but each batch signed just before submission) also applied a realistically large batch: the active-trader
+fixture's Spend batch with **every weak payee and every contract target ticked**, to a separate calibration account
+[`0x78Be…9a53`](https://sepolia.basescan.org/address/0x78BeBAAE52D226De07b3c911f5CB1fb4cFD59a53). The estimate is the encoder's (base 200k + register 650k + whitelist
+120k + grant 360k per action); inner gas = max(1.5M, 1.5 × estimate); the transaction limit = inner + 800k. Gas used is the
+whole outer transaction (signature check, record, and the batch).
+
+| Batch | Actions | Estimate | Inner gas | Tx limit | **Gas used** | Used / estimate | Tx |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Vault guard | 2 | 970,000 | 1,500,000 | 2,300,000 | **1,260,935** | 1.30 | [`0xbdfd…5de3`](https://sepolia.basescan.org/tx/0xbdfdfee86515fbe902b31ac5ed60582bea23cbf926195da79eb4bc659dbe5de3) |
+| Vault role | 1 | 560,000 | 1,500,000 | 2,300,000 | **832,492** | 1.49 | [`0x34bf…1243`](https://sepolia.basescan.org/tx/0x34bf12d738e63930e957e42873f06b5e87e3d0a2042082d2dcab40e42ad51243) |
+| Spend guard | 3 | 1,090,000 | 1,635,000 | 2,435,000 | **1,428,033** | 1.31 | [`0xafac…dac5`](https://sepolia.basescan.org/tx/0xafacf01f70c7055e8ee214016b5b3bcc948d468c795ee5988fa4d09dc7f6dac5) |
+| Spend role | 2 | 920,000 | 1,500,000 | 2,300,000 | **1,216,205** | 1.32 | [`0x4002…d648`](https://sepolia.basescan.org/tx/0x400286e5b7c8698ef2580b6f56fd010bdae4fca2c5213c297907da842484d648) |
+| Large guard 1/2 | 29 | 8,980,000 | 13,470,000 | 14,270,000 | **10,403,330** | 1.16 | [`0x9c80…e8f1`](https://sepolia.basescan.org/tx/0x9c808649bc28c15fa8f050196f75bf130653dc92503bf3e2d77873fc13f6e8f1) |
+| Large guard 2/2 | 9 | 3,400,000 | 5,100,000 | 5,900,000 | **4,004,005** | 1.18 | [`0x5428…d6ee`](https://sepolia.basescan.org/tx/0x54286c783fee667d74ed2e650863a616928cc2c1a2a84f574e4e334f728bd6ee) |
+| Large role 1/2 | 24 | 8,840,000 | 13,260,000 | 14,060,000 | **9,650,068** | 1.09 | [`0x6b2f…9378`](https://sepolia.basescan.org/tx/0x6b2f90fe6ad98a2c16304110d9a68fb3f3e3caf3bc00aa339ac74f7149609378) |
+| Large role 2/2 | 4 | 1,640,000 | 2,460,000 | 3,260,000 | **1,982,097** | 1.21 | [`0xd7f5…a798`](https://sepolia.basescan.org/tx/0xd7f55dbdd71901d1a6f5ecc80c7f6249b882da63c90be3a8928139b081f3a798) |
+
+What this says:
+
+- **Every batch completed with room to spare.** The tightest was the 29-action guard part, at 73% of its transaction
+  limit (10.40M of 14.27M).
+- **The estimate alone would not be enough. The margin is what carries it.** Gas used exceeds the bare estimate on every
+  row: by about 0.3–0.5M of fixed overhead on small batches (signature check and record), and by 9–18% on large ones.
+  The marginal cost per grant, from the two large role parts, is (9,650,068 − 1,982,097) / 20 ≈ **383k against the
+  360k the encoder assumes**. The marginal cost per guard action (a mix of registers and whitelists) is
+  (10,403,330 − 4,004,005) / 20 ≈ 320k. The 1.5× inner margin and the 800k outer overhead absorb both. Do not cut the
+  margin below 1.3× without raising the per-grant figure.
+- **The split works.** The encoder splits a batch whose estimate passes 9M, so a fully ticked active trader becomes two
+  guard and two role transactions, each under 15M. Base mainnet runs only the small batches (`--large-batch` is refused
+  there).
+- **Mainnet:** not run. `pnpm provision -- --network base --confirm-mainnet` stopped at the balance check before
+  sending anything: OWNER holds 0 ETH on Base and the run needs ~0.0018 ETH at 0.00998 gwei
+  (`docs/onchain/provision-8453-2026-12-04T15-03-00-369Z.json`).

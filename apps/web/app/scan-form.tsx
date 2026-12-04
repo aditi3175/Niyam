@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from 'react';
 import type { Rulebook } from '@niyam/author';
 import { RulebookView } from './rulebook-view';
-import { ReviewScreen } from './review-screen';
+import { ReviewScreen, type ReviewChoice } from './review-screen';
+import { ProvisionFlow } from './provision-flow';
 
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 
@@ -17,6 +18,7 @@ export function ScanForm({ networks }: { networks: Net[] }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ScanResult | null>(null);
   const [error, setError] = useState<ScanError | null>(null);
+  const [choice, setChoice] = useState<ReviewChoice | null>(null);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -56,7 +58,8 @@ export function ScanForm({ networks }: { networks: Net[] }) {
         </div>
       )}
       {result && <RulebookView rb={result} explorer={net.explorer} cache={result.cache} />}
-      {result && <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} />}
+      {result && <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} />}
+      {result && choice && <ProvisionFlow key={`${result.subject}:${result.network}`} choice={choice} network={result.network} />}
     </section>
   );
 }

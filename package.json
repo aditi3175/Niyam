@@ -17,7 +17,9 @@
     "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
     "test": "tsx --test \"packages/*/test/*.test.ts\" && tsx --tsconfig apps/web/tsconfig.test.json --test \"apps/web/test/*.test.tsx\"",
     "record-fixture": "tsx scripts/record-fixture.ts",
-    "survey": "tsx scripts/poisoning-survey.ts"
+    "survey": "tsx scripts/poisoning-survey.ts",
+    "provision": "tsx scripts/provision.ts",
+    "submit-signed": "tsx scripts/submit-signed.ts"
   },
   "dependencies": {
     "@bloxchain/contracts": "catalog:",
@@ -25,7 +27,9 @@
     "@niyam/config": "workspace:*",
     "viem": "catalog:",
     "@niyam/reader": "workspace:*",
-    "@niyam/author": "workspace:*"
+    "@niyam/author": "workspace:*",
+    "@niyam/chain": "workspace:*",
+    "@niyam/encoder": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

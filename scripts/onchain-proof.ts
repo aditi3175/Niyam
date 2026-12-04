@@ -25,7 +25,6 @@ import {
   keccak256,
   toBytes,
   toFunctionSelector,
-  hashTypedData,
   formatEther,
   zeroAddress,
   type Address,
@@ -57,32 +56,25 @@ import {
   roleConfigBatchExecutionParams,
   updateRecoveryExecutionParams,
   updateTimeLockExecutionParams,
-  buildMetaTxTypedData,
-  readInnerOutcomes,
-  extractRevertData,
-  decodeRevert,
-  ALL_ERROR_ABI,
   type MetaTransaction,
 } from '@bloxchain/sdk';
 import { basicAccountAbi } from '@bloxchain/sdk/abi/BasicAccount';
 import { NETWORKS, rpcUrl, txUrl, addressUrl, VAULT_MIN_TIMELOCK_SEC, type NetworkConfig } from '@niyam/config';
+import { NIYAM_PAY_SIGNATURE, NIYAM_PAY_OPERATION } from '@niyam/encoder';
+import {
+  ROLES as R, GAS, META_TTL_SEC, SEND, NIYAM_PAY_SELECTOR, NIYAM_PAY_OP_TYPE, signMeta, signGuardActions, signRoleActions, submitBatch,
+  localSigner, innerOutcome as outcomeOf, decodeMinedRevert as decodeRevertAt, auditPermissions as audit, type NewMeta, type Ctx,
+} from '@niyam/chain';
 
 // ── constants ─────────────────────────────────────────────────────────────────────────────────────
-const NIYAM_PAY_SIGNATURE = 'niyamPay()';
-const NIYAM_PAY = toFunctionSelector(NIYAM_PAY_SIGNATURE);
-const NIYAM_PAY_OPERATION = 'NIYAM_PAY';
-const NIYAM_PAY_OP_TYPE = keccak256(toBytes(NIYAM_PAY_OPERATION));
+const NIYAM_PAY = NIYAM_PAY_SELECTOR;
 
 /**
- * Role hashes, computed here. @bloxchain/sdk 2.0.2's exported `ROLES` is double-encoded
- * (dist/types/lib.index.js:2-4 wraps viem keccak256, which already returns hex, in toHex), so its
+ * Role hashes, from @niyam/encoder (keccak256 of the names). @bloxchain/sdk 2.0.2's exported `ROLES` is
+ * double-encoded (dist/types/lib.index.js:2-4 wraps viem keccak256, which already returns hex, in toHex), so its
  * values are 66-byte hex strings that match no role on-chain. See FEEDBACK.md.
  */
-const ROLES = {
-  OWNER_ROLE: keccak256(toBytes('OWNER_ROLE')),
-  BROADCASTER_ROLE: keccak256(toBytes('BROADCASTER_ROLE')),
-  RECOVERY_ROLE: keccak256(toBytes('RECOVERY_ROLE')),
-} as const;
+const ROLES = { OWNER_ROLE: R.OWNER, BROADCASTER_ROLE: R.BROADCASTER, RECOVERY_ROLE: R.RECOVERY } as const;
 
 /** Selectors no role may ever hold (ENFORCEMENT_FINDINGS Q1 corollary, Q2 step 5). */
 const FORBIDDEN: Record<string, Hex> = {
@@ -92,18 +84,7 @@ const FORBIDDEN: Record<string, Hex> = {
   'approve(address,uint256)': toFunctionSelector('approve(address,uint256)'),
 };
 
-/** Explicit gas limits. Nothing in this script calls eth_estimateGas. */
-const GAS = {
-  mint: 16_777_216n, // catalog sendWithGasLimit
-  fund: 100_000n,
-  deploy: 200_000n,
-  configBatch: 2_000_000n,
-  pay: 800_000n,
-  attempt: 800_000n,
-  innerCall: 60_000n, // gas forwarded to the payee call inside the account
-  innerConfig: 1_500_000n, // gas forwarded to executeGuardConfigBatch / executeRoleConfigBatch inside the account
-};
-const META_TTL_SEC = 1_800n;
+// Explicit gas limits (GAS), META_TTL_SEC and SEND come from @niyam/chain. Nothing here calls eth_estimateGas.
 
 // ── args / env ────────────────────────────────────────────────────────────────────────────────────
 const argv = process.argv.slice(2);
@@ -139,7 +120,6 @@ const wallet = (account: PrivateKeyAccount) => createWalletClient({ chain, trans
 const ownerW = wallet(ownerAcct);
 const broadcasterW = wallet(broadcasterAcct);
 const guardianW = wallet(guardianAcct);
-const SEND = { simulationMode: 'skip' as const };
 
 // ── evidence ──────────────────────────────────────────────────────────────────────────────────────
 type Expect = 'success' | { revert: string; args?: unknown[] } | 'record-failed';
@@ -595,66 +575,19 @@ async function contractPayee(gc: GuardController) {
 // ══════════════════════════════════════════════════════════════════════════════════════════════════
 // helpers
 // ══════════════════════════════════════════════════════════════════════════════════════════════════
-interface NewMeta {
-  target: Address; value: bigint; selector: Hex; opType: Hex; handler: Hex; params?: Hex;
-  /** Gas the account forwards to the inner call (TxParams.gasLimit). Default GAS.innerCall. */
-  innerGas?: bigint;
-  payment?: { recipient: Address; nativeTokenAmount: bigint; erc20TokenAddress: Address; erc20TokenAmount: bigint };
-  /** generateUnsignedMetaTransactionForNew is a view and may itself reject odd inputs; build locally instead. */
-  skipOnchainUnsigned?: boolean;
-  /** Address written into params.signer and requester, if different from the signing key (forgery tests). */
-  claimAs?: Address;
-  /** Send with an empty signature instead of signing (missing-signature test). */
-  noSignature?: boolean;
+const ctx = (): Ctx => ({ pub: pub as any, chain, net: net!, account: ACCOUNT, owner: OWNER });
+
+/** Build and sign a request-and-approve meta-transaction (shared: @niyam/chain signMeta). */
+function signNew(m: NewMeta, signer: PrivateKeyAccount = ownerAcct): Promise<MetaTransaction> {
+  return signMeta(ctx(), m, localSigner(signer));
 }
 
-/**
- * Build a request-and-approve meta-transaction with the account's own view, then sign it.
- * The signed digest is built locally from EIP-712 typed data (SDK buildMetaTxTypedData) and, when no
- * payment is attached, asserted equal to the digest the contract computed — so a modified payment is
- * signed honestly rather than by reusing the contract's digest for different data.
- */
-async function signNew(m: NewMeta, signer: PrivateKeyAccount = ownerAcct): Promise<MetaTransaction> {
-  const gc = new GuardController(pub, undefined, ACCOUNT, chain, OWNER);
-  const action = TxAction.SIGN_META_REQUEST_AND_APPROVE;
-  const as = m.claimAs ?? signer.address;
-  const mp = await gc.createMetaTxParams(ACCOUNT, m.handler, action, META_TTL_SEC, 0n, as);
-  let meta: MetaTransaction;
-  if (!m.skipOnchainUnsigned) {
-    meta = await gc.generateUnsignedMetaTransactionForNew(as, m.target, m.value, m.innerGas ?? GAS.innerCall, m.opType, m.selector, m.params ?? '0x', mp);
-  } else {
-    meta = {
-      txRecord: {
-        txId: 0n, releaseTime: 0n, status: 1,
-        params: { requester: as, target: m.target, value: m.value, gasLimit: m.innerGas ?? GAS.innerCall, operationType: m.opType, executionSelector: m.selector, executionParams: m.params ?? '0x' },
-        message: `0x${'0'.repeat(64)}`, resultHash: `0x${'0'.repeat(64)}`,
-        payment: { recipient: zeroAddress, nativeTokenAmount: 0n, erc20TokenAddress: zeroAddress, erc20TokenAmount: 0n },
-      },
-      params: { ...mp, nonce: await gc.getSignerNonce(as) },
-      message: `0x${'0'.repeat(64)}`, signature: '0x', data: (m.selector + (m.params ?? '0x').slice(2)) as Hex,
-    } as unknown as MetaTransaction;
-  }
-  if (m.payment) (meta as any).txRecord = { ...(meta as any).txRecord, payment: m.payment };
-  const version = await gc.protocolVersion();
-  const typed = buildMetaTxTypedData(meta, ACCOUNT, net!.chainId, version);
-  const digest = hashTypedData(typed as any);
-  if (!m.payment && !m.skipOnchainUnsigned && digest.toLowerCase() !== String((meta as any).message).toLowerCase()) {
-    fail(`Local EIP-712 digest ${digest} != contract digest ${(meta as any).message}`);
-  }
-  const signature: Hex = m.noSignature ? '0x' : await signer.sign({ hash: digest });
-  return { ...(meta as any), message: digest, signature } as MetaTransaction;
+async function sendGuardBatch(_gc: GuardController, actions: { actionType: number; data: Hex }[]): Promise<Hex> {
+  return submitBatch(ctx(), 'guard', await signGuardActions(ctx(), actions, localSigner(ownerAcct)), broadcasterW, BROADCASTER);
 }
 
-async function sendGuardBatch(gc: GuardController, actions: { actionType: number; data: Hex }[]): Promise<Hex> {
-  const params = guardConfigBatchExecutionParams(pub, net!.contracts.GuardControllerDefinitions, actions as any);
-  const meta = await signNew({ target: ACCOUNT, value: 0n, selector: GC.GUARD_CONFIG_BATCH_EXECUTE_SELECTOR, opType: GC_OPS.CONTROLLER_CONFIG_BATCH, handler: GC.GUARD_CONFIG_BATCH_META_SELECTOR, params, innerGas: GAS.innerConfig });
-  return (await gc.guardConfigBatchRequestAndApprove(meta, { from: BROADCASTER, gas: GAS.configBatch, ...SEND })).hash;
-}
-
-async function sendRoleBatch(rbac: RuntimeRBAC, actions: { actionType: number; data: Hex }[]): Promise<Hex> {
-  const params = roleConfigBatchExecutionParams(pub, net!.contracts.RuntimeRBACDefinitions, actions as any);
-  const meta = await signNew({ target: ACCOUNT, value: 0n, selector: RBAC.ROLE_CONFIG_BATCH_EXECUTE_SELECTOR, opType: RBAC_OPS.ROLE_CONFIG_BATCH, handler: RBAC.ROLE_CONFIG_BATCH_META_SELECTOR, params, innerGas: GAS.innerConfig });
-  return (await rbac.roleConfigBatchRequestAndApprove(meta, { from: BROADCASTER, gas: GAS.configBatch, ...SEND })).hash;
+async function sendRoleBatch(_rbac: RuntimeRBAC, actions: { actionType: number; data: Hex }[]): Promise<Hex> {
+  return submitBatch(ctx(), 'role', await signRoleActions(ctx(), actions, localSigner(ownerAcct)), broadcasterW, BROADCASTER);
 }
 
 /** Send one attempt for real, then classify it. Reverts are decoded by replay at the parent block. */
@@ -687,44 +620,16 @@ async function attempt(a: Attempt): Promise<Step & { bypassed: boolean }> {
   return { ...step, bypassed };
 }
 
-async function decodeMinedRevert(hash: Hex, rc: TransactionReceipt) {
-  const tx = await pub.getTransaction({ hash });
-  try {
-    await pub.call({ account: tx.from, to: tx.to!, data: tx.input, value: tx.value, gas: tx.gas, blockNumber: rc.blockNumber - 1n });
-    return { name: 'replay-did-not-revert', args: [] };
-  } catch (e) {
-    const data = extractRevertData(e);
-    const d = data ? decodeRevert(data, ALL_ERROR_ABI as unknown as readonly unknown[]) : undefined;
-    return d ? { name: d.errorName, args: [...d.argsList] } : { name: data ? `raw ${data}` : 'no revert data', args: [] };
-  }
+function decodeMinedRevert(hash: Hex, rc: TransactionReceipt) {
+  return decodeRevertAt(pub as any, hash, rc);
 }
 
 async function auditPermissions(gc: GuardController) {
-  const notes: string[] = [];
-  let ok = true;
-  const wl = await gc.getFunctionWhitelistTargets(NIYAM_PAY, OWNER);
-  const wlOk = wl.length === 1 && same(wl[0]!, PAYEE);
-  ok &&= wlOk;
-  notes.push(`niyamPay ${NIYAM_PAY} whitelist: [${wl.join(', ')}]`);
+  const r = await audit(pub as any, chain, ACCOUNT, OWNER, { whitelist: { [NIYAM_PAY]: [PAYEE] } });
   const schema: any = await gc.getFunctionSchema(NIYAM_PAY, OWNER);
-  notes.push(`niyamPay schema: op ${schema.operationName}, actionsBitmap ${schema.supportedActionsBitmap}, protected ${schema.isProtected}`);
-  for (const [name, role] of Object.entries(ROLES)) {
-    const perms: any[] = await gc.getActiveRolePermissions(role, OWNER);
-    const sels = perms.map((p) => String(p.functionSelector).toLowerCase());
-    const bad = Object.entries(FORBIDDEN).filter(([, s]) => sels.includes(s.toLowerCase())).map(([n]) => n);
-    if (bad.length) ok = false;
-    const np = perms.find((p) => String(p.functionSelector).toLowerCase() === NIYAM_PAY.toLowerCase());
-    notes.push(`${name}: ${perms.length} grants; niyamPay bitmap ${np ? np.grantedActionsBitmap : 'none'}; forbidden held: ${bad.length ? bad.join(', ') : 'none'}`);
-  }
-  for (const [n, s] of Object.entries(FORBIDDEN)) {
-    const holders: string[] = [];
-    for (const [name, role] of Object.entries(ROLES)) {
-      const perms: any[] = await gc.getActiveRolePermissions(role, OWNER);
-      if (perms.some((p) => String(p.functionSelector).toLowerCase() === s.toLowerCase())) holders.push(name);
-    }
-    notes.push(`${n} (${s}) held by: ${holders.length ? holders.join(', ') : 'no role'}`);
-  }
-  return { ok, notes, summary: `whitelist [${wl.map(short).join(', ')}]; forbidden selectors held: ${ok ? 'none' : 'SEE NOTES'}` };
+  const notes = [...r.notes, `niyamPay schema: op ${schema.operationName}, actionsBitmap ${schema.supportedActionsBitmap}, protected ${schema.isProtected}`];
+  const wl = await gc.getFunctionWhitelistTargets(NIYAM_PAY, OWNER);
+  return { ok: r.ok, notes, summary: `whitelist [${wl.map(short).join(', ')}]; forbidden selectors held: ${r.ok ? 'none' : 'SEE NOTES'}` };
 }
 
 /** txId of the completed 3a record, set in step 3a. */
@@ -736,8 +641,7 @@ async function lastNiyamPayTxId(): Promise<bigint> {
 
 /** Terminal status of the last record this account touched in the receipt ('none' if no record). */
 function innerOutcome(rc: TransactionReceipt) {
-  const outs = readInnerOutcomes(rc).filter((o) => same(o.address, ACCOUNT));
-  return outs[outs.length - 1];
+  return outcomeOf(rc, ACCOUNT);
 }
 function innerStatus(rc: TransactionReceipt): string {
   return innerOutcome(rc)?.statusName ?? 'none';

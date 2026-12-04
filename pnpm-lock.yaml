@@ -59,9 +59,15 @@ importers:
       '@niyam/author':
         specifier: workspace:*
         version: link:packages/author
+      '@niyam/chain':
+        specifier: workspace:*
+        version: link:packages/chain
       '@niyam/config':
         specifier: workspace:*
         version: link:packages/config
+      '@niyam/encoder':
+        specifier: workspace:*
+        version: link:packages/encoder
       '@niyam/reader':
         specifier: workspace:*
         version: link:packages/reader
@@ -84,6 +90,9 @@ importers:
       '@niyam/author':
         specifier: workspace:*
         version: link:../../packages/author
+      '@niyam/chain':
+        specifier: workspace:*
+        version: link:../../packages/chain
       '@niyam/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -102,6 +111,9 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
+      viem:
+        specifier: 'catalog:'
+        version: 2.58.8(typescript@5.9.3)(zod@4.6.7)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -130,6 +142,28 @@ importers:
       zod:
         specifier: 'catalog:'
         version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.7
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  packages/chain:
+    dependencies:
+      '@bloxchain/sdk':
+        specifier: 'catalog:'
+        version: 2.0.2(@bloxchain/contracts@2.0.0)(viem@2.58.8(typescript@5.9.3)(zod@4.6.7))
+      '@niyam/config':
+        specifier: workspace:*
+        version: link:../config
+      '@niyam/encoder':
+        specifier: workspace:*
+        version: link:../encoder
+      viem:
+        specifier: 'catalog:'
+        version: 2.58.8(typescript@5.9.3)(zod@4.6.7)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

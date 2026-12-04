@@ -1,0 +1,365 @@
+{
+  "network": {
+    "key": "base-sepolia",
+    "chainId": 84532,
+    "explorer": "https://sepolia.basescan.org"
+  },
+  "startedAt": "2026-12-04T15:05:04.158Z",
+  "finishedAt": "2026-12-04T15:05:42.837Z",
+  "stoppedReason": null,
+  "packages": {
+    "sdk": "2.0.2",
+    "contracts": "2.0.0"
+  },
+  "roles": {
+    "OWNER": "0xeD0eaaebb65D359423d4117bD601112B5bBB8D12",
+    "GUARDIAN": "0x76F3B83F2a6B14864A34BD630D08713fa3d70090",
+    "VAULT_BROADCASTER": "0x36dcED39A3344c3f72b0ea580cFB6c0b41858c13",
+    "SPEND_BROADCASTER": "0x3840E9486877112b3A805931ebB601c71F53f7b4"
+  },
+  "historySource": "0xeD0eaaebb65D359423d4117bD601112B5bBB8D12",
+  "payWei": "100000000000000",
+  "vault": {
+    "payees": [
+      "0x976Faf25f5F59d372d774D3b57410Faf4efdF523"
+    ],
+    "address": "0xA6a3304f74D7b62B79b34353be84c099d65C7dA2",
+    "link": "https://sepolia.basescan.org/address/0xA6a3304f74D7b62B79b34353be84c099d65C7dA2",
+    "mintHash": "0x4ab3a43c93e9e9239caab94d8e871d84bdb2bb67e20c85471838408b716671e9",
+    "mintLink": "https://sepolia.basescan.org/tx/0x4ab3a43c93e9e9239caab94d8e871d84bdb2bb67e20c85471838408b716671e9",
+    "broadcaster": "0x36dcED39A3344c3f72b0ea580cFB6c0b41858c13",
+    "batches": [
+      {
+        "kind": "guard",
+        "part": 1,
+        "parts": 1,
+        "actions": 2,
+        "estimate": "970000",
+        "innerGas": "1500000",
+        "outerGasLimit": "2300000",
+        "gasUsed": "1260909",
+        "status": "COMPLETED",
+        "hash": "0x5b9e8120587d187c51e4a424cbbc6eca39643999c8b460be24de4368c3c671b7",
+        "link": "https://sepolia.basescan.org/tx/0x5b9e8120587d187c51e4a424cbbc6eca39643999c8b460be24de4368c3c671b7"
+      },
+      {
+        "kind": "role",
+        "part": 1,
+        "parts": 1,
+        "actions": 1,
+        "estimate": "560000",
+        "innerGas": "1500000",
+        "outerGasLimit": "2300000",
+        "gasUsed": "832504",
+        "status": "COMPLETED",
+        "hash": "0xc9b5b680a3aa24059509768ddafddc77a130255a0a1eff01e03899e9d7550aed",
+        "link": "https://sepolia.basescan.org/tx/0xc9b5b680a3aa24059509768ddafddc77a130255a0a1eff01e03899e9d7550aed"
+      }
+    ],
+    "audit": {
+      "ok": true,
+      "notes": [
+        "whitelist 0x846cbbd7: [0x976Faf25f5F59d372d774D3b57410Faf4efdF523]",
+        "OWNER: 25 grants; niyamPay bitmap 7; forbidden held: none",
+        "BROADCASTER: 17 grants; niyamPay bitmap none; forbidden held: none",
+        "RECOVERY: 4 grants; niyamPay bitmap none; forbidden held: none"
+      ],
+      "niyamPayBitmap": {
+        "OWNER": 7,
+        "BROADCASTER": null,
+        "RECOVERY": null
+      }
+    }
+  },
+  "spend": {
+    "payees": [
+      "0x976Faf25f5F59d372d774D3b57410Faf4efdF523",
+      "0xd42181E61949061F2C5c687C26558eBE438aC4F4",
+      "0x14bDa279e490bfA97db79d6982BB2c4934779e2A",
+      "0x41B89e86c0de4225e70117C23b778f5F3590266F"
+    ],
+    "address": "0xAD673a9bd9d1879f647cc2bfbBc21682713ECfB1",
+    "link": "https://sepolia.basescan.org/address/0xAD673a9bd9d1879f647cc2bfbBc21682713ECfB1",
+    "mintHash": "0x503a21b444758a6211ee7aa0b66ffcb3a906d28aa5e45d511486039bbb61a0b5",
+    "mintLink": "https://sepolia.basescan.org/tx/0x503a21b444758a6211ee7aa0b66ffcb3a906d28aa5e45d511486039bbb61a0b5",
+    "broadcaster": "0x3840E9486877112b3A805931ebB601c71F53f7b4",
+    "batches": [
+      {
+        "kind": "guard",
+        "part": 1,
+        "parts": 1,
+        "actions": 5,
+        "estimate": "1330000",
+        "innerGas": "1995000",
+        "outerGasLimit": "2795000",
+        "gasUsed": "1769696",
+        "status": "COMPLETED",
+        "hash": "0x6658bdc03095ae0cc1df0e2389e7704c27eb251bdf0abbd94c6332958bfdd13b",
+        "link": "https://sepolia.basescan.org/tx/0x6658bdc03095ae0cc1df0e2389e7704c27eb251bdf0abbd94c6332958bfdd13b"
+      },
+      {
+        "kind": "role",
+        "part": 1,
+        "parts": 1,
+        "actions": 2,
+        "estimate": "920000",
+        "innerGas": "1500000",
+        "outerGasLimit": "2300000",
+        "gasUsed": "1216205",
+        "status": "COMPLETED",
+        "hash": "0xc9a2cde46d923bee7257f72df09a1dc638b99df2627978e4fc2c9e64e8e9bc6b",
+        "link": "https://sepolia.basescan.org/tx/0xc9a2cde46d923bee7257f72df09a1dc638b99df2627978e4fc2c9e64e8e9bc6b"
+      }
+    ],
+    "audit": {
+      "ok": true,
+      "notes": [
+        "whitelist 0x846cbbd7: [0x976Faf25f5F59d372d774D3b57410Faf4efdF523, 0xd42181E61949061F2C5c687C26558eBE438aC4F4, 0x14bDa279e490bfA97db79d6982BB2c4934779e2A, 0x41B89e86c0de4225e70117C23b778f5F3590266F]",
+        "OWNER: 25 grants; niyamPay bitmap 8; forbidden held: none",
+        "BROADCASTER: 18 grants; niyamPay bitmap 64; forbidden held: none",
+        "RECOVERY: 4 grants; niyamPay bitmap none; forbidden held: none"
+      ],
+      "niyamPayBitmap": {
+        "OWNER": 8,
+        "BROADCASTER": 64,
+        "RECOVERY": null
+      }
+    }
+  },
+  "clocks": {
+    "vaultPayment": {
+      "txId": "3",
+      "releaseTime": "1796483141",
+      "releaseTimeIso": "2026-12-05T15:05:41.000Z",
+      "hash": "0xa3b8127e7c5e2fe609bc84e825fe48ce968216d983b0b3cc458cd8cbf54182c7",
+      "link": "https://sepolia.basescan.org/tx/0xa3b8127e7c5e2fe609bc84e825fe48ce968216d983b0b3cc458cd8cbf54182c7",
+      "to": "0x976Faf25f5F59d372d774D3b57410Faf4efdF523",
+      "wei": "100000000000000",
+      "approveBy": "OWNER (approveTimeLockExecution) after releaseTime",
+      "cancelBy": "OWNER (cancelTimeLockExecution)"
+    },
+    "guardianRecovery": {
+      "txId": "4",
+      "releaseTime": "1796483143",
+      "releaseTimeIso": "2026-12-05T15:05:43.000Z",
+      "hash": "0x676fbde47834368565a30fd3514e182525330371510e70196c74618ba239bdfb",
+      "link": "https://sepolia.basescan.org/tx/0x676fbde47834368565a30fd3514e182525330371510e70196c74618ba239bdfb",
+      "newOwnerOnApproval": "0x76F3B83F2a6B14864A34BD630D08713fa3d70090",
+      "approveBy": "OWNER or GUARDIAN (transferOwnershipDelayedApproval) after releaseTime",
+      "cancelBy": "GUARDIAN (transferOwnershipCancellation)"
+    }
+  },
+  "payment": {
+    "from": "0xAD673a9bd9d1879f647cc2bfbBc21682713ECfB1",
+    "to": "0x976Faf25f5F59d372d774D3b57410Faf4efdF523",
+    "wei": "100000000000000",
+    "hash": "0xf2136bdeb712fc3c7d3f48d6aa3960d0840ba2090c48651be538ccad79682d3a",
+    "link": "https://sepolia.basescan.org/tx/0xf2136bdeb712fc3c7d3f48d6aa3960d0840ba2090c48651be538ccad79682d3a",
+    "status": "COMPLETED"
+  },
+  "gasCalibration": [],
+  "preflight": {
+    "nominal": {
+      "gasPriceWei": "6000000",
+      "ownerWei": "107601224190021673",
+      "ownerNeedsWei": "1016119047880687"
+    },
+    "exact": {
+      "gasPriceWei": "6000000",
+      "ownerWei": "107559470971842081",
+      "ownerNeedsWei": "967479047880687"
+    }
+  },
+  "bootstrapPayees": [
+    "0xd42181E61949061F2C5c687C26558eBE438aC4F4",
+    "0x976Faf25f5F59d372d774D3b57410Faf4efdF523"
+  ],
+  "steps": [
+    {
+      "id": "0-balance",
+      "title": "OWNER balance check (nominal)",
+      "verdict": "PASS",
+      "detail": "has 0.107601224190021673, needs ~0.001016119047880687"
+    },
+    {
+      "id": "1-boot",
+      "title": "Bootstrap history: OWNER pays 0xd42181E61949061F2C5c687C26558eBE438aC4F4 (1/2)",
+      "verdict": "INFO",
+      "detail": "0.00001 ETH",
+      "hash": "0xf775278cb8803b134bcc6bdb60cc371d4f491e1c0ea5b98fb5a2b14e947ceefd",
+      "gasUsed": "21000",
+      "link": "https://sepolia.basescan.org/tx/0xf775278cb8803b134bcc6bdb60cc371d4f491e1c0ea5b98fb5a2b14e947ceefd"
+    },
+    {
+      "id": "1-boot",
+      "title": "Bootstrap history: OWNER pays 0xd42181E61949061F2C5c687C26558eBE438aC4F4 (2/2)",
+      "verdict": "INFO",
+      "detail": "0.00001 ETH",
+      "hash": "0x0d5345c895d89c7251f95ccb5f50805c66ade061aa9d0ca6c8402195a93b07b0",
+      "gasUsed": "21000",
+      "link": "https://sepolia.basescan.org/tx/0x0d5345c895d89c7251f95ccb5f50805c66ade061aa9d0ca6c8402195a93b07b0"
+    },
+    {
+      "id": "1-boot",
+      "title": "Bootstrap history: OWNER pays 0x976Faf25f5F59d372d774D3b57410Faf4efdF523 (1/2)",
+      "verdict": "INFO",
+      "detail": "0.00001 ETH",
+      "hash": "0xcc8a55f19a24f2939b91914bcbf5b7718b8ffec9f367f603c5660bdcbbc33cae",
+      "gasUsed": "21000",
+      "link": "https://sepolia.basescan.org/tx/0xcc8a55f19a24f2939b91914bcbf5b7718b8ffec9f367f603c5660bdcbbc33cae"
+    },
+    {
+      "id": "1-boot",
+      "title": "Bootstrap history: OWNER pays 0x976Faf25f5F59d372d774D3b57410Faf4efdF523 (2/2)",
+      "verdict": "INFO",
+      "detail": "0.00001 ETH",
+      "hash": "0xb137ce123616094b96c06ce78e8ecbbfe0ff04116e1daff772cdff51b50f7acc",
+      "gasUsed": "21000",
+      "link": "https://sepolia.basescan.org/tx/0xb137ce123616094b96c06ce78e8ecbbfe0ff04116e1daff772cdff51b50f7acc"
+    },
+    {
+      "id": "1-history",
+      "title": "Read 0xeD0eaaebb65D359423d4117bD601112B5bBB8D12's history and authored the rulebook",
+      "verdict": "INFO",
+      "detail": "28 transfers; 4 proposed payee(s); 0 look-alike pair(s)"
+    },
+    {
+      "id": "1-review",
+      "title": "Vault batches reviewed",
+      "verdict": "PASS",
+      "detail": "2 batch(es), 3 actions; payees 1; no forbidden grant: true"
+    },
+    {
+      "id": "1-review",
+      "title": "Spend batches reviewed",
+      "verdict": "PASS",
+      "detail": "2 batch(es), 7 actions; payees 4; no forbidden grant: true"
+    },
+    {
+      "id": "0-balance",
+      "title": "OWNER balance check (exact)",
+      "verdict": "PASS",
+      "detail": "has 0.107559470971842081, needs ~0.000967479047880687"
+    },
+    {
+      "id": "0-topup",
+      "title": "Top up VAULT_BROADCASTER with gas money from OWNER (0.000014623316680687 ETH)",
+      "verdict": "PASS",
+      "detail": "success",
+      "hash": "0x48a23821e9ca8caee2fcc2b25fdc59e7ed398a28b6664e8c68c01290c3038289",
+      "gasUsed": "21000",
+      "link": "https://sepolia.basescan.org/tx/0x48a23821e9ca8caee2fcc2b25fdc59e7ed398a28b6664e8c68c01290c3038289"
+    },
+    {
+      "id": "2-mint",
+      "title": "Mint Vault: cloneBlox(owner=self, broadcaster=0x36dcED39A3344c3f72b0ea580cFB6c0b41858c13, recovery=GUARDIAN, timelock=86400)",
+      "verdict": "PASS",
+      "detail": "account 0xA6a3304f74D7b62B79b34353be84c099d65C7dA2; owner 0xeD0eaaebb65D359423d4117bD601112B5bBB8D12; broadcaster 0x36dcED39A3344c3f72b0ea580cFB6c0b41858c13; recovery 0x76F3B83F2a6B14864A34BD630D08713fa3d70090; timelock 86400",
+      "hash": "0x4ab3a43c93e9e9239caab94d8e871d84bdb2bb67e20c85471838408b716671e9",
+      "gasUsed": "16152485",
+      "link": "https://sepolia.basescan.org/tx/0x4ab3a43c93e9e9239caab94d8e871d84bdb2bb67e20c85471838408b716671e9"
+    },
+    {
+      "id": "2-mint",
+      "title": "Mint Spend: cloneBlox(owner=self, broadcaster=0x3840E9486877112b3A805931ebB601c71F53f7b4, recovery=GUARDIAN, timelock=86400)",
+      "verdict": "PASS",
+      "detail": "account 0xAD673a9bd9d1879f647cc2bfbBc21682713ECfB1; owner 0xeD0eaaebb65D359423d4117bD601112B5bBB8D12; broadcaster 0x3840E9486877112b3A805931ebB601c71F53f7b4; recovery 0x76F3B83F2a6B14864A34BD630D08713fa3d70090; timelock 86400",
+      "hash": "0x503a21b444758a6211ee7aa0b66ffcb3a906d28aa5e45d511486039bbb61a0b5",
+      "gasUsed": "16152485",
+      "link": "https://sepolia.basescan.org/tx/0x503a21b444758a6211ee7aa0b66ffcb3a906d28aa5e45d511486039bbb61a0b5"
+    },
+    {
+      "id": "2-fund",
+      "title": "Fund Spend with 0.0001 ETH",
+      "verdict": "PASS",
+      "detail": "success",
+      "hash": "0x622fa90903eea7af52dc3bd0340a0893fedc49d01d226540099c4199972896bf",
+      "gasUsed": "25136",
+      "link": "https://sepolia.basescan.org/tx/0x622fa90903eea7af52dc3bd0340a0893fedc49d01d226540099c4199972896bf"
+    },
+    {
+      "id": "2-fund",
+      "title": "Fund Vault with 0.0001 ETH",
+      "verdict": "PASS",
+      "detail": "success",
+      "hash": "0xa3d056c45f1c7c0609eb0cafbadaffec54e7703464b77c21cff19271b317eeb4",
+      "gasUsed": "25136",
+      "link": "https://sepolia.basescan.org/tx/0xa3d056c45f1c7c0609eb0cafbadaffec54e7703464b77c21cff19271b317eeb4"
+    },
+    {
+      "id": "3-batch",
+      "title": "Vault: guard batch 1/1 (2 actions), owner-signed in one package, broadcaster 0x36dcED39A3344c3f72b0ea580cFB6c0b41858c13 submits",
+      "verdict": "PASS",
+      "detail": "record COMPLETED; gas used 1260909 of limit 2300000 (Niyam's inner estimate 970000, inner gas 1500000)",
+      "hash": "0x5b9e8120587d187c51e4a424cbbc6eca39643999c8b460be24de4368c3c671b7",
+      "gasUsed": "1260909",
+      "link": "https://sepolia.basescan.org/tx/0x5b9e8120587d187c51e4a424cbbc6eca39643999c8b460be24de4368c3c671b7"
+    },
+    {
+      "id": "3-batch",
+      "title": "Vault: role batch 1/1 (1 actions), owner-signed in one package, broadcaster 0x36dcED39A3344c3f72b0ea580cFB6c0b41858c13 submits",
+      "verdict": "PASS",
+      "detail": "record COMPLETED; gas used 832504 of limit 2300000 (Niyam's inner estimate 560000, inner gas 1500000)",
+      "hash": "0xc9b5b680a3aa24059509768ddafddc77a130255a0a1eff01e03899e9d7550aed",
+      "gasUsed": "832504",
+      "link": "https://sepolia.basescan.org/tx/0xc9b5b680a3aa24059509768ddafddc77a130255a0a1eff01e03899e9d7550aed"
+    },
+    {
+      "id": "3-batch",
+      "title": "Spend: guard batch 1/1 (5 actions), owner-signed in one package, broadcaster 0x3840E9486877112b3A805931ebB601c71F53f7b4 submits",
+      "verdict": "PASS",
+      "detail": "record COMPLETED; gas used 1769696 of limit 2795000 (Niyam's inner estimate 1330000, inner gas 1995000)",
+      "hash": "0x6658bdc03095ae0cc1df0e2389e7704c27eb251bdf0abbd94c6332958bfdd13b",
+      "gasUsed": "1769696",
+      "link": "https://sepolia.basescan.org/tx/0x6658bdc03095ae0cc1df0e2389e7704c27eb251bdf0abbd94c6332958bfdd13b"
+    },
+    {
+      "id": "3-batch",
+      "title": "Spend: role batch 1/1 (2 actions), owner-signed in one package, broadcaster 0x3840E9486877112b3A805931ebB601c71F53f7b4 submits",
+      "verdict": "PASS",
+      "detail": "record COMPLETED; gas used 1216205 of limit 2300000 (Niyam's inner estimate 920000, inner gas 1500000)",
+      "hash": "0xc9a2cde46d923bee7257f72df09a1dc638b99df2627978e4fc2c9e64e8e9bc6b",
+      "gasUsed": "1216205",
+      "link": "https://sepolia.basescan.org/tx/0xc9a2cde46d923bee7257f72df09a1dc638b99df2627978e4fc2c9e64e8e9bc6b"
+    },
+    {
+      "id": "3-audit",
+      "title": "Vault: read back every role; no role holds native transfer, transfer, transferFrom or approve",
+      "verdict": "PASS",
+      "detail": "whitelist 0x846cbbd7: [0x976Faf25f5F59d372d774D3b57410Faf4efdF523] | OWNER: 25 grants; niyamPay bitmap 7; forbidden held: none | BROADCASTER: 17 grants; niyamPay bitmap none; forbidden held: none | RECOVERY: 4 grants; niyamPay bitmap none; forbidden held: none"
+    },
+    {
+      "id": "3-audit",
+      "title": "Spend: read back every role; no role holds native transfer, transfer, transferFrom or approve",
+      "verdict": "PASS",
+      "detail": "whitelist 0x846cbbd7: [0x976Faf25f5F59d372d774D3b57410Faf4efdF523, 0xd42181E61949061F2C5c687C26558eBE438aC4F4, 0x14bDa279e490bfA97db79d6982BB2c4934779e2A, 0x41B89e86c0de4225e70117C23b778f5F3590266F] | OWNER: 25 grants; niyamPay bitmap 8; forbidden held: none | BROADCASTER: 18 grants; niyamPay bitmap 64; forbidden held: none | RECOVERY: 4 grants; niyamPay bitmap none; forbidden held: none"
+    },
+    {
+      "id": "4-pay",
+      "title": "Spend: allowed niyamPay → 0x976Faf25f5F59d372d774D3b57410Faf4efdF523, owner-signed, Spend broadcaster submits",
+      "verdict": "PASS",
+      "detail": "record COMPLETED; payee +0.0001 ETH",
+      "hash": "0xf2136bdeb712fc3c7d3f48d6aa3960d0840ba2090c48651be538ccad79682d3a",
+      "gasUsed": "387349",
+      "link": "https://sepolia.basescan.org/tx/0xf2136bdeb712fc3c7d3f48d6aa3960d0840ba2090c48651be538ccad79682d3a"
+    },
+    {
+      "id": "5-clock",
+      "title": "Vault: time-locked niyamPay request → 0x976Faf25f5F59d372d774D3b57410Faf4efdF523 (owner)",
+      "verdict": "PASS",
+      "detail": "txId 3; status 1; releaseTime 1796483141 (2026-12-05T15:05:41.000Z)",
+      "hash": "0xa3b8127e7c5e2fe609bc84e825fe48ce968216d983b0b3cc458cd8cbf54182c7",
+      "gasUsed": "370763",
+      "link": "https://sepolia.basescan.org/tx/0xa3b8127e7c5e2fe609bc84e825fe48ce968216d983b0b3cc458cd8cbf54182c7"
+    },
+    {
+      "id": "5-clock",
+      "title": "Vault: guardian recovery request (transferOwnershipRequest)",
+      "verdict": "PASS",
+      "detail": "txId 4; status 1; releaseTime 1796483143 (2026-12-05T15:05:43.000Z)",
+      "hash": "0x676fbde47834368565a30fd3514e182525330371510e70196c74618ba239bdfb",
+      "gasUsed": "398992",
+      "link": "https://sepolia.basescan.org/tx/0x676fbde47834368565a30fd3514e182525330371510e70196c74618ba239bdfb"
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+'use client';
+
+/**
+ * Provisioning in the browser (ARCHITECTURE §4.4, §7.2): connect the owner's wallet → (the review above) → mint Vault
+ * → mint Spend → the owner signs each account's batches in one sitting → each account's broadcaster submits its
+ * package (`pnpm submit-signed`, the Vault's from a second device) → read back.
+ *
+ * The page holds no key. The owner's wallet sends the two mints and signs typed data; nothing else leaves the
+ * browser except the signed packages the owner downloads. Same code as scripts/provision.ts (@niyam/chain).
+ */
+import { useMemo, useState } from 'react';
+import { createPublicClient, createWalletClient, custom, http, getAddress, isAddress, type Address, type Chain, type WalletClient } from 'viem';
+import { base, baseSepolia } from 'viem/chains';
+import { NETWORKS, rpcUrl, VAULT_MIN_TIMELOCK_SEC, type NetworkKey } from '@niyam/config';
+import { mintAccount, signPackage, packageToJson, auditPermissions, readRoles, walletSigner, NIYAM_PAY_SELECTOR, type Ctx } from '@niyam/chain';
+import type { Encoded } from '@niyam/encoder';
+import type { ReviewChoice } from './review-screen';
+
+/** Signatures in a package stay valid this long: the broadcaster must submit within it. */
+const PACKAGE_TTL_SEC = 3_600n;
+type Eip1193 = { request(a: { method: string; params?: unknown[] }): Promise<unknown> };
+const eth = (): Eip1193 | undefined => (globalThis as { ethereum?: Eip1193 }).ethereum;
+
+type Acct = 'vault' | 'spend';
+interface State { address?: Address; mintHash?: string; signed?: boolean; audit?: { ok: boolean; notes: string[] } }
+
+export function ProvisionFlow({ choice, network }: { choice: ReviewChoice; network: string }) {
+  const net = NETWORKS[network as NetworkKey];
+  const chain: Chain = network === 'base' ? base : baseSepolia;
+  const pub = useMemo(() => createPublicClient({ chain, transport: http(rpcUrl(net)) }), [network]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [owner, setOwner] = useState<Address>();
+  const [wallet, setWallet] = useState<WalletClient>();
+  const [roles, setRoles] = useState({ vaultBroadcaster: '', spendBroadcaster: '', guardian: '' });
+  const [acct, setAcct] = useState<Record<Acct, State>>({ vault: {}, spend: {} });
+  const [busy, setBusy] = useState<string>();
+  const [error, setError] = useState<string>();
+
+  const problems = rolesProblems(owner, roles);
+  const enc: Record<Acct, Encoded | undefined> = { vault: choice.vault, spend: choice.spend };
+
+  async function run(label: string, f: () => Promise<void>) {
+    setBusy(label); setError(undefined);
+    try { await f(); } catch (e) { setError(`${label}: ${String((e as Error)?.message ?? e).split('\n')[0]}`); } finally { setBusy(undefined); }
+  }
+
+  const connect = () => run('Connect', async () => {
+    const p = eth();
+    if (!p) throw new Error('No browser wallet found.');
+    const [a] = (await p.request({ method: 'eth_requestAccounts' })) as string[];
+    const id = Number(await p.request({ method: 'eth_chainId' }));
+    if (id !== net.chainId) await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: `0x${net.chainId.toString(16)}` }] });
+    setOwner(getAddress(a!));
+    setWallet(createWalletClient({ chain, transport: custom(p), account: getAddress(a!) }));
+  });
+
+  const mint = (k: Acct) => run(`Mint ${k === 'vault' ? 'Vault' : 'Spend'}`, async () => {
+    const broadcaster = getAddress(k === 'vault' ? roles.vaultBroadcaster : roles.spendBroadcaster);
+    const m = await mintAccount(pub as any, wallet!, net, chain, { owner: owner!, broadcaster, recovery: getAddress(roles.guardian), timeLockPeriodSec: BigInt(VAULT_MIN_TIMELOCK_SEC) });
+    if (m.receipt.status !== 'success' || !m.account) throw new Error('the mint transaction failed.');
+    const r = await readRoles(pub as any, chain, m.account, owner!);
+    if (r.owner.toLowerCase() !== owner!.toLowerCase() || r.broadcasters[0]?.toLowerCase() !== broadcaster.toLowerCase()) throw new Error('the minted account does not have the roles asked for.');
+    setAcct((s) => ({ ...s, [k]: { address: m.account!, mintHash: m.hash } }));
+  });
+
+  const sign = (k: Acct) => run(`Sign ${k === 'vault' ? 'Vault' : 'Spend'} batches`, async () => {
+    const account = acct[k].address!;
+    const ctx: Ctx = { pub: pub as any, chain, net, account, owner: owner! };
+    const broadcaster = getAddress(k === 'vault' ? roles.vaultBroadcaster : roles.spendBroadcaster);
+    const pkg = await signPackage(ctx, enc[k]!, walletSigner(wallet!, owner!), broadcaster, PACKAGE_TTL_SEC);
+    const url = URL.createObjectURL(new Blob([packageToJson(pkg)], { type: 'application/json' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `niyam-${k}-signed-${account.slice(2, 8)}.json` });
+    a.click(); URL.revokeObjectURL(url);
+    setAcct((s) => ({ ...s, [k]: { ...s[k], signed: true } }));
+  });
+
+  const readBack = (k: Acct) => run(`Read back ${k === 'vault' ? 'Vault' : 'Spend'}`, async () => {
+    const e = enc[k]!;
+    const payees = e.approved.filter((id) => id.startsWith('payee:')).map((id) => getAddress(id.slice('payee:'.length)));
+    const audit = await auditPermissions(pub as any, chain, acct[k].address!, owner!, { whitelist: { [NIYAM_PAY_SELECTOR]: payees } });
+    setAcct((s) => ({ ...s, [k]: { ...s[k], audit: { ok: audit.ok, notes: audit.notes } } }));
+  });
+
+  const step = (n: number, title: string, body: React.ReactNode) => <li><h4>{n}. {title}</h4>{body}</li>;
+  const ready = choice.offerable && !!enc.vault?.batches.length && !!enc.spend?.batches.length;
+
+  return (
+    <section className="review" aria-labelledby="prov-h">
+      <h2 id="prov-h">Provision: mint and protect your two accounts</h2>
+      <p className="muted small">
+        On {net.name}. Your wallet becomes the owner of both accounts (self-owner mint) and signs every batch shown above.
+        Niyam holds no key. Each account&apos;s broadcaster submits what you signed; for the Vault, use a second device or a second person.
+      </p>
+      {!ready ? <p className="warn">Nothing to provision yet: the review above must offer batches for both accounts.</p> : null}
+      <ol className="prov-steps">
+        {step(1, 'Connect the owner wallet', owner
+          ? <p>Owner: <code className="full-addr">{owner}</code></p>
+          : <button type="button" onClick={connect} disabled={!!busy || !ready}>Connect wallet</button>)}
+        {step(2, 'Name the other keys', (
+          <div className="roles-form">
+            {(['vaultBroadcaster', 'spendBroadcaster', 'guardian'] as const).map((f) => (
+              <label key={f}>{{ vaultBroadcaster: 'Vault broadcaster', spendBroadcaster: 'Spend broadcaster', guardian: 'Guardian (recovery)' }[f]}{' '}
+                <input value={roles[f]} onChange={(e) => setRoles((r) => ({ ...r, [f]: e.target.value.trim() }))} placeholder="0x…" spellCheck={false} size={44} disabled={!!acct.vault.address} />
+              </label>
+            ))}
+            {owner && problems.length ? <ul className="warn small">{problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
+          </div>
+        ))}
+        {(['vault', 'spend'] as const).map((k, i) => step(3 + i, `Mint ${k === 'vault' ? 'Vault' : 'Spend'}`, acct[k].address
+          ? <p>{k === 'vault' ? 'Vault' : 'Spend'}: <a href={`${net.explorer}/address/${acct[k].address}`} target="_blank" rel="noreferrer"><code className="full-addr">{acct[k].address}</code></a> (one-day time lock; recovery = guardian)</p>
+          : <button type="button" onClick={() => mint(k)} disabled={!!busy || !owner || problems.length > 0 || (k === 'spend' && !acct.vault.address)}>Mint {k === 'vault' ? 'Vault' : 'Spend'} from my wallet</button>))}
+        {step(5, 'Approve both batches', (
+          <div>
+            {(['vault', 'spend'] as const).map((k) => (
+              <div key={k} className="prov-sign">
+                <button type="button" onClick={() => sign(k)} disabled={!!busy || !acct[k].address || acct[k].signed}>
+                  {acct[k].signed ? `${k === 'vault' ? 'Vault' : 'Spend'} package downloaded` : `Sign ${enc[k]?.batches.length ?? 0} ${k === 'vault' ? 'Vault' : 'Spend'} batch(es)`}
+                </button>
+                {acct[k].signed ? <p className="muted small">The {k === 'vault' ? 'Vault' : 'Spend'} broadcaster submits it within one hour, in order: <code>pnpm submit-signed -- --file niyam-{k}-signed-….json{network === 'base' ? ' --network base --confirm-mainnet' : ''}</code></p> : null}
+              </div>
+            ))}
+          </div>
+        ))}
+        {step(6, 'Read back', (
+          <div>
+            {(['vault', 'spend'] as const).map((k) => (
+              <div key={k}>
+                <button type="button" onClick={() => readBack(k)} disabled={!!busy || !acct[k].signed}>Read back {k === 'vault' ? 'Vault' : 'Spend'}</button>
+                {acct[k].audit ? (acct[k].audit!.ok
+                  ? <p className="ok">Protected: the whitelist matches what you signed and no role holds native transfer, transfer, transferFrom or approve.</p>
+                  : <div className="error-box" role="alert"><p><strong>Not protected yet.</strong> {acct[k].audit!.notes.join(' · ')}</p></div>) : null}
+              </div>
+            ))}
+          </div>
+        ))}
+      </ol>
+      {busy ? <p className="muted" aria-live="polite">{busy}… confirm in your wallet.</p> : null}
+      {error ? <div className="error-box" role="alert"><p>{error}</p></div> : null}
+    </section>
+  );
+}
+
+/** The key separation scripts/provision.ts asserts, checked before the first mint. */
+export function rolesProblems(owner: string | undefined, r: { vaultBroadcaster: string; spendBroadcaster: string; guardian: string }): string[] {
+  const out: string[] = [];
+  const named: [string, string][] = [['Vault broadcaster', r.vaultBroadcaster], ['Spend broadcaster', r.spendBroadcaster], ['Guardian', r.guardian]];
+  for (const [n, v] of named) if (!isAddress(v, { strict: false })) out.push(`${n} is not an address.`);
+  if (out.length) return out;
+  const lc = (s: string) => s.toLowerCase();
+  if (owner && lc(r.vaultBroadcaster) === lc(owner)) out.push('The Vault broadcaster must be a different key from the owner.');
+  if (owner && lc(r.spendBroadcaster) === lc(owner)) out.push('The Spend broadcaster must be a different key from the owner.');
+  if (lc(r.vaultBroadcaster) === lc(r.spendBroadcaster)) out.push('The Vault and Spend broadcasters must be different keys.');
+  if (owner && lc(r.guardian) === lc(owner)) out.push('The guardian must be a different key from the owner.');
+  return out;
+}

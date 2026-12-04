@@ -16,7 +16,9 @@
     "react-dom": "catalog:",
     "@niyam/reader": "workspace:*",
     "@niyam/author": "workspace:*",
-    "@niyam/encoder": "workspace:*"
+    "@niyam/encoder": "workspace:*",
+    "@niyam/chain": "workspace:*",
+    "viem": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

@@ -223,6 +223,33 @@ Four verified properties carry the weight ([§3.4](#34-how-enforcement-actually-
    removed or left with zero wallets, so there is no configuration that bricks the account
    into an unrecoverable state.
 
+**What the batches contain (payees-only by default).** The **Vault's batches are always
+payees-only**: `REGISTER_FUNCTION(niyamPay)` and one `ADD_TARGET_TO_WHITELIST(niyamPay, payee)`
+per chosen payee, and no contract target, ever; the encoder refuses one and the review refuses
+a Vault batch that contains one. On **Spend**, a contract target is never in a batch by default,
+strong or weak: each one is an explicit tick, and the screen shows the router caveat beside
+every ticked target (a call to an allowed contract can carry ETH from the account, and a router
+can send swap output to any recipient named inside the call). The line *"Not granted to any role:
+native ETH transfer, token transfer/transferFrom/approve. This is what makes the whitelist
+unbypassable."* therefore holds **without that caveat for the Vault, and for Spend whenever no
+target is ticked**. With a ticked target, it holds for the guard's own selectors, and the caveat
+says what it does not cover.
+
+**The grants, read from the 2.0.0 source.** Spend: `OWNER` gets `SIGN_META_REQUEST_AND_APPROVE`
+and `BROADCASTER` gets `EXECUTE_META_REQUEST_AND_APPROVE` on `niyamPay`, and nothing else. Vault:
+`niyamPay` is registered with `EXECUTE_TIME_DELAY_REQUEST | APPROVE | CANCEL`, and **`OWNER` alone**
+gets those three bits on `niyamPay` (bitmap 7). `EngineBlox.txRequest`, `txDelayedApproval` and
+`txCancellation` check the caller on both the handler and the execution selector. The default
+definitions already give `OWNER`, and only `OWNER`, the matching bits on `executeWithTimeLock`,
+`approveTimeLockExecution` and `cancelTimeLockExecution`
+(`GuardControllerDefinitions.sol:376-405`), so the owner requests, approves after `releaseTime`,
+and can cancel. The Vault gets no broadcaster grant, because a Vault payment never takes the
+signed path. Guardian recovery needs no grant: `transferOwnershipRequest` checks
+`msg.sender == recovery`, and `RECOVERY_ROLE` holds request, approve and cancel by default
+(`SecureOwnableDefinitions.sol:740-760`). **Read back on-chain** (Base Sepolia, 2026-12-04,
+[ENFORCEMENT_FINDINGS §8](docs/ENFORCEMENT_FINDINGS.md#8-provisioning-rehearsal-base-sepolia-84532)): Vault `OWNER` niyamPay bitmap 7,
+`BROADCASTER` none; Spend `OWNER` 8, `BROADCASTER` 64.
+
 ### 2.5 The demo is a refusal, and the refusal has a name
 
 The prize requires *"a 2–4 minute demo video showing both an allowed and a rejected action
@@ -246,6 +273,9 @@ All three beats use native ETH. The video must not imply that tokens are covered
 Every address on screen is shown truncated (`0x1234…abcd`), whether ours or a surveyed third party's. The
 scan page already shortens every address, including those inside generated sentences; the survey files
 committed under `docs/survey/` are truncated too.
+The one exception is the **review screen**, where the owner checks what they are about to sign:
+there every address is shown in full, and each character that differs from a look-alike in the
+history is highlighted. Truncation stays the rule for the scan summary, the docs and the video.
 
 ### 2.6 Why Niyam is an agent and not a settings page
 
@@ -311,6 +341,11 @@ Eight candidates for this hackathon, each killed by a measurement taken between
 
 - **Not** that recipient allowlists, target whitelists or time-locks are novel. They are
   not ([§2.7](#27-honest-prior-art)).
+- **Not** that a ticked contract target is covered by the whitelist's guarantee. The Vault never
+  has one, and Spend has none unless the owner ticks it ([§2.4](#24-why-the-refusal-is-enforceable-rather-than-advisory)). The guard checks the
+  contract and the function, not what the contract does next: a ticked router can carry ETH out
+  and send swap output to any recipient named inside the call. The *unbypassable* claim is made
+  without caveat only for the Vault and for a Spend account with no ticked target.
 - **Not** that Niyam governs tokens. **ERC-20 recipient enforcement is not provided.** The
   guard checks `(target, selector)` and never decodes calldata, so `transfer(address,uint256)`
   whitelisted to a token allows any amount to any recipient. In the sponsor's words,

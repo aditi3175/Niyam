@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { decodeAbiParameters, encodeAbiParameters, keccak256, parseAbiParameters, toBytes, toFunctionSelector, type Hex } from 'viem';
 import { authorRulebook, type Rulebook } from '@niyam/author';
-import { encodeRulebook, reviewBatches, encodeActions, NOT_GRANTED_LINE, type Encoded } from '@niyam/encoder';
+import { encodeRulebook, reviewBatches, encodeActions, NOT_GRANTED_LINE, TARGET_CAVEAT, NIYAM_PAY_SELECTOR, type Encoded } from '@niyam/encoder';
 import { ReviewScreen, BatchDiff } from '../app/review-screen';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -19,7 +19,7 @@ const FIX = join(here, '..', '..', '..', 'packages', 'author', 'test', 'fixtures
 const fixtures = readdirSync(FIX).filter((f) => f.endsWith('.json')).map((f) => ({ file: f, rb: authorRulebook(JSON.parse(readFileSync(join(FIX, f), 'utf8')).history) as Rulebook }));
 const EXPLORER = 'https://basescan.org';
 const lc = (s: string) => s.toLowerCase();
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+const NIYAM_PAY = NIYAM_PAY_SELECTOR.toLowerCase();
 
 // Independent of @niyam/encoder's review: role names and action names are rebuilt here from first principles.
 const ROLE_BY_HASH: Record<string, string> = Object.fromEntries(['OWNER', 'BROADCASTER', 'RECOVERY'].map((r) => [lc(keccak256(toBytes(`${r}_ROLE`))), r]));
@@ -31,9 +31,10 @@ type Line = Record<string, string>;
 function decodeAll(enc: Encoded): Line[] {
   return enc.batches.flatMap((b) => {
     const batch = `${b.kind}-${b.part}`;
+    const profile = enc.profile;
     const actions = decodeAbiParameters(parseAbiParameters('(uint8 actionType, bytes data)[]'), b.executionParams)[0] as readonly { actionType: number; data: Hex }[];
     return actions.map((a, index): Line => {
-      const base = { batch, index: String(index) };
+      const base = { profile, batch, index: String(index) };
       if (b.kind === 'guard' && a.actionType === 2) {
         const [sig, , acts] = decodeAbiParameters(parseAbiParameters('string, string, uint8[]'), a.data) as [string, string, readonly number[]];
         return { ...base, kind: 'register', selector: lc(toFunctionSelector(sig)), signature: sig, actions: acts.map((x) => ACTIONS[x]!).join(',') };
@@ -65,29 +66,34 @@ function rendered(html: string): (Line & { text: string })[] {
 
 describe('review screen round trip', () => {
   for (const { file, rb } of fixtures) {
-    const weak = [...rb.payees, ...rb.targets].filter((r) => !r.included).map((r) => r.id);
-    for (const [label, ticked] of [['default', [] as string[]], ['all weak ticked', weak]] as const) {
-      test(`${file} (${label}): the decoded batches exactly equal the rendered lines`, () => {
-        const enc = encodeRulebook(rb, { ticked });
-        const decoded = decodeAll(enc);
-        const html = renderToStaticMarkup(<ReviewScreen rb={rb} explorer={EXPLORER} initialTicked={ticked} />);
+    const proposed = rb.payees.filter((p) => p.included).map((p) => p.id);
+    const allTicks = [...rb.payees.filter((r) => !r.included), ...rb.targets].map((r) => r.id);
+    const variants: [string, string[], string[]][] = [
+      ['default: Vault = the most-paid payee, Spend = proposed payees, no target', [], proposed.slice(0, 1)],
+      ['every weak payee and every target ticked, every payee on the Vault', allTicks, [...proposed, ...rb.payees.filter((p) => !p.included).map((p) => p.id)]],
+    ];
+    for (const [label, ticked, vaultPayees] of variants) {
+      test(`${file} (${label}): the decoded batches of both accounts exactly equal the rendered lines`, () => {
+        const vault = encodeRulebook(rb, { profile: 'vault', ticked: ticked.filter((id) => id.startsWith('payee:')), vaultPayees });
+        const spend = encodeRulebook(rb, { profile: 'spend', ticked });
+        const decoded = [...decodeAll(vault), ...decodeAll(spend)];
+        const html = renderToStaticMarkup(<ReviewScreen rb={rb} explorer={EXPLORER} initialTicked={ticked} initialVaultPayees={vaultPayees} />);
         const lines = rendered(html);
-        assert.deepEqual(lines.map(({ text, ...l }) => l), decoded, '100% of the batch, nothing more, same order');
+        assert.deepEqual(lines.map(({ text, ...l }) => l), decoded, '100% of both accounts batches, nothing more, same order');
         assert.ok(decoded.every((d) => !(d.kind ?? '').startsWith('unknown')), 'every action is one Niyam encodes');
+        assert.ok(!decoded.some((d) => d.profile === 'vault' && d.kind === 'whitelist' && d.selector !== NIYAM_PAY), 'the Vault never whitelists a contract');
         for (const l of lines) {
           assert.ok(l.text.includes(l.selector!), `${l.batch}#${l.index}: selector shown`);
-          if (l.target) assert.ok(l.text.includes(short(l.target)) || l.text.toLowerCase().includes(short(l.target).toLowerCase()), `${l.batch}#${l.index}: target shown`);
-          if (l.role) assert.ok(l.text.includes(l.role) && l.text.includes(l.actions!), `${l.batch}#${l.index}: role and grant shown`);
+          if (l.target) assert.ok(l.text.toLowerCase().includes(l.target), `${l.batch}#${l.index}: the FULL target address is shown`);
+          if (l.role) assert.ok(l.text.includes(l.role) && l.actions!.split(",").every((x) => l.text.includes(x)), `${l.batch}#${l.index}: role and grant shown`);
+          if (l.target && l.selector !== NIYAM_PAY) assert.ok(l.text.includes(TARGET_CAVEAT), `${l.batch}#${l.index}: router caveat beside the ticked target`);
         }
-        if (decoded.length) {
-          assert.ok(html.includes(NOT_GRANTED_LINE), 'the not-granted line is shown verbatim');
-          assert.ok(!html.includes('data-review-refused'));
-        }
+        if (decoded.length) assert.ok(html.includes(NOT_GRANTED_LINE), 'the not-granted line is shown verbatim');
+        const spendTargets = decoded.some((d) => d.profile === 'spend' && d.kind === 'whitelist' && d.selector !== NIYAM_PAY);
+        const spendHtml = html.slice(html.indexOf('data-review-profile="spend"'));
+        if (!spendTargets) assert.ok(!spendHtml.includes('This batch allows contract calls'), 'no caveat over a payees-only Spend batch');
+        assert.ok(!html.includes('data-review-refused'));
         if (rb.advisory.some((a) => a.kind === 'cap')) assert.match(html, /advisory<\/span> Payment-size flag[\s\S]*Not enforced on-chain/);
-        for (const h of rb.hazards.filter((z) => decoded.some((d) => d.target && [lc(z.a), lc(z.b)].includes(d.target)))) {
-          assert.match(html, /Look-alike/, 'a hazard is shown next to the payee it affects');
-          void h;
-        }
       });
     }
   }
@@ -99,11 +105,24 @@ describe('review screen round trip', () => {
     const bad: Encoded = { ...enc, batches: enc.batches.map((b) => (b.kind === 'role' ? { ...b, actions: [...b.actions, extra], executionParams: encodeActions([...b.actions, extra]) } : b)) };
     const review = reviewBatches(bad, rb);
     assert.equal(review.offerable, false);
-    const html = renderToStaticMarkup(<BatchDiff review={review} rules={new Map()} explorer={EXPLORER} full={false} />);
+    const html = renderToStaticMarkup(<BatchDiff review={review} rules={new Map()} explorer={EXPLORER} partners={new Map()} />);
     assert.equal(rendered(html).length, 0, 'no line of an unexplainable batch is rendered');
     assert.match(html, /data-review-refused/);
     assert.match(html, /not offered/);
     assert.ok(!html.includes(NOT_GRANTED_LINE), 'the guarantee line is never shown over a refused batch');
+  });
+
+  test('full addresses on this screen, with the characters that differ from the look-alike highlighted', () => {
+    const rb = fixtures.find((f) => f.file === 'base-real-lookalike.json')!.rb;
+    const html = renderToStaticMarkup(<ReviewScreen rb={rb} explorer={EXPLORER} />);
+    const payee = rb.payees.find((p) => p.included)!.subject;
+    const z = rb.hazards.find((h) => h.verdict === 'planted')!;
+    const m = html.match(new RegExp(`<code class="full-addr">((?:(?!</code>).)*)</code>`, 'g'))!.find((c) => c.replace(/<[^>]+>/g, '').toLowerCase().includes(payee.toLowerCase().slice(2)))!;
+    assert.ok(m, 'the payee is rendered in full');
+    const marked = [...m.matchAll(/<mark>(.)<\/mark>/g)].length;
+    const differing = [...payee].filter((c, i) => i >= 2 && c.toLowerCase() !== z.poison![i]!.toLowerCase()).length;
+    assert.equal(marked, differing, 'exactly the characters that differ from the look-alike are marked');
+    assert.ok(!html.includes('…'), 'no shortened address on the review screen');
   });
 
   test('the planted look-alike is named next to the payee and never appears as a line', () => {

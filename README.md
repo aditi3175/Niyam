@@ -37,17 +37,29 @@ Full list: [ARCHITECTURE.md §2.7](ARCHITECTURE.md#27-honest-prior-art).
 
 ## Judge table
 
-All on **Base (8453)**. Filled in as each transaction lands; nothing here is claimed until it has a link.
+The table is for **Base (8453)**. A row is claimed only once it has a link.
 
-| # | Item | Address / tx | Expected result | Status |
-| --- | --- | --- | --- | --- |
-| 1 | **Vault** account (time lock ≥ 1 day, guardian on `RECOVERY_ROLE`) | _pending_ | minted via official `BasicFactory` | ⏳ Day 5 |
-| 2 | **Spend** account (signed path, float) | _pending_ | minted via official `BasicFactory` | ⏳ Day 5 |
-| 3 | **Guard-config batch** (registers `niyamPay()`, whitelists payees) | _pending_ | `COMPLETED` | ⏳ Day 5 |
-| 4 | **Allowed** — Spend pays a known payee | _pending_ | `COMPLETED`, balance moves | ⏳ Day 5 |
-| 5 | **Rejected** — Spend pays a one-character look-alike, valid owner signature | _pending_ | reverts `TargetNotWhitelisted(lookalike, niyamPay)` | ⏳ Day 5 |
-| 6 | **Guardian rejected** — guardian tries to spend from Vault | _pending_ | reverts `NoPermission` | ⏳ Day 5 |
-| 7 | **Recovery** — guardian performs recovery on Vault | _pending_ | time-locked request, then approval after `releaseTime` | ⏳ Day 5 |
+**Base mainnet: not yet run.** `pnpm provision -- --network base --confirm-mainnet` stopped at its balance check on
+2026-12-04 before sending anything. The OWNER (`0xeD0e…8D12`) holds 0 ETH on Base, and the run needs about 0.0018 ETH.
+The OWNER's Base history also has no payee paid twice. A funded mainnet run therefore also needs
+`--history <address with repeat payees>`, or two real payments to the same payee first. The full rehearsal below runs the
+same script on Base Sepolia.
+
+| # | Item | Base (8453) | Base Sepolia rehearsal (84532), 2026-12-04 | Expected result | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **Vault** account (one-day time lock, guardian on `RECOVERY_ROLE`, own broadcaster) | _not run_ | [`0xA6a3…7dA2`](https://sepolia.basescan.org/address/0xA6a3304f74D7b62B79b34353be84c099d65C7dA2) · mint [`0x4ab3…71e9`](https://sepolia.basescan.org/tx/0x4ab3a43c93e9e9239caab94d8e871d84bdb2bb67e20c85471838408b716671e9) | minted by the owner's wallet via the official `BasicFactory` | ✅ Sepolia · ⏳ Base |
+| 2 | **Spend** account (signed path, float, own broadcaster) | _not run_ | [`0xAD67…CfB1`](https://sepolia.basescan.org/address/0xAD673a9bd9d1879f647cc2bfbBc21682713ECfB1) · mint [`0x503a…a0b5`](https://sepolia.basescan.org/tx/0x503a21b444758a6211ee7aa0b66ffcb3a906d28aa5e45d511486039bbb61a0b5) | same | ✅ Sepolia · ⏳ Base |
+| 3 | **Guard and role batches** (Vault: payees-only, owner request/approve/cancel; Spend: payees-only, owner signs, broadcaster submits) | _not run_ | Vault [`0x5b9e…71b7`](https://sepolia.basescan.org/tx/0x5b9e8120587d187c51e4a424cbbc6eca39643999c8b460be24de4368c3c671b7) [`0xc9b5…0aed`](https://sepolia.basescan.org/tx/0xc9b5b680a3aa24059509768ddafddc77a130255a0a1eff01e03899e9d7550aed) · Spend [`0x6658…d13b`](https://sepolia.basescan.org/tx/0x6658bdc03095ae0cc1df0e2389e7704c27eb251bdf0abbd94c6332958bfdd13b) [`0xc9a2…bc6b`](https://sepolia.basescan.org/tx/0xc9a2cde46d923bee7257f72df09a1dc638b99df2627978e4fc2c9e64e8e9bc6b) | `COMPLETED`; read-back: no role holds native transfer, transfer, transferFrom or approve | ✅ Sepolia · ⏳ Base |
+| 4 | **Allowed**: Spend pays a known payee 0.0001 ETH | _not run_ | [`0xf213…2d3a`](https://sepolia.basescan.org/tx/0xf2136bdeb712fc3c7d3f48d6aa3960d0840ba2090c48651be538ccad79682d3a) | `COMPLETED`, balance moves | ✅ Sepolia · ⏳ Base |
+| 5 | **Rejected**: Spend pays a one-character look-alike with a valid owner signature | _not run_ | proof below | reverts `TargetNotWhitelisted(lookalike, niyamPay)` | ✅ Sepolia (proof) · ⏳ Base |
+| 6 | **Guardian rejected**: the guardian tries to spend from the Vault | _not run_ | proof below | reverts `NoPermission` | ✅ Sepolia (proof) · ⏳ Base |
+| 7 | **Clock 1**: time-locked Vault payment request (owner), txId 3 | _not run_ | [`0xa3b8…82c7`](https://sepolia.basescan.org/tx/0xa3b8127e7c5e2fe609bc84e825fe48ce968216d983b0b3cc458cd8cbf54182c7) · **releaseTime 1796483141 = 2026-12-05 15:05:41 UTC** | `PENDING`, then the owner approves after releaseTime | ⏳ waiting |
+| 8 | **Clock 2**: guardian recovery request on the Vault, txId 4 | _not run_ | [`0x676f…bdfb`](https://sepolia.basescan.org/tx/0x676fbde47834368565a30fd3514e182525330371510e70196c74618ba239bdfb) · **releaseTime 1796483143 = 2026-12-05 15:05:43 UTC** | `PENDING`, then approval after releaseTime makes the guardian the owner | ⏳ waiting |
+
+Role keys (addresses only): OWNER `0xeD0e…8D12`, GUARDIAN `0x76F3…0090`, Vault broadcaster `0x36dc…8c13`, Spend
+broadcaster `0x3840…f7b4`, all four distinct (checked before sending). Every step, and gas actual against estimate
+(including a fully ticked active-trader batch), is in
+[docs/ENFORCEMENT_FINDINGS.md §8](docs/ENFORCEMENT_FINDINGS.md#8-provisioning-rehearsal-base-sepolia-84532).
 
 **Base Sepolia proof (2026-12-04)** — the same route on the official contracts, 37 steps, 0 failures, every
 transaction in [docs/ENFORCEMENT_FINDINGS.md §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532):
@@ -56,8 +68,7 @@ guard-config batch [`0x5680…74da`](https://sepolia.basescan.org/tx/0x568087b3a
 allowed [`0xda8e…0c21`](https://sepolia.basescan.org/tx/0xda8eef32a22cc7e16a6e6f19e18b9d6e5ccc042f7ae36d114e33c1eca5490c21) ·
 look-alike reverted `TargetNotWhitelisted` [`0xc371…9513`](https://sepolia.basescan.org/tx/0xc3713cc8846e8d1189d3f870652ae05b123ead8177cac25ebdc769bd1d899513) ·
 guardian reverted `NoPermission` [`0xd5e4…3dad`](https://sepolia.basescan.org/tx/0xd5e458f9aeae9e75491e9d5999b73b6d074c76618df36efb8fa2ccfd6dfe3dad).
-The Base rows above stay pending until the script is re-run with `--network base`. The guardian *recovery* row was
-not part of this proof.
+The guardian recovery request is clock 2 above.
 
 ## Pinned stack
 
@@ -85,7 +96,14 @@ pnpm install
 pnpm freshness             # verifies addresses, bytecode and package pins; exits 1 on any drift
 pnpm dev                   # web app on http://localhost:3000
 pnpm typecheck
+pnpm provision -- --bootstrap-payees               # Base Sepolia: mint Vault + Spend, apply batches, pay, start two clocks
+pnpm provision -- --network base --confirm-mainnet # Base mainnet, small batches only; stops if OWNER is short of ETH
+pnpm submit-signed -- --file niyam-vault-signed-….json  # a broadcaster submits a package the owner signed on the web page
 ```
+
+Provisioning reads OWNER, GUARDIAN, VAULT_BROADCASTER and SPEND_BROADCASTER keys from `.env` (see `.env.example`) and
+prints addresses only. The web page's provisioning flow is the same code with the owner's browser wallet as signer. It
+was built and its pieces unit-tested, but not yet clicked through with a live wallet.
 
 Optional: override a public RPC with `NIYAM_RPC_8453=…` or `NIYAM_RPC_84532=…`.
 
@@ -111,6 +129,7 @@ address ──▶ reader ──▶ author ──▶ rulebook (proposal) ──�
 | `packages/reader` | pull the address's history: transfers, approvals, calls, counterparties | no |
 | `packages/author` | turn history into a rulebook; every rule carries its evidence | no |
 | `packages/encoder` | render the rulebook as Bloxchain guard-config and role batches | no |
+| `packages/chain` | shared Bloxchain plumbing: mint, sign a meta-transaction, submit a batch, read permissions back (proof, provision, web) | no |
 | `packages/watcher` | attach a verdict and plain reasons to each pending request | no |
 | `packages/config` | the single network/address/pin config | — |
 | `apps/web` | the no-wallet scan page, review screen, two-account dashboard | no |

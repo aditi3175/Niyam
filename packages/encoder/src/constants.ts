@@ -31,14 +31,38 @@ export const ROLES = {
 } as const;
 export type RoleName = keyof typeof ROLES;
 
-/** The only grants Niyam encodes (Spend profile, signed path): the owner signs, the broadcaster executes. */
-export const GRANTS: Record<'OWNER' | 'BROADCASTER', number> = {
-  OWNER: TxAction.SIGN_META_REQUEST_AND_APPROVE,
-  BROADCASTER: TxAction.EXECUTE_META_REQUEST_AND_APPROVE,
-};
-/** Actions a Niyam-registered function supports: exactly the two above. */
-export const SUPPORTED_ACTIONS = [TxAction.SIGN_META_REQUEST_AND_APPROVE, TxAction.EXECUTE_META_REQUEST_AND_APPROVE] as const;
+export type Profile = 'vault' | 'spend';
+const bit = (...xs: number[]) => xs.reduce((m, x) => m | (1 << x), 0);
 
+/**
+ * The only grants Niyam encodes, per account. Read from the 2.0.0 source, not assumed:
+ *
+ * Spend (signed path, no wait): requestAndApproveExecution checks the signer for SIGN_META_REQUEST_AND_APPROVE and
+ * the submitter for EXECUTE_META_REQUEST_AND_APPROVE, on both the handler and niyamPay. The default definitions
+ * already give OWNER and BROADCASTER those bits on the handler; Niyam adds them on niyamPay (proven on-chain, 2b).
+ *
+ * Vault (time-delay path): EngineBlox.txRequest / txDelayedApproval / txCancellation (:347, :477, :498) each call
+ * _validateExecutionAndHandlerPermissions(msg.sender, niyamPay, handler, EXECUTE_TIME_DELAY_{REQUEST,APPROVE,CANCEL}).
+ * GuardControllerDefinitions.sol:376-405 already gives OWNER exactly those bits on executeWithTimeLock,
+ * approveTimeLockExecution and cancelTimeLockExecution (non-strict handler schemas, :160-193). So the Vault needs one
+ * grant: OWNER, all three, on niyamPay. The approver after releaseTime is OWNER: no other role holds the approve
+ * handler. No broadcaster grant: a Vault payment is never on the signed path.
+ *
+ * Guardian recovery needs nothing: transferOwnershipRequest checks msg.sender == recovery, and
+ * SecureOwnableDefinitions.sol:740-760 gives RECOVERY_ROLE request, approve and cancel by default.
+ */
+export const PROFILES: Record<Profile, { supported: number[]; grants: Partial<Record<'OWNER' | 'BROADCASTER', number>>; targets: boolean }> = {
+  spend: {
+    supported: [TxAction.SIGN_META_REQUEST_AND_APPROVE, TxAction.EXECUTE_META_REQUEST_AND_APPROVE],
+    grants: { OWNER: bit(TxAction.SIGN_META_REQUEST_AND_APPROVE), BROADCASTER: bit(TxAction.EXECUTE_META_REQUEST_AND_APPROVE) },
+    targets: true,
+  },
+  vault: {
+    supported: [TxAction.EXECUTE_TIME_DELAY_REQUEST, TxAction.EXECUTE_TIME_DELAY_APPROVE, TxAction.EXECUTE_TIME_DELAY_CANCEL],
+    grants: { OWNER: bit(TxAction.EXECUTE_TIME_DELAY_REQUEST, TxAction.EXECUTE_TIME_DELAY_APPROVE, TxAction.EXECUTE_TIME_DELAY_CANCEL) },
+    targets: false,
+  },
+};
 export const TX_ACTION_NAMES: Record<number, string> = Object.fromEntries(
   Object.entries(TxAction).map(([k, v]) => [v as number, k]),
 );

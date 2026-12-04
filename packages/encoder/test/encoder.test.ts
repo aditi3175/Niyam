@@ -45,10 +45,17 @@ test('the known-signature table only maps selectors to signatures that hash to t
 describe('every pinned rulebook', () => {
   for (const { file, rb } of fixtures) {
     describe(file, () => {
-      const weakIds = [...rb.payees, ...rb.targets].filter((r) => !r.included).map((r) => r.id);
-      for (const [label, ticked] of [['default', [] as string[]], ['every weak rule ticked', weakIds]] as const) {
+      const allTicks = [...rb.payees.filter((r) => !r.included), ...rb.targets].map((r) => r.id);
+      const vaultPayees = rb.payees.filter((p) => p.included).map((p) => p.id);
+      const variants: [string, Parameters<typeof encodeRulebook>[1]][] = [
+        ['spend, default', {}],
+        ['spend, every weak payee and every target ticked', { ticked: allTicks }],
+        ['vault, every proposed payee', { profile: 'vault', vaultPayees }],
+      ];
+      for (const [label, opts] of variants) {
         test(`${label}: never a grant of native transfer, transfer, transferFrom or approve; never a gate`, () => {
-          const enc = encodeRulebook(rb, { ticked });
+          const enc = encodeRulebook(rb, opts);
+          const P = opts?.profile === 'vault' ? { OWNER: 0b111, BROADCASTER: undefined } : { OWNER: 1 << TxAction.SIGN_META_REQUEST_AND_APPROVE, BROADCASTER: 1 << TxAction.EXECUTE_META_REQUEST_AND_APPROVE };
           const grants = rawGrants(enc);
           for (const g of grants) {
             assert.equal(g.actionType, RoleConfigActionType.ADD_FUNCTION_TO_ROLE, 'role batches only add functions to roles');
@@ -56,7 +63,7 @@ describe('every pinned rulebook', () => {
             assert.ok(!FORBIDDEN_SELECTORS[g.selector], `forbidden selector ${g.selector} granted`);
             assert.ok(!SYSTEM_SELECTORS[g.selector], `system selector ${g.selector} granted (a gate)`);
             assert.ok([lc(ROLES.OWNER), lc(ROLES.BROADCASTER)].includes(g.role), 'only OWNER and BROADCASTER');
-            assert.equal(g.bitmap, g.role === lc(ROLES.OWNER) ? 1 << TxAction.SIGN_META_REQUEST_AND_APPROVE : 1 << TxAction.EXECUTE_META_REQUEST_AND_APPROVE);
+            assert.equal(g.bitmap, g.role === lc(ROLES.OWNER) ? P.OWNER : P.BROADCASTER, 'exactly the profile\'s grant');
           }
           for (const a of rawGuard(enc)) assert.ok([GuardConfigActionType.REGISTER_FUNCTION, GuardConfigActionType.ADD_TARGET_TO_WHITELIST].includes(a.actionType as 0 | 2), 'guard batches only register and whitelist');
           const r = reviewBatches(enc, rb);
@@ -66,8 +73,15 @@ describe('every pinned rulebook', () => {
         });
       }
 
-      test('payee whitelist = the default proposal\'s EOA payees; target whitelist = included targets with a known signature', () => {
-        const enc = encodeRulebook(rb);
+      test('by default no contract target is in the Spend batch; the payee whitelist is the proposal\'s EOA payees', () => {
+        const items = reviewBatches(encodeRulebook(rb), rb).batches.flatMap((b) => b.items);
+        assert.ok(!items.some((i) => i.kind === 'whitelist' && i.selector !== lc(NIYAM_PAY_SELECTOR)), 'no target without a tick');
+        assert.ok(!items.some((i) => i.kind === 'register' && i.selector !== lc(NIYAM_PAY_SELECTOR)));
+      });
+
+      test('ticked targets: whitelisted when the signature is known, otherwise not encodable', () => {
+        const included = rb.targets.filter((t) => t.included).map((t) => t.id);
+        const enc = encodeRulebook(rb, { ticked: included });
         const r = reviewBatches(enc, rb);
         const items = r.batches.flatMap((b) => b.items);
         const paid = items.filter((i) => i.kind === 'whitelist' && i.selector === lc(NIYAM_PAY_SELECTOR)).map((i) => lc((i as { target: string }).target)).sort();
@@ -87,8 +101,27 @@ describe('every pinned rulebook', () => {
 const real = fixtures.find((f) => f.file === 'base-real-lookalike.json')!.rb;
 const trader = fixtures.find((f) => f.file === 'base-active-trader.json')!.rb;
 
+test('Vault: payees-only; niyamPay supports request/approve/cancel; OWNER alone is granted all three (from source)', () => {
+  const p = real.payees[0]!;
+  const enc = encodeRulebook(real, { profile: 'vault', vaultPayees: [p.id] });
+  const r = reviewBatches(enc, real);
+  assert.equal(r.offerable, true, r.refusals.join('; '));
+  const items = r.batches.flatMap((b) => b.items);
+  const reg = items.find((i) => i.kind === 'register') as { actions: string[] };
+  assert.deepEqual(reg.actions, ['EXECUTE_TIME_DELAY_REQUEST', 'EXECUTE_TIME_DELAY_APPROVE', 'EXECUTE_TIME_DELAY_CANCEL']);
+  const grants = items.filter((i) => i.kind === 'grant') as { role: string; actions: string[]; handlers: string[] }[];
+  assert.deepEqual(grants.map((g) => [g.role, g.actions, g.handlers]), [['OWNER', ['EXECUTE_TIME_DELAY_REQUEST', 'EXECUTE_TIME_DELAY_APPROVE', 'EXECUTE_TIME_DELAY_CANCEL'], [lc(NIYAM_PAY_SELECTOR)]]]);
+  assert.equal(r.hasTargets, false);
+  assert.equal(encodeRulebook(real, { profile: 'vault' }).batches.length, 0, 'no Vault payee unless chosen');
+  assert.throws(() => encodeRulebook(real, { profile: 'vault', ticked: [real.targets[0]!.id] }), EncodeRefused, 'the Vault never takes a target');
+  assert.throws(() => encodeRulebook(real, { profile: 'vault', vaultPayees: ['payee:0xnot'] }), EncodeRefused);
+  // A Spend-shaped grant on the Vault, or any broadcaster grant there, is refused by the review.
+  const spendShaped = encodeRulebook(real, { ticked: [] });
+  assert.equal(reviewBatches({ ...spendShaped, profile: 'vault' }, real).offerable, false);
+});
+
 test('a fresh account gets REGISTER(niyamPay) + whitelist; the role batch grants exactly sign to OWNER and execute to BROADCASTER', () => {
-  const enc = encodeRulebook(real);
+  const enc = encodeRulebook(real, { ticked: real.targets.filter((t) => t.included).map((t) => t.id) });
   const r = reviewBatches(enc, real);
   const items = r.batches.flatMap((b) => b.items);
   assert.deepEqual(items.filter((i) => i.kind === 'register').map((i) => (i as { signature: string }).signature)[0], 'niyamPay()');
@@ -117,7 +150,8 @@ test('ticking: a weak rule enters the batch only when ticked; a ticked id that i
   const enc = encodeRulebook(adv, { ticked: [id] });
   assert.deepEqual(enc.approved, [id]);
   assert.throws(() => encodeRulebook(adv, { ticked: ['payee:0xnot-a-rule'] }), EncodeRefused);
-  assert.throws(() => encodeRulebook(real, { ticked: [real.payees[0]!.id] }), EncodeRefused, 'an included rule is not tickable');
+  assert.throws(() => encodeRulebook(real, { ticked: [real.payees[0]!.id] }), EncodeRefused, 'an included payee is not tickable');
+  assert.doesNotThrow(() => encodeRulebook(real, { ticked: [real.targets.find((t) => t.included)!.id] }), 'any target is tickable on Spend');
 });
 
 test('a blocked rulebook (coverage gap) is never encoded', () => {
@@ -126,14 +160,15 @@ test('a blocked rulebook (coverage gap) is never encoded', () => {
 
 test('a target rule with a forbidden selector is refused outright; a system selector is not encodable', () => {
   const t = (selector: string) => ({ ...trader.targets[0]!, id: `target:x:${selector}`, selector: selector as Hex, included: true });
-  for (const s of NEVER) assert.throws(() => encodeRulebook({ ...trader, targets: [t(s)] }), EncodeRefused, s);
-  const enc = encodeRulebook({ ...trader, payees: [], targets: [t(GC.GUARD_CONFIG_BATCH_EXECUTE_SELECTOR)] });
+  for (const s of NEVER) assert.throws(() => encodeRulebook({ ...trader, targets: [t(s)] }, { ticked: [`target:x:${s}`] }), EncodeRefused, s);
+  const sys = GC.GUARD_CONFIG_BATCH_EXECUTE_SELECTOR;
+  const enc = encodeRulebook({ ...trader, payees: [], targets: [t(sys)] }, { ticked: [`target:x:${sys}`] });
   assert.equal(enc.batches.length, 0);
   assert.match(enc.notEncodable[0]!.reason, /gate/);
 });
 
 test('gas: config batches get their own inner limit (≥ the proof\'s 1.5M), sized to the batch; big batches split, guard parts first', () => {
-  const enc = encodeRulebook(trader);
+  const enc = encodeRulebook(trader, { ticked: [...trader.payees.filter((p) => !p.included), ...trader.targets].map((r) => r.id) });
   for (const b of enc.batches) {
     assert.ok(BigInt(b.innerGas) >= GAS.innerConfigFloor);
     assert.ok(BigInt(b.innerGas) > GAS.innerCall);
@@ -175,6 +210,7 @@ test('tampered batches are not offered', () => {
     ['params differ from listed actions', { ...enc, batches: enc.batches.map((b, i) => (i === 0 ? { ...b, executionParams: encodeActions([]) } : b)) }],
     ['batch aimed at another executor', { ...enc, batches: enc.batches.map((b, i) => (i === 0 ? { ...b, executionSelector: GC.REQUEST_AND_APPROVE_EXECUTION_SELECTOR } : b)) }],
     ['a rule claimed approved but missing from the batch', { ...enc, approved: [...enc.approved, real.targets.find((t) => t.included)!.id] }],
+    ['the same batch presented as the Vault\'s', { ...enc, profile: 'vault' as const }],
   ];
   for (const [name, e] of cases) {
     const r = reviewBatches(e, real);
