@@ -112,8 +112,13 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (inflight.current) return; // one scan at a time: no duplicate requests
-    const a = address.trim();
+    await scan(address);
+  }
+
+  /** One live scan at a time: a second request while one runs is dropped. */
+  async function scan(raw: string) {
+    if (inflight.current) return;
+    const a = raw.trim();
     if (!ADDRESS_RE.test(a)) { setError({ error: 'Enter a 0x-prefixed, 40-hex-character address.' }); setResult(null); setExample(null); return; }
     const ctl = new AbortController();
     inflight.current = ctl;
@@ -125,6 +130,11 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
     if (out.ok) setResult(out.result); else setError(out.error);
   }
 
+  // /provision arriving from a live scan (?address=): read it straight away, there is no box to submit.
+  useEffect(() => {
+    if (provision && !first && ADDRESS_RE.test(initialAddress)) void scan(initialAddress);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   function showExample(x: Example) {
     inflight.current?.abort();
     inflight.current = null;
@@ -135,7 +145,30 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
   const net = networks.find((n) => n.key === (result?.network ?? network)) ?? networks[0]!;
   const scanNet = networks.find((n) => n.key === network)?.name ?? 'Base';
 
-  const controls = (
+  const chips = (
+    <div className="chips">
+      {EXAMPLES.map((x) => (
+        <button key={x.id} type="button" className="example" data-example={x.id} onClick={() => showExample(x)} aria-pressed={example?.id === x.id} data-tip={x.blurb}>
+          <strong>{x.label}</strong> <code>{short(x.rulebook.subject)}</code>
+        </button>
+      ))}
+    </div>
+  );
+
+  // /provision takes no address of its own: pasting one happens on the landing page.
+  const subject = result?.subject ?? (ADDRESS_RE.test(initialAddress) ? initialAddress : '');
+  const provisionEntry = subject ? (
+    <p className="prov-entry" data-prov-entry="loaded">
+      Rulebook for <code title={subject}>{short(subject)}</code> · <Link href="/">scan a different address</Link>
+    </p>
+  ) : (
+    <div className="examples prov-entry" data-prov-entry="empty" aria-label="Pre-scanned examples">
+      <p>Start with a scan, or pick an example:</p>
+      {chips}
+    </div>
+  );
+
+  const controls = provision ? provisionEntry : (
     <>
       <form ref={formRef} onSubmit={onSubmit} className="scan">
         <label htmlFor="address" className="sr-only">Address</label>
@@ -150,13 +183,7 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
 
       <div className="examples" aria-label="Pre-scanned examples">
         <p className="muted small">No address handy? Try a pre-scanned one, it loads instantly:</p>
-        <div className="chips">
-          {EXAMPLES.map((x) => (
-            <button key={x.id} type="button" className="example" data-example={x.id} onClick={() => showExample(x)} aria-pressed={example?.id === x.id} data-tip={x.blurb}>
-              <strong>{x.label}</strong> <code>{short(x.rulebook.subject)}</code>
-            </button>
-          ))}
-        </div>
+        {chips}
       </div>
     </>
   );
@@ -175,7 +202,7 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
 
       <div ref={resultRef} className="result-anchor">
         {busy && <p className="muted" aria-live="polite" data-progress>Reading full history from {scanNet}… {elapsed}s, large histories take up to ~45s.</p>}
-        {error && <ScanErrorBox error={error} onRetry={() => formRef.current?.requestSubmit()} />}
+        {error && <ScanErrorBox error={error} onRetry={() => (formRef.current ? formRef.current.requestSubmit() : void scan(subject))} />}
         {example && <p className="notice" data-example-stamp>Example, not a live scan: <code>{short(example.rulebook.subject)}</code> {exampleStamp(example)}.</p>}
         {result && provision ? (
           // /provision: what was read on the left, minting it on the right, side by side

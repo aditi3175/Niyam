@@ -90,7 +90,7 @@ export default async function ProvisionPage({ searchParams }: { searchParams: Pr
           <details className="pop-host" name="prov">
             <summary className="acct vault">
               <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="20" width="32" height="22" rx="5" /><path d="M16 20 v-6 a8 8 0 0 1 16 0 v6" className="shackle" /><circle cx="24" cy="31" r="3" /></svg>
-              <strong>Vault</strong><span>rule changes wait one day</span>
+              <strong>Vault</strong><span>every payment waits one day; rule changes need two keys</span>
             </summary>
             <Pop label="Vault account" d={ACCOUNTS[0]!} />
           </details>

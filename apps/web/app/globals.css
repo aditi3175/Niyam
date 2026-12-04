@@ -580,6 +580,11 @@ details.pop-host[open] > summary strong::after { transform: rotate(90deg); }
 .acct.vault circle, .acct.spend circle { fill: var(--accent); stroke: none; }
 .acct span { font-size: 0.87rem; color: var(--muted); }
 .prov-main .scan input, .prov-main .scan select, .prov-main .scan button { border-radius: 999px; padding-top: 0.85rem; padding-bottom: 0.85rem; }
+.prov-entry { margin: 2rem 0 0; }
+p.prov-entry { font-size: 1.05rem; }
+p.prov-entry code { font-size: 0.95em; }
+p.prov-entry a { color: var(--accent); }
+.examples.prov-entry > p { margin: 0 0 0.2rem; font-size: 1.05rem; }
 .prov-main .scan input { padding-left: 1.1rem; background: var(--panel-2); flex: 1 1 100%; }
 .prov-main .scan button { flex: 1 1 auto; }
 .prov-main .scan button { padding-left: 1.4rem; padding-right: 1.4rem; }
