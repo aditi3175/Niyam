@@ -39,7 +39,7 @@ export function hasModelCredentials(opts: EnrichOptions = {}): boolean {
 }
 
 export async function enrichWithModel(rb: Rulebook, opts: EnrichOptions = {}): Promise<Rulebook> {
-  if (!hasModelCredentials(opts)) return { ...rb, model: { used: false, note: 'No ANTHROPIC_API_KEY: rationales are templates and counterparties are unlabelled.' } };
+  if (!hasModelCredentials(opts)) return rb;
   const client = opts.client ?? new Anthropic(opts.apiKey ? { apiKey: opts.apiKey } : {});
   const model = opts.model ?? RATIONALE_MODEL;
 

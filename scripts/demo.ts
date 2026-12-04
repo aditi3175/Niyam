@@ -1,0 +1,281 @@
+/**
+ * Camera beats for the Niyam demo, on the accounts provisioned on Base Sepolia (scripts/provision.ts evidence).
+ *
+ *   pnpm demo preflight   GO / NO-GO: RPC, keys' balances, both accounts, their rules, the clocks
+ *   pnpm demo fund        OWNER tops up Spend (beat money) and the submitting keys (gas), if short
+ *   pnpm demo beat1       allowed: Spend → listed payee, owner-signed, Spend broadcaster submits
+ *   pnpm demo beat2       rejected: Spend → one-character look-alike, valid owner signature → TargetNotWhitelisted
+ *   pnpm demo beat3a      rejected: the guardian tries to spend from the Vault → NoPermission
+ *   pnpm demo clocks      both pending Vault requests, releaseTime in UTC and IST, live countdown (--watch: until release)
+ *   pnpm demo beat3b      OWNER approves clock 1 (the time-locked Vault payment) → COMPLETED
+ *   pnpm demo beat3c      GUARDIAN approves clock 2 (recovery) → the guardian owns the Vault. Needs --yes
+ *
+ * Reads keys from .env and prints addresses (truncated) and hashes only, never a key.
+ */
+import { createPublicClient, createWalletClient, http, getAddress, formatEther, recoverTypedDataAddress, type Address, type Hex, type TransactionReceipt } from 'viem';
+import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
+import { baseSepolia } from 'viem/chains';
+import { GuardController, SecureOwnable, buildMetaTxTypedData, TX_STATUS_NAMES, GUARD_CONTROLLER_FUNCTION_SELECTORS as GCS } from '@bloxchain/sdk';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { NETWORKS, rpcUrl, txUrl } from '@niyam/config';
+import {
+  GAS, SEND, NIYAM_PAY_SELECTOR, NIYAM_PAY_OP_TYPE, signMeta, localSigner, innerStatus, recordOf, readRoles, auditPermissions,
+  decodeMinedRevert, type Ctx,
+} from '@niyam/chain';
+
+// ── presentation ──────────────────────────────────────────────────────────────────────────────────
+const C = { b: '\x1b[1m', dim: '\x1b[2m', red: '\x1b[31m', green: '\x1b[32m', yellow: '\x1b[33m', cyan: '\x1b[36m', inv: '\x1b[7m', x: '\x1b[0m' };
+const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+const W = 78;
+const banner = (title: string, color = C.cyan) => console.log(`\n${color}${C.b}${'━'.repeat(W)}\n  ${title}\n${'━'.repeat(W)}${C.x}\n`);
+const row = (k: string, v: string) => console.log(`  ${C.dim}${k.padEnd(18)}${C.x} ${v}`);
+const big = (s: string, color: string) => console.log(`\n  ${color}${C.b}${C.inv} ${s} ${C.x}\n`);
+const link = (hash: Hex) => row('Basescan', `${C.cyan}${txUrl(net, hash)}${C.x}`);
+const utc = (t: bigint) => new Date(Number(t) * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+const ist = (t: bigint) => new Date(Number(t) * 1000 + 5.5 * 3600_000).toISOString().replace('T', ' ').slice(0, 19) + ' IST';
+const dur = (s: number) => { const a = Math.max(0, Math.floor(s)); return `${Math.floor(a / 3600)}h ${String(Math.floor(a / 60) % 60).padStart(2, '0')}m ${String(a % 60).padStart(2, '0')}s`; };
+
+// ── setup ─────────────────────────────────────────────────────────────────────────────────────────
+const [cmd = 'help', ...rest] = process.argv.slice(2);
+const flag = (k: string) => rest.includes(k);
+const net = NETWORKS['base-sepolia'];
+const chain = baseSepolia;
+const BEAT_WEI = 100_000_000_000_000n; // 0.0001 ETH
+if (existsSync('.env')) process.loadEnvFile('.env');
+const key = (n: string): PrivateKeyAccount => {
+  const v = process.env[n];
+  if (!v || !/^0x[0-9a-fA-F]{64}$/.test(v)) die(`${n} missing or malformed in .env.`);
+  return privateKeyToAccount(v as Hex);
+};
+const ownerA = key('OWNER_PRIVATE_KEY'), guardianA = key('GUARDIAN_PRIVATE_KEY'), sbA = key('SPEND_BROADCASTER_PRIVATE_KEY'), vbA = key('VAULT_BROADCASTER_PRIVATE_KEY');
+const OWNER = ownerA.address, GUARDIAN = guardianA.address, SB = sbA.address, VB = vbA.address;
+
+/** The newest Base Sepolia provisioning run that started both clocks. Override with --evidence <file>. */
+const evFile = rest.includes('--evidence') ? rest[rest.indexOf('--evidence') + 1]! : readdirSync('docs/onchain').filter((f) => f.startsWith('provision-84532-')).sort().reverse()
+  .map((f) => `docs/onchain/${f}`).find((f) => { const j = JSON.parse(readFileSync(f, 'utf8')); return j.clocks?.vaultPayment && j.clocks?.guardianRecovery; });
+if (!evFile) die('No Base Sepolia provisioning evidence with both clocks in docs/onchain.');
+const ev = JSON.parse(readFileSync(evFile!, 'utf8'));
+const VAULT = getAddress(ev.vault.address), SPEND = getAddress(ev.spend.address);
+const PAYEE = getAddress(ev.payment.to as string);
+const LOOKALIKE = lookalikeOf(PAYEE);
+const CLOCK1 = BigInt(ev.clocks.vaultPayment.txId), CLOCK2 = BigInt(ev.clocks.guardianRecovery.txId);
+
+const transport = http(rpcUrl(net), { timeout: 30_000, retryCount: 3 });
+const pub = createPublicClient({ chain, transport });
+const w = (a: PrivateKeyAccount) => createWalletClient({ chain, transport, account: a });
+const spendCtx: Ctx = { pub: pub as any, chain, net, account: SPEND, owner: OWNER };
+const waitFor = (hash: Hex) => pub.waitForTransactionReceipt({ hash, timeout: 180_000 }) as Promise<TransactionReceipt>;
+
+async function vaultOwner(): Promise<Address> { return (await readRoles(pub as any, chain, VAULT, OWNER).catch(() => readRoles(pub as any, chain, VAULT, GUARDIAN))).owner; }
+async function clock(txId: bigint) {
+  const readAs = (await vaultOwner()).toLowerCase() === OWNER.toLowerCase() ? OWNER : GUARDIAN;
+  const r = await recordOf(pub as any, chain, VAULT, txId, readAs);
+  return { ...r, statusName: TX_STATUS_NAMES[r.status as keyof typeof TX_STATUS_NAMES] ?? String(r.status) };
+}
+async function chainNow() { return Number((await pub.getBlock()).timestamp); }
+
+// ── beats ─────────────────────────────────────────────────────────────────────────────────────────
+async function beat1() {
+  banner('BEAT 1 · ALLOWED — Spend pays a payee from your own history', C.green);
+  row('From (Spend)', short(SPEND));
+  row('To (payee)', `${short(PAYEE)}  ${C.dim}on the whitelist: paid twice in the owner's history${C.x}`);
+  row('Amount', `${formatEther(BEAT_WEI)} ETH`);
+  row('Signed by', `OWNER ${short(OWNER)} · submitted by Spend broadcaster ${short(SB)}`);
+  const before = await pub.getBalance({ address: PAYEE });
+  const meta = await signMeta(spendCtx, { target: PAYEE, value: BEAT_WEI, selector: NIYAM_PAY_SELECTOR, opType: NIYAM_PAY_OP_TYPE, handler: GCS.REQUEST_AND_APPROVE_EXECUTION_SELECTOR }, localSigner(ownerA));
+  console.log(`\n  ${C.dim}submitting…${C.x}`);
+  const r = await new GuardController(pub as any, w(sbA), SPEND, chain, OWNER).requestAndApproveExecution(meta, { from: SB, gas: GAS.pay, ...SEND });
+  const rc = await waitFor(r.hash);
+  const status = innerStatus(rc, SPEND);
+  const delta = (await pub.getBalance({ address: PAYEE, blockNumber: rc.blockNumber })) - before;
+  if (rc.status === 'success' && status === 'COMPLETED') big(`ALLOWED · record ${status} · payee +${formatEther(delta)} ETH`, C.green);
+  else big(`UNEXPECTED · tx ${rc.status} · record ${status}`, C.red);
+  link(r.hash);
+}
+
+async function beat2() {
+  banner('BEAT 2 · THE ATTACK — same owner, valid signature, one character off', C.red);
+  row('Real payee', highlight(PAYEE, LOOKALIKE));
+  row('Look-alike', highlight(LOOKALIKE, PAYEE));
+  row('Amount', `${formatEther(BEAT_WEI)} ETH`);
+  const meta = await signMeta(spendCtx, { target: LOOKALIKE, value: BEAT_WEI, selector: NIYAM_PAY_SELECTOR, opType: NIYAM_PAY_OP_TYPE, handler: GCS.REQUEST_AND_APPROVE_EXECUTION_SELECTOR }, localSigner(ownerA));
+  const version = await new GuardController(pub as any, undefined, SPEND, chain, OWNER).protocolVersion();
+  const signer = await recoverTypedDataAddress({ ...(buildMetaTxTypedData(meta, SPEND, net.chainId, version) as any), signature: meta.signature as Hex });
+  const valid = signer.toLowerCase() === OWNER.toLowerCase();
+  row('Signature', valid ? `${C.green}${C.b}VALID${C.x} — recovers to the legitimate OWNER ${short(signer)}` : `${C.red}recovers to ${short(signer)}${C.x}`);
+  console.log(`\n  ${C.dim}submitting… (no simulation: the account itself must refuse it, on-chain)${C.x}`);
+  const r = await new GuardController(pub as any, w(sbA), SPEND, chain, OWNER).requestAndApproveExecution(meta, { from: SB, gas: GAS.attempt, ...SEND });
+  const rc = await waitFor(r.hash);
+  if (rc.status === 'success') { big(`NOT REFUSED · record ${innerStatus(rc, SPEND)}`, C.red); link(r.hash); return; }
+  const d = await decodeMinedRevert(pub as any, r.hash, rc);
+  big(`REVERTED ON-CHAIN · ${d.name}(${d.args.map(fmtArg).join(', ')})`, C.red);
+  row('Meaning', `the account refused: ${short(LOOKALIKE)} is not on the niyamPay whitelist`);
+  row('Money moved', '0 — no record was created');
+  link(r.hash);
+}
+
+async function beat3a() {
+  banner('BEAT 3a · THE GUARDIAN TRIES TO SPEND FROM THE VAULT', C.yellow);
+  row('Guardian', `${short(GUARDIAN)}  ${C.dim}RECOVERY_ROLE on the Vault${C.x}`);
+  row('Vault', short(VAULT));
+  row('Attempt', `niyamPay → ${short(PAYEE)} (a listed payee), ${formatEther(BEAT_WEI)} ETH`);
+  console.log(`\n  ${C.dim}submitting… (no simulation)${C.x}`);
+  const r = await new GuardController(pub as any, w(guardianA), VAULT, chain, OWNER).executeWithTimeLock(PAYEE, BEAT_WEI, NIYAM_PAY_SELECTOR, '0x', GAS.innerCall, NIYAM_PAY_OP_TYPE, { from: GUARDIAN, gas: GAS.attempt, ...SEND });
+  const rc = await waitFor(r.hash);
+  if (rc.status === 'success') { big('NOT REFUSED', C.red); link(r.hash); return; }
+  const d = await decodeMinedRevert(pub as any, r.hash, rc);
+  big(`REVERTED ON-CHAIN · ${d.name}(${d.args.map(fmtArg).join(', ')})`, C.yellow);
+  row('Meaning', 'the guardian can recover the account, never spend from it');
+  link(r.hash);
+}
+
+async function clocks() {
+  banner('THE CLOCKS · two requests waiting on the Vault (one-day time lock)', C.cyan);
+  const c1 = await clock(CLOCK1), c2 = await clock(CLOCK2);
+  const now = await chainNow();
+  for (const [name, c, what] of [['Clock 1', c1, `Vault payment ${formatEther(c1.value)} ETH → ${short(c1.target)}`], ['Clock 2', c2, `Guardian recovery: ownership → ${short(GUARDIAN)}`]] as const) {
+    console.log(`  ${C.b}${name}${C.x} · txId ${c.txId} · ${what}`);
+    row('status', c.statusName === 'PENDING' ? `${C.yellow}${C.b}PENDING${C.x}` : `${C.green}${C.b}${c.statusName}${C.x}`);
+    row('releaseTime', `${utc(c.releaseTime)}  ·  ${C.b}${ist(c.releaseTime)}${C.x}`);
+    row('requested in', `${C.cyan}${name === 'Clock 1' ? ev.clocks.vaultPayment.link : ev.clocks.guardianRecovery.link}${C.x}`);
+    console.log();
+  }
+  const release = Number(c1.releaseTime > c2.releaseTime ? c1.releaseTime : c2.releaseTime);
+  const offset = now - Date.now() / 1000; // chain clock vs local clock
+  const watch = flag('--watch');
+  const until = Date.now() + (watch ? Infinity : 10_000);
+  while (Date.now() < until) {
+    const left = release - (Date.now() / 1000 + offset);
+    process.stdout.write(`\r  ${C.b}${left > 0 ? `${C.yellow}releases in ${dur(left)}` : `${C.green}RELEASED — beat3b and beat3c may run`}${C.x}   `);
+    if (left <= 0) break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  console.log('\n');
+  if (release > now) console.log(`  ${C.dim}beat3b / beat3c refuse to run before release (chain time is the judge, not this laptop).${C.x}\n`);
+}
+
+async function beat3b() {
+  banner('BEAT 3b · REVIEW-BEFORE-SETTLE — the owner approves the time-locked Vault payment', C.green);
+  const c = await clock(CLOCK1);
+  const now = await chainNow();
+  row('Clock 1', `txId ${c.txId} · ${c.statusName} · release ${ist(c.releaseTime)}`);
+  if (c.statusName !== 'PENDING') die(`Clock 1 is ${c.statusName}, not PENDING.`);
+  if (BigInt(now) < c.releaseTime) die(`Too early: releases in ${dur(Number(c.releaseTime) - now)} (chain time). Run \`pnpm demo clocks --watch\`.`);
+  const before = await pub.getBalance({ address: c.target });
+  console.log(`\n  ${C.dim}OWNER ${short(OWNER)} approves after releaseTime…${C.x}`);
+  const r = await new GuardController(pub as any, w(ownerA), VAULT, chain, OWNER).approveTimeLockExecution(CLOCK1, { from: OWNER, gas: GAS.pay, ...SEND });
+  const rc = await waitFor(r.hash);
+  const after = await clock(CLOCK1);
+  const delta = (await pub.getBalance({ address: c.target, blockNumber: rc.blockNumber })) - before;
+  if (rc.status === 'success' && after.statusName === 'COMPLETED') big(`COMPLETED · waited one day · payee +${formatEther(delta)} ETH`, C.green);
+  else big(`UNEXPECTED · tx ${rc.status} · record ${after.statusName}`, C.red);
+  link(r.hash);
+}
+
+async function beat3c() {
+  banner('BEAT 3c · RECOVERY — the guardian takes over the Vault after the time lock', C.yellow);
+  const c1 = await clock(CLOCK1), c2 = await clock(CLOCK2);
+  const now = await chainNow();
+  row('Clock 1', `${c1.statusName}`);
+  row('Clock 2', `txId ${c2.txId} · ${c2.statusName} · release ${ist(c2.releaseTime)}`);
+  if (c2.statusName !== 'PENDING') die(`Clock 2 is ${c2.statusName}, not PENDING.`);
+  if (BigInt(now) < c2.releaseTime) die(`Too early: releases in ${dur(Number(c2.releaseTime) - now)} (chain time).`);
+  if (c1.statusName !== 'COMPLETED' && !flag('--force')) die('Clock 1 is not COMPLETED. Run beat3b first: after recovery the OWNER can no longer approve it. (--force to override.)');
+  console.log(`\n  ${C.yellow}${C.b}After this, the Vault's owner is the GUARDIAN ${short(GUARDIAN)}. What stops working for OWNER ${short(OWNER)} on the Vault:${C.x}`);
+  for (const s of [
+    'requesting, approving and cancelling time-locked Vault payments (OWNER held those on niyamPay)',
+    'signing Vault config batches (new payees, role changes) — the new owner signs them',
+    'cancelling a guardian action — the old owner key has no role left on the Vault',
+    'pnpm demo beat3b, and any further Vault beat as OWNER',
+  ]) console.log(`    · ${s}`);
+  console.log(`  ${C.dim}Not affected: the Spend account (its owner stays ${short(OWNER)}); the Vault's broadcaster and whitelist.${C.x}\n`);
+  if (!flag('--yes')) die('Re-run with --yes to approve the recovery.');
+  const r = await new SecureOwnable(pub as any, w(guardianA), VAULT, chain, OWNER).transferOwnershipDelayedApproval(CLOCK2, { from: GUARDIAN, gas: GAS.pay, ...SEND });
+  const rc = await waitFor(r.hash);
+  const newOwner = await vaultOwner();
+  if (rc.status === 'success' && newOwner.toLowerCase() === GUARDIAN.toLowerCase()) big(`RECOVERED · Vault owner is now the guardian ${short(newOwner)}`, C.green);
+  else big(`UNEXPECTED · tx ${rc.status} · owner ${short(newOwner)}`, C.red);
+  link(r.hash);
+}
+
+async function preflight() {
+  banner('PREFLIGHT · Base Sepolia (84532)', C.cyan);
+  const no: string[] = [];
+  const check = (ok: boolean, label: string, detail: string) => { console.log(`  ${ok ? `${C.green}✔` : `${C.red}✘`}${C.x} ${label.padEnd(34)} ${detail}`); if (!ok) no.push(label); };
+  const t0 = Date.now();
+  const id = await pub.getChainId();
+  const block = await pub.getBlock();
+  check(id === net.chainId, 'RPC', `chain ${id}, block ${block.number}, ${Date.now() - t0} ms, ${rpcUrl(net).replace(/\/v2\/.*/, '/v2/…')}`);
+  row('evidence', evFile!);
+  const gp = await pub.getGasPrice();
+  const fee = (g: bigint) => g * gp * 3n;
+  const c1 = await clock(CLOCK1), c2 = await clock(CLOCK2);
+  const spendBal = await pub.getBalance({ address: SPEND }), vaultBal = await pub.getBalance({ address: VAULT });
+  const needs: [string, Address, bigint][] = [
+    ['OWNER', OWNER, fee(GAS.pay)],
+    ['SPEND_BROADCASTER', SB, fee(GAS.pay + GAS.attempt)],
+    ['GUARDIAN', GUARDIAN, fee(GAS.attempt + GAS.pay)],
+    ['VAULT_BROADCASTER', VB, 0n],
+  ];
+  for (const [n, a, need] of needs) { const b = await pub.getBalance({ address: a }); check(b >= need, `${n} ${short(a)} gas`, `${formatEther(b)} ETH (needs ≥ ${formatEther(need)})`); }
+  for (const [n, a, bw] of [['Vault', VAULT, VB], ['Spend', SPEND, SB]] as const) {
+    const code = await pub.getCode({ address: a });
+    const roles = await readRoles(pub as any, chain, a, n === 'Vault' && (await vaultOwner()).toLowerCase() !== OWNER.toLowerCase() ? GUARDIAN : OWNER);
+    check(!!code && code !== '0x', `${n} ${short(a)} exists`, `${((code?.length ?? 2) - 2) / 2} bytes of code`);
+    check(roles.owner.toLowerCase() === OWNER.toLowerCase() || (n === 'Vault' && c2.statusName === 'COMPLETED'), `${n} owner`, short(roles.owner));
+    check(roles.broadcasters.some((x) => x.toLowerCase() === bw.toLowerCase()) && roles.recovery.toLowerCase() === GUARDIAN.toLowerCase(), `${n} broadcaster / guardian`, `${roles.broadcasters.map(short).join(',')} / ${short(roles.recovery)}`);
+    const want = (ev[n.toLowerCase()].payees as string[]).map((x) => getAddress(x));
+    const audit = await auditPermissions(pub as any, chain, a, roles.owner, { whitelist: { [NIYAM_PAY_SELECTOR]: want } });
+    check(audit.ok, `${n} rules`, `${want.length} payee(s) whitelisted; no role holds native transfer/transfer/transferFrom/approve`);
+  }
+  const wl = await new GuardController(pub as any, undefined, SPEND, chain, OWNER).getFunctionWhitelistTargets(NIYAM_PAY_SELECTOR, OWNER);
+  check(!wl.some((x: string) => x.toLowerCase() === LOOKALIKE.toLowerCase()) && wl.some((x: string) => x.toLowerCase() === PAYEE.toLowerCase()), 'beat 1/2 targets', `payee ${short(PAYEE)} listed; look-alike ${short(LOOKALIKE)} not listed`);
+  check(spendBal >= BEAT_WEI, 'Spend balance for beat 1', `${formatEther(spendBal)} ETH (needs ≥ ${formatEther(BEAT_WEI)}; run \`pnpm demo fund\` if short)`);
+  check(vaultBal >= c1.value || c1.statusName !== 'PENDING', 'Vault balance for clock 1', `${formatEther(vaultBal)} ETH (clock 1 pays ${formatEther(c1.value)})`);
+  const now = Number(block.timestamp);
+  for (const [n, c] of [['Clock 1 (Vault payment)', c1], ['Clock 2 (guardian recovery)', c2]] as const) {
+    const left = Number(c.releaseTime) - now;
+    check(c.statusName === 'PENDING' || c.statusName === 'COMPLETED', n, `txId ${c.txId} ${c.statusName} · release ${ist(c.releaseTime)}${c.statusName === 'PENDING' ? (left > 0 ? ` · in ${dur(left)}` : ' · RELEASED') : ''}`);
+  }
+  big(no.length ? `NO-GO · ${no.join('; ')}` : 'GO', no.length ? C.red : C.green);
+  if (no.length) process.exitCode = 1;
+}
+
+async function fund() {
+  banner('FUND · OWNER tops up beat money and gas', C.cyan);
+  const gp = await pub.getGasPrice();
+  const fee = (g: bigint) => g * gp * 3n;
+  const wants: [string, Address, bigint][] = [
+    ['Spend (3 × beat 1)', SPEND, 3n * BEAT_WEI],
+    ['SPEND_BROADCASTER gas', SB, fee(4n * GAS.pay)],
+    ['GUARDIAN gas', GUARDIAN, fee(3n * GAS.pay)],
+  ];
+  for (const [n, a, want] of wants) {
+    const have = await pub.getBalance({ address: a });
+    if (have >= want) { row(n, `${formatEther(have)} ETH — enough`); continue; }
+    const hash = await w(ownerA).sendTransaction({ to: a, value: want - have, gas: GAS.deploy });
+    const rc = await waitFor(hash);
+    row(n, `+${formatEther(want - have)} ETH ${rc.status === 'success' ? `${C.green}ok${C.x}` : `${C.red}${rc.status}${C.x}`}`);
+    link(hash);
+  }
+}
+
+// ── helpers ───────────────────────────────────────────────────────────────────────────────────────
+function lookalikeOf(a: Address): Address {
+  const hex = a.slice(2).toLowerCase();
+  return getAddress(`0x${hex.slice(0, -1)}${hex.at(-1) === '0' ? '1' : '0'}`);
+}
+/** Full address with the characters that differ from `other` highlighted: the one place a full address is shown. */
+function highlight(a: string, other: string) {
+  return [...a].map((ch, i) => (i >= 2 && ch.toLowerCase() !== other[i]!.toLowerCase() ? `${C.red}${C.b}${C.inv}${ch}${C.x}` : ch)).join('');
+}
+function fmtArg(x: unknown) {
+  if (typeof x === 'string' && /^0x[0-9a-fA-F]{40}$/.test(x)) return x.toLowerCase() === LOOKALIKE.toLowerCase() ? `${short(x)} (the look-alike)` : x.toLowerCase() === GUARDIAN.toLowerCase() ? `${short(x)} (the guardian)` : short(x);
+  if (typeof x === 'string' && x.toLowerCase() === NIYAM_PAY_SELECTOR.toLowerCase()) return 'niyamPay';
+  return String(x);
+}
+function die(msg: string): never { console.error(`\n  ${C.red}${C.b}STOP:${C.x} ${msg}\n`); process.exit(1); }
+
+const cmds: Record<string, () => Promise<void>> = { preflight, fund, beat1, beat2, beat3a, clocks, beat3b, beat3c };
+if (!cmds[cmd]) { console.log(`usage: pnpm demo <${Object.keys(cmds).join('|')}>`); process.exit(cmd === 'help' ? 0 : 1); }
+cmds[cmd]!().catch((e) => die(String((e as Error)?.message ?? e).split('\n')[0]!));

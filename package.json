@@ -19,7 +19,8 @@
     "record-fixture": "tsx scripts/record-fixture.ts",
     "survey": "tsx scripts/poisoning-survey.ts",
     "provision": "tsx scripts/provision.ts",
-    "submit-signed": "tsx scripts/submit-signed.ts"
+    "submit-signed": "tsx scripts/submit-signed.ts",
+    "demo": "tsx scripts/demo.ts"
   },
   "dependencies": {
     "@bloxchain/contracts": "catalog:",

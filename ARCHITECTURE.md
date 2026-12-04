@@ -3,13 +3,16 @@
 > **नियम** *niyam* — the rule. One word, two syllables, a real noun with a concrete
 > institutional meaning: not a metaphor for the mechanism, the mechanism itself.
 
-**Build:** ETHGlobal Agentic Markets, 3–10 December 2026.
+**Build:** ETHGlobal Agentic Markets, 3–6 December 2026. **Submission deadline: Sun 6 Dec 2026, 22:30 IST.**
+**Deployment network:** Base Sepolia (84532) only ([§3.1](#31-the-official-catalog-and-the-code-is-really-there)). The scan page reads Base mainnet history, read-only.
 **Target:** ParticleCS — *Best Governed Agentic App with Bloxchain Protocol*, $1,750
 (1st $1,000 / 2nd $500 / 3rd $250).
 **Entrant:** Aditi, solo. Madhav's entry (Fallow, Hedera) is independent of this one — no
 shared code, contracts or thesis.
-**Status of this file:** written 2026-12-04, before any code; **revised the same day** to agree
-with [docs/ENFORCEMENT_FINDINGS.md](docs/ENFORCEMENT_FINDINGS.md), a reading of the 2.0.0 source, and its §7 on-chain proof on Base Sepolia.
+**Status of this file:** written 2026-12-04, before any code; **revised** to agree with
+[docs/ENFORCEMENT_FINDINGS.md](docs/ENFORCEMENT_FINDINGS.md), a reading of the 2.0.0 source, its §7 on-chain proof and
+§8 provisioning run on Base Sepolia, and with what was actually built ([§12](#12-what-was-built-and-what-was-cut)).
+Sections marked **designed, not built (cut for time)** describe intent, not current function.
 Every number carries its provenance. Measurements are dated because they decay. A fact marked
 **proven on-chain** links the Base Sepolia transaction; anything else is from source or docs.
 
@@ -98,7 +101,7 @@ Three reasons, all structural:
 - **Not a new primitive.** Allowlists, target whitelists and time-locks are Bloxchain's,
   and similar controls exist elsewhere. Niyam's contribution is **authorship** — filling
   the policy in from the user's own history — plus the two-account structure in
-  [§2.3](#23-why-there-have-to-be-two-accounts) and the agent that stands watch.
+  [§2.3](#23-why-there-have-to-be-two-accounts).
 - **Not a wallet.** It provisions and governs accounts; it does not replace your signer.
 - **Not custody.** Niyam never holds a key, never holds the `BROADCASTER` role and never
   holds funds. The sponsor's parallel line: *"The Platform never holds a key and never
@@ -119,9 +122,10 @@ Three reasons, all structural:
 
 > **Niyam can propose and it can refuse. It can never move value.**
 
-Concretely: the agent holds no key that the account honours for execution. It may *author*
-a policy (which the owner approves), and it may *judge* a pending request (which the owner
-or the guardian acts on). Every state change is signed by a human-held role.
+Concretely: the agent holds no key that the account honours for execution. It *authors* a
+policy, which the owner reviews in full and signs; the account then enforces it. Every state
+change is signed by a human-held role. "Refuse" means the **account** refuses: an on-chain
+revert, not a judgment by Niyam.
 
 This is not our invention — it is the sponsor's documented instruction, and most entries
 will break it:
@@ -144,11 +148,16 @@ Split the problem in two:
 | **Enforcement** — the account refuses what is outside the rules | Solved. Bloxchain, Safe guards, exchange whitelists. |
 | **Authorship** — deciding what the rules should be | **Nobody does this.** Blank screen. |
 
-Niyam puts the agent on the unoccupied half. That has three consequences the design
+Niyam puts the agent on the unoccupied half: **an authoring agent that reads your history and
+proposes a rulebook; the account enforces it.** That has three consequences the design
 depends on:
 
-1. It is the only half where an LLM is genuinely load-bearing — reading a messy history
-   and proposing a defensible rule set is a judgment task, not an arithmetic one.
+1. Authorship is where the work is. Reading a messy history and proposing a defensible rule
+   set means classifying counterparties, counting repetition, spotting look-alike pairs and
+   holding back anything doubtful. In this submission that is **deterministic**: computed
+   evidence, fixed thresholds and look-alike detection ([§5](#5-the-author-policy-generation)).
+   Model-written rationales and counterparty labels are an optional extension that is **off**
+   here; the page shows template text.
 2. It keeps the agent away from execution, satisfying [§2.1](#21-the-one-invariant).
 3. It produces the product's dopamine at **setup** rather than after an afternoon of
    configuration: paste an address, get a rulebook and a set of numbers off your own chain,
@@ -169,7 +178,7 @@ and absurd for buying lunch. So Niyam provisions **two coordinated governed acco
 | Path | **Delayed release** (time lock ≥ 1 day) | **Signed approval** / **One signature** (no wait) |
 | Recipients | payees whitelisted under `niyamPay()` only | payees whitelisted under `niyamPay()` only |
 | Payment grants | owner: time-delay request/approve on `niyamPay` | owner signs, broadcaster submits, on `niyamPay` |
-| Amount limit | none on-chain; the watcher flags size outliers (advisory) | none on-chain; **the balance is the only hard limit** |
+| Amount limit | none on-chain; an advisory size figure is shown at review, never enforced | none on-chain; **the balance is the only hard limit** |
 | Rule changes | **immediate**: owner signature + broadcaster submission | same |
 | Broadcaster | **a separate key, on a second device or held by a second person** | the user's own second key |
 | Guardian | yes — a second person on `RECOVERY_ROLE` | no |
@@ -193,8 +202,8 @@ submission by the account's `BROADCASTER`. So the Vault's broadcaster must be a 
 on a second device or held by a second person ([§10](#10-threat-model)).
 
 **There is no on-chain amount cap.** The guard has no value ceiling, and the sponsor writes
-*"Do not describe a whitelist … as a spend limit."* Niyam's size limits are advisory flags
-raised by the watcher ([§6](#6-the-watcher-judgment)). The Spend account's balance is the only
+*"Do not describe a whitelist … as a spend limit."* Niyam's size figure is advisory: the review
+screen shows it and marks it *not enforced on-chain*. The Spend account's balance is the only
 hard limit on what a compromised Spend path can lose.
 
 ### 2.4 Why the refusal is enforceable rather than advisory
@@ -266,8 +275,10 @@ Three beats, in this order ([§7.5](#75-the-judge)):
    **reverts `TargetNotWhitelisted(lookalike, niyamPay)`**, with a valid signature from the
    legitimate owner.
 3. The guardian attempts to spend from the Vault → **rejected** with `NoPermission(guardian)`
-   ([proven on Base Sepolia](https://sepolia.basescan.org/tx/0xd5e458f9aeae9e75491e9d5999b73b6d074c76618df36efb8fa2ccfd6dfe3dad)). The guardian then performs a recovery →
-   **allowed**, time-locked (not yet run on-chain).
+   ([proven on Base Sepolia](https://sepolia.basescan.org/tx/0xd5e458f9aeae9e75491e9d5999b73b6d074c76618df36efb8fa2ccfd6dfe3dad)). Then the two clocks: a time-locked Vault payment and
+   the guardian's recovery request, both requested on Base Sepolia on 2026-12-04
+   ([ENFORCEMENT_FINDINGS §8](docs/ENFORCEMENT_FINDINGS.md#8-provisioning-rehearsal-base-sepolia-84532)), release at **2026-12-05 15:05 UTC (20:35 IST)** and are
+   approved on camera (`pnpm demo beat3b`, `beat3c`).
 
 All three beats use native ETH. The video must not imply that tokens are covered.
 Every address on screen is shown truncated (`0x1234…abcd`), whether ours or a surveyed third party's. The
@@ -279,16 +290,17 @@ history is highlighted. Truncation stays the rule for the scan summary, the docs
 
 ### 2.6 Why Niyam is an agent and not a settings page
 
-Because the policy is not a one-time artefact. Three jobs recur:
+Because the policy is read off your history, not typed in. Niyam **reads** an address's
+whole history, **decides what to propose** (which addresses are payees, which contracts are
+targets, which approvals are stale, which pairs are look-alikes, which rules are too weak to
+include without a tick) and **hands over** a complete, encoded proposal for the owner to sign.
+It is an authoring agent: it acts on your behalf in the one place where acting cannot move
+money, and it stops at the proposal. The account, not Niyam, does the refusing.
 
-- **Authorship** on day one, from history.
-- **Judgment** on each outgoing request: is this recipient new? is it a near-duplicate of
-  something in your history? is this contract one you have used? is the size out of line?
-  The verdict is attached to the pending record so the owner reads a reason, not a hash.
-- **Maintenance**: a payee you now use twice a week should be promoted; an approval that
-  has been dormant for a year should be proposed for removal.
-
-All three are proposals. None is an execution.
+Two further jobs were designed and are **not built (cut for time)**: judging each pending
+request (the watcher, [§6](#6-the-watcher-designed-not-built)) and maintenance (promoting a payee
+you now pay often, proposing removal of a dormant approval). Both would also be proposals,
+never executions.
 
 ### 2.7 Honest prior art
 
@@ -361,11 +373,14 @@ Eight candidates for this hackathon, each killed by a measurement taken between
   that *is* on the list executes. **Rule changes are not time-locked**: the owner key plus
   the account's broadcaster can whitelist a new payee immediately
   ([§2.3](#23-why-there-have-to-be-two-accounts)).
-- **Not** that there is an on-chain spending cap. There is none. Caps are advisory watcher
-  flags, and the Spend balance is the only hard limit.
-- **Not** that the authored policy is correct. It is a proposal from a heuristic plus a
-  model, reviewed by the owner before it becomes policy, and wrong in both directions
-  sometimes ([§9](#9-failure-modes)).
+- **Not** that there is an on-chain spending cap. There is none. The size figure is advisory
+  (shown at review), and the Spend balance is the only hard limit.
+- **Not** that the authored policy is correct, or that any AI judges anything. The rulebook is
+  computed from a heuristic (counts, fixed thresholds, look-alike detection), reviewed by the
+  owner before it becomes policy, and wrong in both directions sometimes
+  ([§9](#9-failure-modes)). No model is used in this submission.
+- **Not** that a watcher reviews pending requests. It was designed and cut for time
+  ([§6](#6-the-watcher-designed-not-built)).
 - **Not** that the $62M and $6.27M figures are ours. They are Scam Sniffer's, relayed by
   the press, and must be re-verified against the primary source before they are said on
   camera ([§3.7](#37-the-wound-third-party-numbers-to-be-re-verified-before-camera)).
@@ -412,7 +427,8 @@ supported network**:
 | `BasicFactory` | factory | `0xd0b7fb73518a6f02a06213c909ecb9f410c48da8` |
 
 Verified by `eth_getCode` on **Base (8453)**, **Base Sepolia (84532)** and **mainnet (1)** —
-identical non-empty bytecode on all three:
+identical non-empty bytecode on all three. `pnpm freshness` re-checks the Base and Base Sepolia
+fingerprints on every run:
 
 | Contract | Bytecode |
 | --- | --- |
@@ -425,9 +441,14 @@ polygon 137, bsc 56, avalanche 43114, monad 143, arc 5042, robinhood 4663; and t
 sepolia 11155111, base-sepolia 84532, optimism-sepolia 11155420, arbitrum-sepolia 421614,
 arc-testnet 5042002, robinhood-testnet 46630.
 
-**Niyam deploys on Base Sepolia for the build and Base for the demo.** Reason in
-[§3.3](#33-the-mint-and-the-time-lock-bounds): the mint costs ~16.16M gas, so mainnet is
-indefensible for a demo, and Base is both official and cheap.
+**Niyam is deployed on Base Sepolia (84532), and only there.** It is a network the official
+`createx-v1.1.0` catalog lists, the catalog's contracts are at the same addresses, and the
+freshness gate shows identical bytecode on Base and Base Sepolia, so the enforcement proven
+there is the enforcement Base would run. Base mainnet was not used for accounts: the mint costs
+~16.16M gas ([§3.3](#33-the-mint-and-the-time-lock-bounds)) and the demo keys hold no mainnet ETH.
+**The scan page reads Base mainnet history** (read-only, nothing written), because that is where
+real histories, and real poisoning, are. Do not confuse the two: history is read on Base; the
+governed accounts live on Base Sepolia.
 
 ### 3.2 The protocol is current, small, and audited in part
 
@@ -523,7 +544,7 @@ Verbatim headings from the sponsor's known-limitations page, with our response:
 | **"Signed paths skip the time lock"** | Deliberate: the Spend account uses that path, holds a float, and has a tight target whitelist ([§2.3](#23-why-there-have-to-be-two-accounts)). |
 | Official accounts are **not upgradeable**; migration instead of upgrade | We mint fresh accounts; no upgrade path is assumed. |
 | **Owner is the deploying wallet** | The user mints their own accounts from their own wallet. Niyam never mints on their behalf. |
-| Deploy is **~16.16M gas, EOA-only** | Base / Base Sepolia only; the figure goes in the README so a judge is not surprised. |
+| Deploy is **~16.16M gas, EOA-only** | Deployed on Base Sepolia only; the figure is in the README so a judge is not surprised. |
 | **No global signature revocation** | Stated in the threat model ([§10](#10-threat-model)); a leaked meta-tx signature is a bearer instrument until it expires. |
 | **Gates are permanent** once granted to a role | The authored policy never grants a gate it cannot justify; gates are listed separately in the review screen with a permanence warning. |
 
@@ -563,6 +584,15 @@ These are the only load-bearing numbers in the pitch that are **not** ours. They
 checked against the primary source before the video is recorded, and attributed on screen.
 A newer month's figures would be better still.
 
+### 3.8 Our own measurement: address poisoning on Base
+
+> **TODO (survey still running, 2026-12-04).** `scripts/poisoning-survey.ts` samples 40 active
+> Base EOAs (seed `niyam-survey-1`, 30-day window, plain EOAs with nonce ≤ 2000 and 20–2000
+> transfers) and measures, per address: at least one high-severity look-alike pair, a signed
+> payment to a look-alike, and the value sent to look-alikes. The dated headline goes here, with
+> the block range and truncated addresses, from `docs/survey/poisoning-2026-12-04.md`, when it
+> finishes. Until then this section claims nothing.
+
 ---
 
 ## §4 System architecture
@@ -572,10 +602,11 @@ A newer month's figures would be better still.
 | Component | Responsibility | Holds a key? |
 | --- | --- | --- |
 | `reader` | pulls the subject address's full history: transfers, token transfers, approvals, contract calls, counterparties | no |
-| `author` | turns that history into a proposed rulebook: ETH payees, targets, advisory size flags, time-lock, guardian slot | no |
-| `encoder` | renders the rulebook as a **guard config batch** (`REGISTER_FUNCTION(niyamPay)`, one `ADD_TARGET_TO_WHITELIST` per payee) plus a **role config batch** (grants on `niyamPay` only), using `@bloxchain/sdk` encoders | no |
-| `watcher` | for each pending/outgoing request, produces a verdict and a reason; flags look-alikes, new recipients, unused targets, size outliers (advisory: these flags are the only "cap" Niyam has) | no |
-| `web` | the scan page (no wallet), the review screen, the two-account dashboard, the pending queue with verdicts | no |
+| `author` | turns that history into a proposed rulebook, deterministically: ETH payees, targets, hazards, stale approvals, an advisory size figure. Optional model phrasing of rationales is off | no |
+| `encoder` | renders the rulebook as a **guard config batch** (`REGISTER_FUNCTION(niyamPay)`, one `ADD_TARGET_TO_WHITELIST` per payee) plus a **role config batch** (grants on `niyamPay` only), per account, using `@bloxchain/sdk` encoders | no |
+| `chain` | shared plumbing for the proof, provisioning, the demo and the web flow: mint, sign a meta-transaction, submit a batch, read permissions back | no |
+| `watcher` | **designed, not built (cut for time)**: a verdict and reason per pending request ([§6](#6-the-watcher-designed-not-built)) | — |
+| `web` | the scan page (no wallet; reads Base history), the review screen (full decoded diff of both accounts' batches), the provisioning flow (mints on Base Sepolia) | no |
 | user's wallet (owner) | mints both accounts, signs the rulebook and payments, cancels | **yes** |
 | user's broadcaster | submits the owner's signed batches and payments; for the Vault, **a separate device or a separate person** | **yes** |
 | guardian's wallet | `RECOVERY_ROLE` on the Vault | **yes** |
@@ -622,7 +653,8 @@ address ──▶ reader ──▶ author ──▶ rulebook (proposal)
                                    └─ shape:    suggested Vault/Spend split, time lock, advisory size flags
 ```
 
-Nothing is written. This is the judge-runnable artefact and the public landing surface.
+Nothing is written. The history is read from **Base mainnet**. This is the judge-runnable artefact and the public
+landing surface.
 
 ### 4.4 Data flow — provisioning
 
@@ -654,13 +686,19 @@ No record is created, and the whole transaction reverts. **Proven on-chain** (Ba
 
 ## §5 The author (policy generation)
 
+The author is **deterministic** in this submission: every rule comes from computed evidence (counts,
+dates, values), fixed thresholds and look-alike detection, and every rationale is template text built
+from those numbers. An optional extension (`packages/author/src/claude.ts`) can rephrase rationales
+and label counterparties with a model; it never touches a count, an address or the inclusion
+decision, and it is **off** in this submission. The scan page says so in one line.
+
 ### 5.1 The `Rule` type
 
 Every proposed rule carries its evidence, so the review screen can justify itself:
 
 ```ts
 type Rule = {
-  kind: 'payee' | 'target' | 'cap' | 'timelock' | 'role' | 'revoke';  // 'cap' is advisory: used by the watcher, never encoded
+  kind: 'payee' | 'target' | 'cap' | 'timelock' | 'role' | 'revoke';  // 'cap' is advisory: shown at review, never encoded
   subject: Address;            // recipient, contract, or role holder
   selector?: Hex;              // for target rules
   evidence: {
@@ -671,7 +709,7 @@ type Rule = {
     sampleTxs: Hex[];          // at most 3, for the UI to link
   };
   confidence: 'strong' | 'weak';
-  rationale: string;           // one sentence, shown verbatim in the review screen
+  rationale: string;           // one sentence, template text from the evidence (model phrasing: optional, off)
 };
 ```
 
@@ -686,7 +724,7 @@ A `weak` rule is never auto-included; it is listed separately and requires an ex
 | **Hazard: look-alike** | two addresses in the history share a prefix/suffix of ≥4 hex characters and differ elsewhere | this is the address-poisoning pattern from [§1.2](#12-the-concrete-failure-this-design-is-a-response-to) |
 | **Revoke: stale approval** | an approval exists, unused for >180 days | the dormant-spender class; proposed for revocation, not silently removed |
 | **Revoke: unlimited approval** | allowance is `type(uint256).max` | stated as exposure in dollars where a price is available |
-| **Cap (advisory)** | the 90th percentile of historic outbound transfer size | **not enforced on-chain**, because the protocol has no amount cap. The watcher flags a payment above it, and the Spend balance is the hard limit. A flag set below normal behaviour is a flag the user learns to ignore |
+| **Cap (advisory)** | the 90th percentile of historic outbound transfer size | **not enforced on-chain**, because the protocol has no amount cap. The review screen shows it as advisory, and the Spend balance is the hard limit. A flag set below normal behaviour is a flag the user learns to ignore |
 | **Shape** | balance split between Vault and Spend | proposal only; the user moves their own funds |
 
 ### 5.3 What the author must never do
@@ -703,9 +741,13 @@ A `weak` rule is never auto-included; it is listed separately and requires an ex
 
 ---
 
-## §6 The watcher (judgment)
+## §6 The watcher (designed, not built)
 
-For each pending request on either account, the watcher emits:
+> **Designed, not built (cut for time).** Nothing below runs in this submission. Review-before-settle
+> is met instead by the Vault's time-lock path (every Vault payment waits one day and the owner can
+> cancel it) plus the review screen's full decoded diff of every batch before signing.
+
+The design: for each pending request on either account, the watcher would emit
 
 ```ts
 type Verdict = {
@@ -716,12 +758,10 @@ type Verdict = {
 };
 ```
 
-Rules: a `hazard` always recommends `cancel`; the Vault's time lock is what makes the
-recommendation actionable, and it does so for **payments** only — config batches are never
-pending, so the watcher cannot intercept a rule change, only report it afterwards; a payment
-above the advisory cap is `unusual` and is never blocked; the verdict is advisory and is recorded next to the on-chain
-`TxRecord` id, never in place of it. The watcher cannot cancel — only the owner or, within
-its permissions, the guardian can.
+Rules of the design: a `hazard` always recommends `cancel`; the Vault's time lock is what makes the
+recommendation actionable, and only for **payments**, since config batches are never pending; a
+payment above the advisory size figure is `unusual` and never blocked; the verdict is advisory and
+recorded next to the on-chain `TxRecord` id, never in place of it; the watcher cannot cancel.
 
 ---
 
@@ -729,8 +769,8 @@ its permissions, the guardian can.
 
 ### 7.1 The curious visitor (no wallet)
 
-Paste any address → the rulebook it would write, with counts, dates and dollar exposure
-where a price is available. No connection, no signature, no deployment.
+Paste any address → the rulebook it would write from its **Base mainnet** history, with counts,
+dates and look-alike pairs. No connection, no signature, no deployment.
 
 ### 7.2 Provisioning
 
@@ -743,23 +783,24 @@ funds in (the user's own transfers).
 
 Pay ETH from Spend to a listed payee through `niyamPay()` on the signed path. There is no
 wait. The payment is bounded by the target whitelist and by the Spend balance. There is no
-on-chain cap: a payment above the advisory cap gets an `unusual` verdict from the watcher and
-still executes. **Proven on-chain** (Base Sepolia, 2026-12-04, [ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532)): [3a](https://sepolia.basescan.org/tx/0xda8eef32a22cc7e16a6e6f19e18b9d6e5ccc042f7ae36d114e33c1eca5490c21).
+on-chain cap: a payment above the advisory size figure still executes. (The watcher verdict on it
+was designed, not built: cut for time.) **Proven on-chain** (Base Sepolia, 2026-12-04, [ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532)): [3a](https://sepolia.basescan.org/tx/0xda8eef32a22cc7e16a6e6f19e18b9d6e5ccc042f7ae36d114e33c1eca5490c21).
 
 ### 7.4 The attack
 
 An owner signs a native-ETH payment through `niyamPay()` to a poisoned look-alike. The
 account reverts `TargetNotWhitelisted(lookalike, niyamPay)`, naming the poisoned address.
-Nothing is lost. The watcher had already flagged the pair at setup as a hazard, and the UI
-shows both. **Proven on-chain** (Base Sepolia, 2026-12-04, [ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532)): [3b](https://sepolia.basescan.org/tx/0xc3713cc8846e8d1189d3f870652ae05b123ead8177cac25ebdc769bd1d899513). A *token* transfer to a look-alike is **not**
+Nothing is lost. The scan had already listed the pair as a hazard at setup, and the review screen
+shows both addresses in full with the differing characters highlighted. (A watcher flag on the
+pending request was designed, not built: cut for time.) **Proven on-chain** (Base Sepolia, 2026-12-04, [ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532)): [3b](https://sepolia.basescan.org/tx/0xc3713cc8846e8d1189d3f870652ae05b123ead8177cac25ebdc769bd1d899513). A *token* transfer to a look-alike is **not**
 stopped on-chain, because ERC-20 is outside this build.
 
 ### 7.5 The judge
 
 1. Open the live link, paste any address — including their own — and read a rulebook built
    from real chain data, with no wallet and nothing deployed.
-2. Open the README's judge table: the two account addresses on Base, each with an explorer
-   link, the guard config batch tx, the allowed tx, and the **reverted** tx.
+2. Open the README's judge table: the two account addresses on **Base Sepolia**, each with an
+   explorer link, the batch txs, the allowed tx, the **reverted** txs and the two clocks.
 3. Watch the 2–4 minute video: allowed → rejected (`TargetNotWhitelisted(lookalike, niyamPay)`)
    → guardian rejected, then guardian recovery.
 4. Optionally run `pnpm proof`, which reproduces [ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532) on a fresh account.
@@ -793,7 +834,7 @@ stopped on-chain, because ERC-20 is outside this build.
 | --- | --- | --- |
 | Author omits a legitimate payee | the user cannot pay someone | adding a payee is a two-key config batch (owner signs, broadcaster submits). It takes effect immediately and never costs the money. Said out loud in the UI and the README. |
 | Author includes a poisoned address that is already in the history | the boundary admits an attacker's address | look-alike detection runs **before** payee inclusion; any address in a look-alike pair is downgraded to `weak` and must be ticked |
-| Model produces a confident wrong rationale | user approves a bad rule | evidence counts are computed, not generated; the rationale is prose beside the numbers, never instead of them |
+| A rationale reads more confident than the evidence | user approves a bad rule | evidence counts are computed and shown beside the sentence; the sentence is template text built from them (model phrasing is off in this build) |
 | RPC returns a partial history | an under-complete rulebook | the reader records block ranges covered and the UI states coverage; a gap blocks batch generation rather than producing a silent partial policy |
 | Owner key compromised | **with that key alone**, the attacker can neither change the rules nor move Vault funds: a config batch also needs the broadcaster's submission (single-key attempts revert, §4.2), and a Vault payment waits ≥1 day. **With the broadcaster key as well**, they can whitelist themselves immediately, because rule changes are not time-locked | the Vault's broadcaster is a separate key, on a second device or held by a second person. Vault payments still wait, so the owner or the guardian can cancel. The Spend balance is the deliberate loss ceiling on the fast path |
 | Payment to a contract payee | the inner call fails, and the record is `FAILED` inside a transaction that **succeeds** (proven on-chain, findings §7 step 3f-2) | payees are EOAs in this build. The UI reads the record's status from the event, never from the receipt, and never presents `FAILED` as a refusal |
@@ -850,38 +891,55 @@ only), the RPC endpoint for history reads, and the user's own review of the diff
      `TargetNotWhitelisted(lookalike, niyamPay)`**;
    - asserts that every bypass path reverts and that no single key can change the whitelist.
 
-   **Done 2026-12-04: 37 steps, 0 failures** ([ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532)). Still to add: the Vault shape
-   (time-delay grants), an early approval that must revert `BeforeReleaseTime`, and guardian
-   recovery.
-5. **Freshness gate** — a script that re-checks every §3 fact (bytecode present, package
+   **Done 2026-12-04: 37 steps, 0 failures** ([ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532)). The Vault shape
+   (time-delay grants, read back as bitmap 7) and the guardian recovery *request* are in the
+   provisioning run (`pnpm provision`, §8 of the findings). Not run: an early approval that must
+   revert `BeforeReleaseTime` (`pnpm demo beat3b` refuses before release rather than sending one).
+5. **Page render, no model key** — `apps/web/test/scan-page.test.tsx` renders the scan result,
+   review screen and provisioning flow from every fixture with no `ANTHROPIC_API_KEY` and asserts
+   no `undefined`, `NaN`, `null` or empty field, template rationales, and the one honest note.
+6. **Freshness gate** — a script that re-checks every §3 fact (bytecode present, package
    versions, factory address) and fails the build if any has drifted. Run it before the video.
 
 ---
 
-## §12 Build order — six days, surface first
+## §12 What was built, and what was cut
 
-Day 0 is 2026-12-04; submission closes 2026-12-10.
+Built from 2026-12-04; submission closes **Sun 6 Dec 2026, 22:30 IST**. The original six-day plan
+did not fit the real deadline, so this section records what exists, not what was planned.
 
-| Day | Deliverable | Rule it serves |
-| --- | --- | --- |
-| **0** | repo public; README with the judge table **as stubs**; `FEEDBACK.md` skeleton; video script written; live URL serving a placeholder scan | the surface is built first, not last |
-| **1** | `reader` + `author` over one real history; the no-wallet scan page works end to end | the judge-runnable proof exists on day 1 |
-| **2** | `encoder`; the review screen renders a full batch diff; round-trip test green | invariant 4 |
-| **3** | mint both accounts on Base Sepolia; apply a batch; allowed transfer lands | first on-chain evidence |
-| **4** | the three refusals green and recorded: `TargetNotWhitelisted`, `BeforeReleaseTime`, `NoPermission`; guardian recovery | the demo is the refusal |
-| **5** | `watcher` + pending queue with verdicts; redeploy on **Base**; freeze the engine | no new engine work after this point |
-| **6** | record the 2–4 minute video; finish `FEEDBACK.md`; submit the Bloxchain Builder Feedback Form and note it in the write-up; final freshness gate | the form is a qualification requirement, not a bonus |
+| Built | Evidence |
+| --- | --- |
+| `reader`: full history from an Alchemy free-tier key (paced, receipt-derived approvals, gap detection that blocks a partial rulebook) | `packages/reader`, tests |
+| `author`: deterministic rulebook (payees, targets, risks, revokes, look-alike hazards with planted / paid-both / unclear verdicts, advisory size figure) | `packages/author`, four recorded fixtures |
+| No-wallet scan page over Base mainnet history | `apps/web`, `/api/scan`, page-render test |
+| `encoder` + review screen: per-account batches (Vault payees-only with time-delay grants; Spend with ticked targets only), 100% decoded diff, round-trip test | `packages/encoder`, `apps/web/test/review-roundtrip.test.tsx` |
+| On-chain enforcement proof, 37 steps | `pnpm proof`, [ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532) |
+| Provisioning: Vault + Spend minted from the owner's wallet, batches applied by their own broadcasters, read-back, allowed payment, two clocks started; gas measured on a fully ticked batch | `pnpm provision`, [ENFORCEMENT_FINDINGS §8](docs/ENFORCEMENT_FINDINGS.md#8-provisioning-rehearsal-base-sepolia-84532) |
+| Web provisioning flow (browser wallet signs; broadcaster submits a signed package with `pnpm submit-signed`) | `apps/web/app/provision-flow.tsx`; unit-tested, not clicked through with a live wallet |
+| Camera beats and GO/NO-GO preflight | `pnpm demo`, [docs/RECORDING_RUNBOOK.md](docs/RECORDING_RUNBOOK.md) |
+| Freshness gate | `pnpm freshness` |
+
+**Cut for time:**
+
+- the **watcher** and the pending queue with verdicts ([§6](#6-the-watcher-designed-not-built));
+- **model phrasing** of rationales and counterparty labels (built as an optional extension, off; no API key used);
+- any **Base mainnet** deployment (accounts live on Base Sepolia only);
+- the two-account **dashboard** beyond the provisioning flow;
+- maintenance proposals (promote a payee, retire a dormant approval);
+- dollar pricing of exposure;
+- a `BeforeReleaseTime` early-approval transaction on-chain.
 
 ### 12.1 The qualification checklist, lifted verbatim from the prize
 
-- [ ] Built with the **latest public** `@bloxchain/contracts` and `@bloxchain/sdk` using the
+- [x] Built with the **latest public** `@bloxchain/contracts` and `@bloxchain/sdk` using the
       **current official deployment addresses** → pin 2.0.0 / 2.0.2 and the catalog in §3.1.
-- [ ] Deployed on an officially supported network with **at least one governed Account** →
-      two, on Base.
-- [ ] Public GitHub repo with **setup, architecture, and explorer/tx links**.
+- [x] Deployed on an officially supported network with **at least one governed Account** →
+      two, on Base Sepolia (84532).
+- [x] Public GitHub repo with **setup, architecture, and explorer/tx links** (push pending).
 - [ ] **2–4 minute** demo video showing **both an allowed and a rejected action enforced
       on-chain**.
-- [ ] Root-level **`FEEDBACK.md`**.
+- [x] Root-level **`FEEDBACK.md`**.
 - [ ] **Bloxchain Builder Feedback Form** completed with the repo URL and the link to that
       file — `https://forms.gle/DKkTisEkeEeh7nay7`.
 - [ ] Form completion **noted in the submission write-up**.
@@ -906,8 +964,7 @@ only a team that actually used the stack would have:
 
 The live file now goes well beyond these four: ERC-20 and native recipients, config batches
 with no delay, hooks, attached payments and the SDK `ROLES` bug. See
-[`FEEDBACK.md`](FEEDBACK.md). Add to these honestly as the build goes; a feedback file written on day 6 from memory reads
-like one written on day 6 from memory.
+[`FEEDBACK.md`](FEEDBACK.md). Each item is dated with the day it was found.
 
 ---
 
@@ -926,8 +983,9 @@ like one written on day 6 from memory.
    replacement.
 5. **Owner must be an EOA-style ECDSA signer** (no ERC-1271 on the owner meta-tx path).
 6. **No income.** [§14.2](#142-why-there-is-no-revenue-leg).
-7. **Look-alike detection is a heuristic** with both error directions; tuned on fixtures, and
-   its false-positive rate is reported in the README rather than hidden.
+7. **Look-alike detection is a heuristic** with both error directions, tuned on four recorded
+   fixtures. Its error rate has not been measured beyond them ([§3.8](#38-our-own-measurement-address-poisoning-on-base) measures how common
+   the pattern is, not how often the detector is wrong).
 8. **Not audited.** The Nethermind audit covers the sponsor's core framework, not Niyam's
    policy logic.
 9. **Native ETH only. ERC-20 recipient enforcement is not provided.** The guard never reads
@@ -937,14 +995,18 @@ like one written on day 6 from memory.
 10. **Rule changes are not time-locked.** Whitelist and role changes take effect immediately
     with the owner's signature and the broadcaster's submission. The defence is a separate
     broadcaster, not a delay ([§10](#10-threat-model)).
-11. **No on-chain cap.** Caps are advisory watcher flags; the Spend balance is the only hard
-    limit.
+11. **No on-chain cap.** The size figure is advisory, shown at review; the Spend balance is the
+    only hard limit.
 12. **Payees are EOAs.** A contract payee, or an EIP-7702-delegated EOA, with no matching
     function or fallback produces a `FAILED` record in a transaction that succeeds
     ([proven on-chain](https://sepolia.basescan.org/tx/0x045d7724346a73b59420e41a6b4b8ce0635e819e07fd0813426854498015a205)).
 13. **The payment route is a pattern, not a protocol feature.** `niyamPay()` is a
     pseudo-selector that re-imposes a destination list where the sponsor chose to leave native
     transfers open. It uses only documented features, and we present it as our own pattern.
+14. **Deployed on Base Sepolia only.** The same official contracts and bytecode run on Base, but
+    no Niyam account exists there. The scan reads Base mainnet history; the accounts are on
+    Base Sepolia.
+15. **No watcher, no model.** Both were cut for time ([§12](#12-what-was-built-and-what-was-cut)).
 
 ---
 
@@ -952,26 +1014,24 @@ like one written on day 6 from memory.
 
 ### 14.1 The one-paragraph version
 
-Every serious account control — a recipient allowlist, a spending cap, a cooling-off period
-— already exists, free, in products people already use. Almost nobody switches them on,
-because switching them on means reconstructing your own financial history by hand in a
-settings tab. Niyam does that work for you: paste an address and an agent reads the whole
-history and writes the rulebook — the addresses you actually pay, the contracts you actually
-call, the approvals you forgot, the look-alike pairs already sitting in your history — then
-hands it to you as a reviewable diff. You mint two governed Bloxchain accounts, a time-locked
-Vault with a guardian and a fast Spend account with a float, and from then on the agent
-stands watch and judges every outgoing request. It can propose and it can refuse. It can
-never move your money. And a native-ETH payment from a Niyam account to an address outside
-your rulebook does not get a warning — it reverts on-chain with `TargetNotWhitelisted`, even
-with a valid owner signature. Tokens are not covered: the Bloxchain guard does not enforce
-ERC-20 recipients.
+Every serious account control — a recipient allowlist, a cooling-off period, a second key —
+already exists, free, in products people already use. Almost nobody switches them on, because
+switching them on means reconstructing your own financial history by hand in a settings tab.
+Niyam is **an authoring agent that reads your history and proposes a rulebook; the account
+enforces it.** It computes the addresses you actually pay, the contracts you actually call, the
+approvals you forgot and the look-alike pairs already sitting in your history, and hands it to
+you as a reviewable diff. You mint two governed Bloxchain accounts, a time-locked Vault with a
+guardian and a fast Spend account with a float. Niyam can propose; it can never move your money.
+A native-ETH payment from a Niyam account to an address outside your rulebook does not get a
+warning — it reverts on-chain with `TargetNotWhitelisted`, even with a valid owner signature.
+Tokens are not covered: the Bloxchain guard does not enforce ERC-20 recipients.
 
 ### 14.2 Why there is no revenue leg
 
 The prize's qualification requirements and all four of its listed directions mention
 revenue, users and business model **nowhere**; every criterion is about authority structure
 and the on-chain allowed/rejected demonstration. Manufacturing an income story would consume
-days of a six-day build and score zero — and the cheapest way to fake one is to let the agent
+days of a three-day build and score zero — and the cheapest way to fake one is to let the agent
 act with its own key, which is the single pattern the sponsor's documentation tells builders
 not to design. Niyam prevents loss. The honest number at setup is exposure removed, in
 dollars, from the user's own chain data.
@@ -982,7 +1042,7 @@ dollars, from the user's own chain data.
 | --- | --- |
 | **Multi-actor Accounts** — split permissions so no single key holds unchecked control | Rule changes are not time-locked, so the protection against a compromised owner key is a **second key**: the Vault's `BROADCASTER` is on a separate device or with a separate person, and changing the rules needs both. Proven: the owner alone, the broadcaster alone (with its own signature, a forged one or none) and the guardian all revert (§4.2, [ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532)). The **guardian on `RECOVERY_ROLE`** cannot spend. `EngineBlox` dual-permission means one role cannot sign and execute the same operation (§3.4) |
 | **Coordinated Account fleets** | **Two** governed accounts with different policies and a declared relationship, forced by the 1-day time-lock floor (§2.3) |
-| **Review-before-settle flows** | The Vault's delayed path for **payments**, with the watcher's verdict attached to each pending record (§6). Rule changes do not wait; they need two keys instead |
+| **Review-before-settle flows** | The Vault's time-lock path for **payments**: every Vault payment waits one day and the owner can cancel it (two clocks are live on Base Sepolia, approved on camera), plus the review screen's full decoded diff of every batch before it is signed (§4.2, invariant 4). Rule changes do not wait; they need two keys instead |
 | **Composable stacks** | Guardrails + an authoring agent + the user's own signer; no extension of the Account contract, which the brief says is optional |
 
 | House rule | Where it is honoured |
@@ -992,5 +1052,5 @@ dollars, from the user's own chain data.
 | Provable beats impressive; runnable by the judge | §7.1 — a free, no-wallet scan of the judge's own address |
 | The refusal is the product | §2.5 — a named on-chain revert, proven on Base Sepolia |
 | State a limitation out loud | §1.4, §2.9, §13 |
-| Surface before depth | §12, day 0 |
+| Surface before depth | §12: the scan page and the judge table came first |
 | Name is the mechanism | नियम — the rule |

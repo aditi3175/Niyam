@@ -13,7 +13,7 @@ import { NextResponse } from 'next/server';
 import { NETWORKS, type NetworkKey } from '@niyam/config';
 import { readEnvKey } from '@niyam/config/server-env';
 import { readHistory, hasActivitySince, CoverageError } from '@niyam/reader';
-import { authorRulebook, enrichWithModel, type Rulebook } from '@niyam/author';
+import { authorRulebook, type Rulebook } from '@niyam/author';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -47,7 +47,9 @@ export async function POST(req: Request) {
     if (!p) {
       p = (async () => {
         const h = await readHistory(address, network, { apiKey });
-        const rb = await enrichWithModel(authorRulebook(h, { now: Math.floor(Date.now() / 1000) }), { apiKey: readEnvKey('ANTHROPIC_API_KEY') });
+        // Deterministic: computed evidence, fixed thresholds, look-alike detection. The optional model phrasing
+        // (@niyam/author enrichWithModel) is off in this submission; rationales are template text.
+        const rb = authorRulebook(h, { now: Math.floor(Date.now() / 1000) });
         if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
         cache.set(key, { rb, tip: h.tipBlock, at: Date.now() });
         return rb;

@@ -80,14 +80,14 @@ export function ProvisionFlow({ choice, network }: { choice: ReviewChoice; netwo
     setAcct((s) => ({ ...s, [k]: { ...s[k], audit: { ok: audit.ok, notes: audit.notes } } }));
   });
 
-  const step = (n: number, title: string, body: React.ReactNode) => <li><h4>{n}. {title}</h4>{body}</li>;
+  const step = (n: number, title: string, body: React.ReactNode) => <li key={n}><h4>{n}. {title}</h4>{body}</li>;
   const ready = choice.offerable && !!enc.vault?.batches.length && !!enc.spend?.batches.length;
 
   return (
     <section className="review" aria-labelledby="prov-h">
       <h2 id="prov-h">Provision: mint and protect your two accounts</h2>
       <p className="muted small">
-        On {net.name}. Your wallet becomes the owner of both accounts (self-owner mint) and signs every batch shown above.
+        Mints on {net.name} ({net.chainId}), Niyam&apos;s deployment network, whatever network the history above came from. Your wallet becomes the owner of both accounts (self-owner mint) and signs every batch shown above.
         Niyam holds no key. Each account&apos;s broadcaster submits what you signed; for the Vault, use a second device or a second person.
       </p>
       {!ready ? <p className="warn">Nothing to provision yet: the review above must offer batches for both accounts.</p> : null}

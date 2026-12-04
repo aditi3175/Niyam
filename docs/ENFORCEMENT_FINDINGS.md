@@ -208,7 +208,8 @@ The demo's rejected beat must be a pre-execution check, and `TargetNotWhiteliste
    `niyamPay`.
 2. **There is no on-chain amount cap.** See `five-things…md:232-249`: "Do not describe a whitelist to a user,
    an auditor or a regulator as a spend limit." The "caps" in ARCHITECTURE §2.3, §5.2 and §7.3 must become
-   advisory (watcher-level) or be dropped. The Spend float is the only real ceiling.
+   advisory or be dropped. (Resolved: the size figure is advisory, shown at review; the planned watcher flag was
+   cut for time.) The Spend float is the only real ceiling.
 3. **Funding a fresh clone:** do not use `transfer`/`send`. Use `call{value}` with enough gas
    (`repo:docs/getting-started.md:252-256`).
 
@@ -393,8 +394,9 @@ from the `TransactionEvent` log, not the receipt.
 - **Proven:** on the official 2.0.0 `BasicAccount`, configured as above, ETH cannot reach an address outside the
   `niyamPay` whitelist by any of the 17 paths tried (c, d-1…d-14, e-1, e-2). No single key can change the whitelist
   (g, h-1…h-3, i-1, i-2).
-- **Not proven here:** that the tried paths are exhaustive beyond the source reading in §7.3; behaviour on Base (8453),
-  which needs a re-run with `--network base --confirm-mainnet`; the two-key rule change (not run, by design); ERC-20
+- **Not proven here:** that the tried paths are exhaustive beyond the source reading in §7.3; behaviour on Base (8453)
+  (Niyam is deployed on Base Sepolia only; the same official bytecode runs on Base, checked by `pnpm freshness`); the
+  two-key rule change (not run, by design); ERC-20
   enforcement (none exists, §Q1).
 - **Rehearsal note:** the first fork rehearsal gave config batches a 60,000-gas inner limit. `executeGuardConfigBatch`
   ran out of gas inside, yet the outer transaction succeeded with the record `FAILED`. That is FEEDBACK item 9 caught
@@ -457,8 +459,8 @@ What this says:
   (10,403,330 − 4,004,005) / 20 ≈ 320k. The 1.5× inner margin and the 800k outer overhead absorb both. Do not cut the
   margin below 1.3× without raising the per-grant figure.
 - **The split works.** The encoder splits a batch whose estimate passes 9M, so a fully ticked active trader becomes two
-  guard and two role transactions, each under 15M. Base mainnet runs only the small batches (`--large-batch` is refused
-  there).
-- **Mainnet:** not run. `pnpm provision -- --network base --confirm-mainnet` stopped at the balance check before
-  sending anything: OWNER holds 0 ETH on Base and the run needs ~0.0018 ETH at 0.00998 gwei
-  (`docs/onchain/provision-8453-2026-12-04T15-03-00-369Z.json`).
+  guard and two role transactions, each under 15M. (`--large-batch` is testnet-only by design.)
+- **Base mainnet: not used.** Niyam's deployment network is Base Sepolia. One attempt with
+  `--network base --confirm-mainnet` stopped at the balance check before sending anything (OWNER holds 0 ETH on Base;
+  `docs/onchain/provision-8453-2026-12-04T15-03-00-369Z.json`), and the decision was then made to deploy on Base Sepolia
+  only.

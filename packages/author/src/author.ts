@@ -27,6 +27,9 @@ export const STALE_APPROVAL_SEC = 180 * 86_400;
 const DAY = 86_400;
 const lc = (a: string) => a.toLowerCase();
 
+/** Shown on the scan page: the rulebook is computed; the optional model phrasing (claude.ts) is off in this build. */
+export const TEMPLATE_NOTE = 'Rationales are template text; model phrasing is off in this build.';
+
 export interface AuthorOptions {
   /** "Now", for staleness. Default: the latest timestamp in the history (keeps fixtures deterministic). */
   now?: number;
@@ -186,7 +189,7 @@ export function authorRulebook(h: History, opts: AuthorOptions = {}): Rulebook {
     version: 1, subject, network: h.network, chainId: h.chainId, tipBlock: h.tipBlock, generatedAt: new Date().toISOString(), coverage: h.coverage, blocked, alerts,
     payees: payees.sort(byOcc), targets: targets.sort(byOcc), advisory, revokes, risks, hazards, shape, counterparties,
     stats: { paidOnce, transfers: h.transfers.length, calls: h.calls.length, approvals: h.approvals.length },
-    model: { used: false, note: 'Rationales are templates; counterparties are unlabelled.' },
+    model: { used: false, note: TEMPLATE_NOTE },
   };
   for (const r of allRules(rb)) r.rationale = templateRationale(r);
   assertInvariants(rb, h);

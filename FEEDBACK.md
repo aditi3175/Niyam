@@ -1,7 +1,8 @@
 # Feedback on Bloxchain Protocol
 
 From building **Niyam** on `@bloxchain/contracts@2.0.0` and `@bloxchain/sdk@2.0.2`, using the official
-`createx-v1.1.0` catalog on Base and Base Sepolia. Each item says where it came from. Items are added as the
+`createx-v1.1.0` catalog. Niyam's accounts are deployed on **Base Sepolia (84532)**; Base mainnet is read for history
+and its bytecode checked by our freshness gate, but no account was deployed there. Each item says where it came from. Items are added as the
 build goes, with the date they were found.
 
 **Builder Feedback Form:** not yet submitted.

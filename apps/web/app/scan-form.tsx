@@ -59,7 +59,7 @@ export function ScanForm({ networks }: { networks: Net[] }) {
       )}
       {result && <RulebookView rb={result} explorer={net.explorer} cache={result.cache} />}
       {result && <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} />}
-      {result && choice && <ProvisionFlow key={`${result.subject}:${result.network}`} choice={choice} network={result.network} />}
+      {result && choice && <ProvisionFlow key={result.subject} choice={choice} network="base-sepolia" />}
     </section>
   );
 }

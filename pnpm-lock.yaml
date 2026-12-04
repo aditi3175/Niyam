@@ -222,19 +222,6 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  packages/watcher:
-    dependencies:
-      '@niyam/author':
-        specifier: workspace:*
-        version: link:../author
-      '@niyam/config':
-        specifier: workspace:*
-        version: link:../config
-    devDependencies:
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-
 packages:
 
   '@adraffy/ens-normalize@1.11.1':

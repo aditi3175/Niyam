@@ -15,6 +15,10 @@ export default function Home() {
           Enforced on-chain: native-ETH payments to the payees listed, and contract calls per function. Token approvals
           and ERC-20 transfers are shown as risks — the Bloxchain guard does not enforce ERC-20 recipients.
         </p>
+        <p className="muted small">
+          The scan reads <strong>Base mainnet</strong> history, read-only. Niyam&apos;s governed accounts are deployed on
+          <strong> Base Sepolia (84532)</strong>: provisioning below mints there.
+        </p>
         <p className="muted">No wallet. No signature. Nothing is written.</p>
       </header>
 

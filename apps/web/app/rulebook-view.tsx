@@ -38,8 +38,6 @@ function Txs({ hashes, explorer }: { hashes: string[]; explorer: string }) {
 }
 
 export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: string; cache?: { hit: boolean; coveredBlock: number; checkedBlock: number } }) {
-  const labelOf = new Map(rb.counterparties.map((c) => [c.address.toLowerCase(), c.label]));
-  const lab = (a: string) => { const l = labelOf.get(a.toLowerCase()); return l && l !== 'unknown' ? l : undefined; };
   const included = rb.payees.filter((p) => p.included).length;
   const approvals = rb.risks.filter((r) => r.kind === 'approval');
   const otherRisks = rb.risks.filter((r) => r.kind !== 'approval');
@@ -70,8 +68,8 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
       </section>
 
       <Section title="Payees" sub={`EOAs the subject paid two or more times. Enforced on-chain for ETH only, through niyamPay(). ${included} proposed; ${rb.payees.length - included} held back; ${rb.stats.paidOnce} paid once (never proposed).`}>
-        <RuleTable rules={rb.payees} explorer={explorer} lab={lab} cols={['Payee', 'Paid', 'ETH total', 'First – last']}
-          cell={(r) => [<Addr key="a" a={r.subject} explorer={explorer} label={lab(r.subject)} />, <Assets key="p" r={r} />, eth(r.evidence.totalValue), `${day(r.evidence.firstSeen)} – ${day(r.evidence.lastSeen)}`]}
+        <RuleTable rules={rb.payees} explorer={explorer} cols={['Payee', 'Paid', 'ETH total', 'First – last']}
+          cell={(r) => [<Addr key="a" a={r.subject} explorer={explorer} />, <Assets key="p" r={r} />, eth(r.evidence.totalValue), `${day(r.evidence.firstSeen)} – ${day(r.evidence.lastSeen)}`]}
           extra={(r) => <>
             {r.planted?.map((x) => (
               <p key={x.address} className="planted">A look-alike of this address, <Addr a={x.address} explorer={explorer} />, was planted in your history on {day(x.firstSeen)}, tx <Txs hashes={[x.tx]} explorer={explorer} />. It is excluded.</p>
@@ -81,7 +79,7 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
       </Section>
 
       <Section title="Targets" sub="Contracts the subject called successfully, per function selector.">
-        <RuleTable rules={rb.targets} explorer={explorer} lab={lab} cols={['Contract', 'Function', 'Calls', 'Last']} cell={(r) => [<Addr key="a" a={r.subject} explorer={explorer} label={lab(r.subject)} />, <code key="s">{SELECTOR_NAMES[r.selector!] ?? r.selector}</code>, `${r.evidence.occurrences}×`, day(r.evidence.lastSeen)]} />
+        <RuleTable rules={rb.targets} explorer={explorer} cols={['Contract', 'Function', 'Calls', 'Last']} cell={(r) => [<Addr key="a" a={r.subject} explorer={explorer} />, <code key="s">{SELECTOR_NAMES[r.selector!] ?? r.selector}</code>, `${r.evidence.occurrences}×`, day(r.evidence.lastSeen)]} />
       </Section>
 
       <Section title="Risks — shown, never enforced" sub="Token approvals and ERC-20 activity. The Bloxchain guard does not enforce ERC-20 recipients; revoke approvals from your own wallet.">
@@ -90,14 +88,14 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
             {approvals.map((r) => (
               <tr key={r.id}>
                 <td><Addr a={r.token!} explorer={explorer} label={r.tokenSymbol} /></td>
-                <td><Addr a={r.subject} explorer={explorer} label={lab(r.subject)} /></td>
+                <td><Addr a={r.subject} explorer={explorer} /></td>
                 <td>{r.unlimited ? <span className="warn">unlimited</span> : r.allowance}</td>
                 <td>{day(r.evidence.firstSeen)} <Txs hashes={r.evidence.sampleTxs.slice(0, 1)} explorer={explorer} /></td>
                 <td>{r.unlimited || r.stale ? <span className="warn">revoke{r.stale ? ' (stale)' : ''}</span> : 'review'}</td>
               </tr>))}
           </tbody></table>
         ) : <p className="muted">No live ERC-20 approvals.</p>}
-        {otherRisks.length ? <RiskList risks={otherRisks} explorer={explorer} lab={lab} /> : null}
+        {otherRisks.length ? <RiskList risks={otherRisks} explorer={explorer} /> : null}
       </Section>
 
       <Section title="Hazards" sub="Look-alike pairs already in this history: a shared prefix or suffix of four or more hex characters. A pair is held back unless one side was paid two or more times and the other only ever appeared by spoof (planted); if you signed payments to both, you may have paid a look-alike.">
@@ -125,7 +123,7 @@ function Assets({ r }: { r: Rule }) {
   return <>{(r.assets ?? []).map((a, i) => <span key={i} className="asset">{i ? ', ' : ''}{a.count}× {a.asset === 'ETH' ? 'ETH' : <span title={a.asset}>{a.symbol ?? short(a.asset)}</span>}</span>)}</>;
 }
 
-function RuleTable({ rules, explorer, cols, cell, extra }: { rules: Rule[]; explorer: string; lab: (a: string) => string | undefined; cols: string[]; cell: (r: Rule) => React.ReactNode[]; extra?: (r: Rule) => React.ReactNode }) {
+function RuleTable({ rules, explorer, cols, cell, extra }: { rules: Rule[]; explorer: string; cols: string[]; cell: (r: Rule) => React.ReactNode[]; extra?: (r: Rule) => React.ReactNode }) {
   if (!rules.length) return <p className="muted">None.</p>;
   return (
     <table><thead><tr>{cols.map((c) => <th key={c}>{c}</th>)}<th>Status</th></tr></thead><tbody>
@@ -136,7 +134,7 @@ function RuleTable({ rules, explorer, cols, cell, extra }: { rules: Rule[]; expl
             <td>{r.included ? 'proposed' : <span className="warn">held back</span>}</td>
           </tr>
           <tr className="why"><td colSpan={cols.length + 1}>
-            {shorten(r.rationale)} {r.rationaleSource === 'model' ? <span className="tag">model</span> : null} <Txs hashes={r.evidence.sampleTxs} explorer={explorer} />
+            {shorten(r.rationale)} <Txs hashes={r.evidence.sampleTxs} explorer={explorer} />
             {extra?.(r)}
           </td></tr>
         </Fragment>
@@ -145,11 +143,11 @@ function RuleTable({ rules, explorer, cols, cell, extra }: { rules: Rule[]; expl
   );
 }
 
-function RiskList({ risks, explorer, lab }: { risks: Risk[]; explorer: string; lab: (a: string) => string | undefined }) {
+function RiskList({ risks, explorer }: { risks: Risk[]; explorer: string }) {
   return (
     <ul className="risks">{risks.map((r) => (
       <li key={r.id}>
-        <Addr a={r.subject} explorer={explorer} label={lab(r.subject)} />{r.token ? <> · token <Addr a={r.token} explorer={explorer} label={r.tokenSymbol} /></> : null} — {r.evidence.occurrences}×, last {day(r.evidence.lastSeen)}. <span className="muted">{shorten(r.detail)}</span>
+        <Addr a={r.subject} explorer={explorer} />{r.token ? <> · token <Addr a={r.token} explorer={explorer} label={r.tokenSymbol} /></> : null} — {r.evidence.occurrences}×, last {day(r.evidence.lastSeen)}. <span className="muted">{shorten(r.detail)}</span>
       </li>))}
     </ul>
   );
