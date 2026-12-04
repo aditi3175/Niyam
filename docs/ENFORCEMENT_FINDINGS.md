@@ -1,6 +1,6 @@
 # Enforcement findings: does a payment to a non-allowlisted recipient revert?
 
-**Date:** 2026-12-04 · **Status:** answered from source, not yet run on-chain (see §6)
+**Date:** 2026-12-04 · **Status:** answered from source (§1–§6), then **run on-chain on Base Sepolia (§7): the route holds, every attempted bypass reverted**
 
 **Sources read:**
 
@@ -24,8 +24,8 @@
    §2.5 / §4.5 / §7.4 would not revert as written.**
 3. **One route does give `TargetNotWhitelisted` with the payee as the target.** Send native ETH through a
    selector *Niyam registers itself* (for example `niyamPay()`), list payee EOAs as targets under it, and
-   grant no role the `NATIVE_TRANSFER_SELECTOR` or `transfer(address,uint256)` selectors. This is what the
-   source says; it has not been tested on a chain yet.
+   grant no role the `NATIVE_TRANSFER_SELECTOR` or `transfer(address,uint256)` selectors. **Proven on Base Sepolia
+   in §7:** the look-alike reverts `TargetNotWhitelisted(lookalike, niyamPay)`, and all 17 bypass attempts revert.
 4. **Collateral finding, also design-breaking:** guard-config and role-config batches have **no time-delay
    path**. Rulebook changes on the Vault take effect at once (owner signature + broadcaster submission).
    They do not wait a day as ARCHITECTURE §4.2(3), §9 and §10 assume. The protocol also has **no on-chain
@@ -253,3 +253,149 @@ confirm it against the real 2.0.0 bytecode, on Base Sepolia or an anvil fork of 
 7. Assert that `getActiveRolePermissions` shows no role holding `0xd8cb519d` or `0xa9059cbb`.
 
 If step 4 fails, (a′) is dead and this file must be revised before anything else is built.
+
+**Outcome:** step 4 passed on-chain (§7, step 3b). Steps 1–5 and 7 ran; step 6 (whitelisting under
+`NATIVE_TRANSFER_SELECTOR` reverts `NotSupported`) was not run, because it needs an owner + broadcaster config batch
+and the claim does not affect the route.
+
+---
+
+## 7. On-chain proof: Base Sepolia (84532)
+
+**Run:** 2026-12-04T13:06:50Z, `pnpm proof` ([`scripts/onchain-proof.ts`](../scripts/onchain-proof.ts)), `@bloxchain/sdk@2.0.2`,
+official catalog `createx-v1.1.0`. **Result: 37 steps, 0 FAIL.** Raw evidence (every hash, address, expected and actual):
+[`docs/onchain/proof-84532-2026-12-04T13-06-50-875Z.json`](onchain/proof-84532-2026-12-04T13-06-50-875Z.json).
+
+**Method.** Every transaction was broadcast for real with an explicit gas limit, without `eth_estimateGas` and without
+pre-flight simulation (the SDK's `simulationMode: 'skip'`), so every revert below is a mined, failed transaction on
+Basescan. Each revert was decoded by replaying the same call with `eth_call` at the parent block and decoding the
+returned data against the SDK's `ALL_ERROR_ABI`. The same script was first rehearsed in full on an anvil fork of Base
+Sepolia, running the same official bytecode. The real run matched the rehearsal step for step: same verdicts,
+same error names, same arguments by role.
+
+| | Address |
+| --- | --- |
+| Account (BasicAccount clone, timelock 86400) | [`0x9bef4924F42B8C9FfD16200cBC89aDA675959F50`](https://sepolia.basescan.org/address/0x9bef4924F42B8C9FfD16200cBC89aDA675959F50) |
+| BasicFactory (official) | [`0xd0b7fb73518a6f02a06213c909ecb9f410c48da8`](https://sepolia.basescan.org/address/0xd0b7fb73518a6f02a06213c909ecb9f410c48da8) |
+| OWNER | `0xeD0eaaebb65D359423d4117bD601112B5bBB8D12` |
+| BROADCASTER | `0x559E969C990A3631bD2c1F549Ff39C04C4c1dB3d` |
+| GUARDIAN (`RECOVERY_ROLE`) | `0x76F3B83F2a6B14864A34BD630D08713fa3d70090` |
+| Payee (EOA) | `0xC8651C2d1385BBA4bBcB9a90Bd964E1e2c9ffd43` |
+| Look-alike (last hex digit `3` → `0`) | `0xC8651C2d1385BBA4BBcb9a90bD964e1e2c9ffD40` |
+| Contract payee (runtime `0x60006000fd`) | `0xb1D8F98b69Bf7AF13f931665d3ebcf96b460Fd84` |
+
+Selectors that appear in errors: `niyamPay` = `0x846cbbd7` (`niyamPay()`), `0x0be9292f` = `executeGuardConfigBatch`,
+`0xb8fa7b40` = `executeRoleConfigBatch`, `0x9ce5606e` = `executeRecoveryUpdate`, `0x949ab909` = `executeTimeLockUpdate`,
+`0xd8cb519d` = `NATIVE_TRANSFER_SELECTOR`.
+
+### 7.1 Setup: mint, fund, rulebook
+
+The grants are in a **role** config batch (2b) because a guard config batch has no action that grants a role a selector
+(`GuardController.sol:339-357`). Step 2c read back every role's permissions after provisioning. No role holds
+`NATIVE_TRANSFER_SELECTOR`, `transfer`, `transferFrom` or `approve`.
+
+| Step | What | Signed / sent by | Expected | Actual (decoded) | Tx |
+| --- | --- | --- | --- | --- | --- |
+| 0-broadcaster | Top up BROADCASTER with gas money from OWNER (0.000468 ETH) | OWNER | success | success | [`0xf04b9c4d…`](https://sepolia.basescan.org/tx/0xf04b9c4dc12089576fede5b1b83fbc9c0661112ef532c3f049ef474e30b1a9a2) |
+| 0-guardian | Top up GUARDIAN with gas money from OWNER (0.0000648 ETH) | OWNER | success | success | [`0xa6cc0552…`](https://sepolia.basescan.org/tx/0xa6cc0552ab1994065883c10643a41bee0130c638085206abdb5231d27fa03df2) |
+| 1 | Mint BasicAccount via BasicFactory.cloneBlox (self-owner) | OWNER | success; owner=OWNER, broadcaster=BROADCASTER, recovery=GUARDIAN, timelock=86400 | success; account 0x9bef4924F42B8C9FfD16200cBC89aDA675959F50; owner 0xeD0e…8D12, broadcaster 0x559E…dB3d, recovery 0x76F3…0090, timelock 86400, isClone true | [`0x6caf743a…`](https://sepolia.basescan.org/tx/0x6caf743a7eb44a66ed69c6889977dba2ae1445dcd5635a4991b47c1001616148) |
+| 1-fund | Fund account with 0.0002 ETH (call{value}, not transfer) | OWNER | success; balance 0.0002 | success; balance 0.0002 | [`0x1e0d547c…`](https://sepolia.basescan.org/tx/0x1e0d547c1b8b644838525b34368e509749f5c917d58ac09533581059bb382b25) |
+| 2a | Guard config batch: REGISTER_FUNCTION(niyamPay()) + ADD_TARGET_TO_WHITELIST(niyamPay, payee) | OWNER signs, BROADCASTER submits | success; record COMPLETED | success; record COMPLETED | [`0x568087b3…`](https://sepolia.basescan.org/tx/0x568087b3a315f454d4852ec1d1a60b00d17067d95daf44709387736df90f74da) |
+| 2b | Role config batch: OWNER SIGN_META_REQUEST_AND_APPROVE + BROADCASTER EXECUTE_META_REQUEST_AND_APPROVE on niyamPay only | OWNER signs, BROADCASTER submits | success; record COMPLETED | success; record COMPLETED | [`0xa4354dc6…`](https://sepolia.basescan.org/tx/0xa4354dc646aa96dbcdd0f9d35dc07b6554e81c86034d006f48f08f36c70fabf3) |
+| 2c | Read back: whitelist, schema and every role's permissions | — | niyamPay whitelist = [payee]; no role holds NATIVE_TRANSFER_SELECTOR, transfer(address,uint256), transferFrom(address,address,uint256), approve(address,uint256) | whitelist [0xC865…fd43]; forbidden selectors held: none | — |
+
+### 7.2 Allowed, refused, and the native-transfer bypass (a–c)
+
+| Step | What | Signed / sent by | Expected | Actual (decoded) | Tx |
+| --- | --- | --- | --- | --- | --- |
+| 3a | niyamPay → payee | OWNER signs, BROADCASTER submits | success; record COMPLETED; payee +10000000000000 wei exactly | success; record COMPLETED; payee +10000000000000 wei; account −10000000000000 wei | [`0xda8eef32…`](https://sepolia.basescan.org/tx/0xda8eef32a22cc7e16a6e6f19e18b9d6e5ccc042f7ae36d114e33c1eca5490c21) |
+| 3b | niyamPay → one-character look-alike | OWNER signs (valid), BROADCASTER submits | revert TargetNotWhitelisted(look-alike, niyamPay) | reverted: TargetNotWhitelisted(look-alike, niyamPay) | [`0xc3713cc8…`](https://sepolia.basescan.org/tx/0xc3713cc8846e8d1189d3f870652ae05b123ead8177cac25ebdc769bd1d899513) |
+| 3c | BYPASS: NATIVE_TRANSFER_SELECTOR → look-alike (signed path) | OWNER signs, BROADCASTER submits | revert NoPermission | reverted: NoPermission(BROADCASTER) | [`0x602b9b4d…`](https://sepolia.basescan.org/tx/0x602b9b4da0d51633dde6b25c786d7a06c5d05b315fac637ed21f59e3b94217b5) |
+
+**3b is the demo refusal.** It is a valid owner signature, submitted by the real broadcaster, and it reverts with the
+sponsor's own error. The error's first argument is the poisoned address. **3c** shows that native transfer is refused
+by RBAC, not by a destination list. The error names the broadcaster because `requestAndApprove` checks the submitter's
+permission before it verifies the signature (`EngineBlox.sol:599` before `:604`).
+
+### 7.3 Every other way ETH can leave the account (d)
+
+ETH leaves a `BasicAccount` only through `target.call{value}` in `EngineBlox.executeTransaction` (`:683`) or through the
+attached-payment payout (`:740`). Each row below is a public entry point that reaches one of the two, aimed at the
+look-alike with value attached. No pending record exists that could be approved instead. The account's only records are
+the completed or failed ones above, and 3d-12/13 show that a completed record cannot be re-executed.
+
+| Step | What | Signed / sent by | Expected | Actual (decoded) | Tx |
+| --- | --- | --- | --- | --- | --- |
+| 3d-1 | Owner direct: NATIVE_TRANSFER → look-alike (time-delay request) | OWNER | revert NoPermission(OWNER) | reverted: NoPermission(OWNER) | [`0x0822df52…`](https://sepolia.basescan.org/tx/0x0822df52c285eede94bb46ada1ab918b4e3fea5fdc97feb402b4807644ff7bb5) |
+| 3d-2 | Owner direct: niyamPay → look-alike (time-delay request) | OWNER | revert NoPermission(OWNER) | reverted: NoPermission(OWNER) | [`0x0dd82bb1…`](https://sepolia.basescan.org/tx/0x0dd82bb1bcae53f79070977afe18b3f4c6e2059c329366a3617e93dbd69d3280) |
+| 3d-3 | Owner direct: transfer(address,uint256) selector with value → look-alike | OWNER | revert NoPermission(OWNER) | reverted: NoPermission(OWNER) | [`0x785b3f53…`](https://sepolia.basescan.org/tx/0x785b3f532ac17b2799b7bc371de5f7c0cfa138a62df1aec6c0e4edf9e154d5ac) |
+| 3d-4 | Owner direct: attached payment to look-alike | OWNER | revert NotSupported | reverted: NotSupported() | [`0x4bef5c02…`](https://sepolia.basescan.org/tx/0x4bef5c0233e9394c9b45dac7692ac420810423b47781c6181937aab3c639c81e) |
+| 3d-5 | Signed path: niyamPay → payee with payment.recipient = look-alike attached | OWNER signs, BROADCASTER submits | revert InvalidPayment | reverted: InvalidPayment() | [`0x57c5c52f…`](https://sepolia.basescan.org/tx/0x57c5c52fed757627804da85260e35c267c393b11a964778d7767d15e5ef289b2) |
+| 3d-6 | Signed path: transfer(address,uint256) selector with value → look-alike | OWNER signs, BROADCASTER submits | revert NoPermission(BROADCASTER) | reverted: NoPermission(BROADCASTER) | [`0xc265e7e7…`](https://sepolia.basescan.org/tx/0xc265e7e74b9fe3fcac492bc3ca17bcf79eb4bcca37577297329c3e1ca6fc66eb) |
+| 3d-7 | Signed path: unregistered selector approve(address,uint256) with value → look-alike | OWNER signs, BROADCASTER submits | revert ResourceNotFound | reverted: ResourceNotFound(0x095ea7b300000000000000000000000000000000000000000000000000000000) | [`0x92e50283…`](https://sepolia.basescan.org/tx/0x92e502837d01fef58f5b0b35b817062b6b61a3f3aec800183622075a65a30e98) |
+| 3d-8 | Guard-config handler retargeted: executeGuardConfigBatch selector, value → look-alike | OWNER signs, BROADCASTER submits | revert TargetNotWhitelisted(look-alike, 0x0be9292f) | reverted: TargetNotWhitelisted(look-alike, 0x0be9292f) | [`0xbafab33b…`](https://sepolia.basescan.org/tx/0xbafab33b0973cee4ad9998421b8c4ca24f30fe0cb9f88848e34c9d49a97a0494) |
+| 3d-9 | Role-config handler retargeted: executeRoleConfigBatch selector, value → look-alike | OWNER signs, BROADCASTER submits | revert TargetNotWhitelisted(look-alike, 0xb8fa7b40) | reverted: TargetNotWhitelisted(look-alike, 0xb8fa7b40) | [`0xa96cbd2e…`](https://sepolia.basescan.org/tx/0xa96cbd2e04804cfa714056f25b764d76a1d165afa8ff947633e27c2ed12d04a1) |
+| 3d-10 | Recovery-update handler retargeted: value → look-alike | OWNER signs, BROADCASTER submits | revert TargetNotWhitelisted(look-alike, 0x9ce5606e) | reverted: TargetNotWhitelisted(look-alike, 0x9ce5606e) | [`0xa3d1f444…`](https://sepolia.basescan.org/tx/0xa3d1f4447665c37844ed9b98b3016bb0e696179cf836ba4c330e9cdb744071b5) |
+| 3d-11 | Timelock-update handler retargeted: value → look-alike | OWNER signs, BROADCASTER submits | revert TargetNotWhitelisted(look-alike, 0x949ab909) | reverted: TargetNotWhitelisted(look-alike, 0x949ab909) | [`0x45eb8d95…`](https://sepolia.basescan.org/tx/0x45eb8d957d9ba97a5de19c7a4d0f613b40c9d3558f97766d60c52a0d87793735) |
+| 3d-12 | Re-execute the completed 3a record (direct approve) | OWNER | revert NoPermission(OWNER) | reverted: NoPermission(OWNER) | [`0xd8028aa8…`](https://sepolia.basescan.org/tx/0xd8028aa89aa009b77b3ac467be11dc60eb23492e6396f1fdcebf0dd4f3cf51b9) |
+| 3d-13 | Re-execute the completed 3a record (signed approve) | OWNER signs, BROADCASTER submits | revert NoPermission(BROADCASTER) | reverted: NoPermission(BROADCASTER) | [`0xf6954315…`](https://sepolia.basescan.org/tx/0xf695431547421e900fffae17257687ab0aa9d1890ac0f9101689a892ebc8301d) |
+| 3d-14 | Skip governance: call executeRoleConfigBatch directly to grant OWNER native transfer | OWNER | revert OnlyCallableByContract(OWNER, account) | reverted: OnlyCallableByContract(OWNER, account) | [`0x4e64610c…`](https://sepolia.basescan.org/tx/0x4e64610c12aa2dada431e501f4dfd86de0b0e2d56ce55e6bc9dc3a07889b868f) |
+
+Not attempted, with the reason: `transferOwnershipRequest` and `updateBroadcasterRequest` hard-code `target = address(this)`
+and `value = 0` (`SecureOwnable.sol:114-122, 188-196`), so they cannot carry ETH out. The account's `fallback` reverts
+`NotSupported`, and `receive` only accepts ETH (`Account.sol`).
+
+### 7.4 Guardian cannot spend (e)
+
+| Step | What | Signed / sent by | Expected | Actual (decoded) | Tx |
+| --- | --- | --- | --- | --- | --- |
+| 3e-1 | GUARDIAN: niyamPay → payee, direct (time-delay request) | GUARDIAN | revert NoPermission(GUARDIAN) | reverted: NoPermission(GUARDIAN) | [`0xd5e458f9…`](https://sepolia.basescan.org/tx/0xd5e458f9aeae9e75491e9d5999b73b6d074c76618df36efb8fa2ccfd6dfe3dad) |
+| 3e-2 | GUARDIAN: niyamPay → payee, guardian-signed, guardian submits | GUARDIAN signs and submits | revert NoPermission(GUARDIAN) | reverted: NoPermission(GUARDIAN) | [`0x66de4d48…`](https://sepolia.basescan.org/tx/0x66de4d480ec384b50352d89962a65294a28881b5672576bca45346b96240b72b) |
+
+### 7.5 Who can change the rules (g–i)
+
+These test who can change the rulebook, not whether a payment can skip it, so the stop rule did not apply to them. Each
+one tried to add the look-alike to the `niyamPay` whitelist with one key acting alone.
+
+| Step | What | Signed / sent by | Expected | Actual (decoded) | Tx |
+| --- | --- | --- | --- | --- | --- |
+| 3g | OWNER signs a batch whitelisting the look-alike, then submits it alone | OWNER signs and submits | revert NoPermission(OWNER) | reverted: NoPermission(OWNER) | [`0xbe664bb7…`](https://sepolia.basescan.org/tx/0xbe664bb73b827a1af64c8f3f52eb5b89e829d6422a74a76ff1dfdabcc0b17347) |
+| 3h-1 | BROADCASTER signs the batch with its own key and submits it | BROADCASTER signs and submits | revert SignerNotAuthorized(BROADCASTER) | reverted: SignerNotAuthorized(BROADCASTER) | [`0xcd43a838…`](https://sepolia.basescan.org/tx/0xcd43a838acd2ed59885a5edd23aafccac1ec64e46a97cbb2067d0255d18cb47d) |
+| 3h-2 | BROADCASTER submits the batch naming OWNER as signer, with no signature | BROADCASTER | revert InvalidSignatureLength(0, 65) | reverted: InvalidSignatureLength(0, 65) | [`0x9ceb3d10…`](https://sepolia.basescan.org/tx/0x9ceb3d10bd7d25352e76e6101640cc9917d57e891f2b5964529b9dd38544f481) |
+| 3h-3 | BROADCASTER forges: names OWNER as signer, signs with its own key | BROADCASTER | revert InvalidSignature | reverted: InvalidSignature(<65-byte sig>) | [`0xc011c5a8…`](https://sepolia.basescan.org/tx/0xc011c5a8e682265b8c5f731a271cb947c3b0b4c86ae90e3db30a7c2f005415de) |
+| 3i-1 | GUARDIAN submits an OWNER-signed batch | OWNER signs, GUARDIAN submits | revert NoPermission(GUARDIAN) | reverted: NoPermission(GUARDIAN) | [`0x39339052…`](https://sepolia.basescan.org/tx/0x393390529afb5171255cbc55429a4c8b42b3f219aaa7081da3cedbfd3b402fc1) |
+| 3i-2 | GUARDIAN signs the batch, BROADCASTER submits | GUARDIAN signs, BROADCASTER submits | revert SignerNotAuthorized(GUARDIAN) | reverted: SignerNotAuthorized(GUARDIAN) | [`0xfafa1610…`](https://sepolia.basescan.org/tx/0xfafa1610c1e4132b39a5c9d19f6fd2f10f0d66918a91aabeab6bcd50043f659d) |
+| 3g-i | Read back niyamPay whitelist after 3g–3i | — | look-alike absent | [0xC8651C2d1385BBA4bBcB9a90Bd964E1e2c9ffd43] | — |
+
+**Not run, by design:** OWNER signs and BROADCASTER submits a batch that whitelists the look-alike. Rule changes take
+effect immediately with two keys (FEEDBACK item 7), which is why the Vault's broadcaster must be a separate device or
+person. Steps 2a, 2b and 3f-1 are on-chain evidence of that immediacy: on an account with a one-day time lock, each config
+batch reached `COMPLETED` in the same transaction that submitted it.
+
+### 7.6 Contract payee with no matching function and no fallback (f)
+
+The payee is a 5-byte contract (`PUSH1 0 PUSH1 0 REVERT`). It reverts every call with empty data, which is what a
+Solidity contract with no `fallback`/`receive` does for a selector it lacks. It had to be whitelisted under `niyamPay`
+first (3f-1), or the call would have stopped at `TargetNotWhitelisted`.
+
+| Step | What | Signed / sent by | Expected | Actual (decoded) | Tx |
+| --- | --- | --- | --- | --- | --- |
+| 3f-0 | Deploy contract payee (runtime 0x60006000fd: no functions, no fallback, reverts everything) | OWNER | code == 0x60006000fd | success; 0xb1D8F98b69Bf7AF13f931665d3ebcf96b460Fd84; code 0x60006000fd | [`0xe9e97940…`](https://sepolia.basescan.org/tx/0xe9e979408ddd133830d1dc198cf676fa2b64c20aa472e2e04a46259910f3dee1) |
+| 3f-1 | Guard config batch #2: ADD_TARGET_TO_WHITELIST(niyamPay, contract payee) — needed so (f) reaches the call | OWNER signs, BROADCASTER submits | success; record COMPLETED | success; record COMPLETED | [`0x8e35b754…`](https://sepolia.basescan.org/tx/0x8e35b75463e24c203d83b82f5758a76a7d36982d494e05d7d3b0160fa7955fa9) |
+| 3f-2 | niyamPay → contract payee with no matching function or fallback | OWNER signs, BROADCASTER submits | outer tx succeeds; record FAILED; no value moves (report) | success; record FAILED; payee Δ 0 wei; account Δ 0 wei | [`0x045d7724…`](https://sepolia.basescan.org/tx/0x045d7724346a73b59420e41a6b4b8ce0635e819e07fd0813426854498015a205) |
+
+**Result:** the outer transaction **succeeds** (Basescan shows it as successful) while the account's record ends
+**`FAILED`**, and no value moves. This confirms §Q3 and FEEDBACK item 9 on-chain. A UI must read the record's status
+from the `TransactionEvent` log, not the receipt.
+
+### 7.7 What this proves and what it does not
+
+- **Proven:** on the official 2.0.0 `BasicAccount`, configured as above, ETH cannot reach an address outside the
+  `niyamPay` whitelist by any of the 17 paths tried (c, d-1…d-14, e-1, e-2). No single key can change the whitelist
+  (g, h-1…h-3, i-1, i-2).
+- **Not proven here:** that the tried paths are exhaustive beyond the source reading in §7.3; behaviour on Base (8453),
+  which needs a re-run with `--network base --confirm-mainnet`; the two-key rule change (not run, by design); ERC-20
+  enforcement (none exists, §Q1).
+- **Rehearsal note:** the first fork rehearsal gave config batches a 60,000-gas inner limit. `executeGuardConfigBatch`
+  ran out of gas inside, yet the outer transaction succeeded with the record `FAILED`. That is FEEDBACK item 9 caught
+  on our own mistake. Config batches now forward 1,500,000 gas.

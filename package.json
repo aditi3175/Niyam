@@ -11,6 +11,7 @@
   },
   "scripts": {
     "freshness": "tsx scripts/freshness.ts",
+    "proof": "tsx scripts/onchain-proof.ts",
     "dev": "pnpm --filter @niyam/web dev",
     "build": "pnpm -r build",
     "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck"

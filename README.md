@@ -53,7 +53,15 @@ All on **Base (8453)**. Filled in as each transaction lands; nothing here is cla
 | 6 | **Guardian rejected** — guardian tries to spend from Vault | _pending_ | reverts `NoPermission` | ⏳ Day 5 |
 | 7 | **Recovery** — guardian performs recovery on Vault | _pending_ | time-locked request, then approval after `releaseTime` | ⏳ Day 5 |
 
-Base Sepolia rehearsal transactions will be listed beneath this table once they exist.
+**Base Sepolia proof (2026-12-04)** — the same route on the official contracts, 37 steps, 0 failures, every
+transaction in [docs/ENFORCEMENT_FINDINGS.md §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532):
+account [`0x9bef…9F50`](https://sepolia.basescan.org/address/0x9bef4924F42B8C9FfD16200cBC89aDA675959F50) ·
+guard-config batch [`0x5680…74da`](https://sepolia.basescan.org/tx/0x568087b3a315f454d4852ec1d1a60b00d17067d95daf44709387736df90f74da) ·
+allowed [`0xda8e…0c21`](https://sepolia.basescan.org/tx/0xda8eef32a22cc7e16a6e6f19e18b9d6e5ccc042f7ae36d114e33c1eca5490c21) ·
+look-alike reverted `TargetNotWhitelisted` [`0xc371…9513`](https://sepolia.basescan.org/tx/0xc3713cc8846e8d1189d3f870652ae05b123ead8177cac25ebdc769bd1d899513) ·
+guardian reverted `NoPermission` [`0xd5e4…3dad`](https://sepolia.basescan.org/tx/0xd5e458f9aeae9e75491e9d5999b73b6d074c76618df36efb8fa2ccfd6dfe3dad).
+The Base rows above stay pending until the script is re-run with `--network base`. The guardian *recovery* row was
+not part of this proof.
 
 ## Pinned stack
 

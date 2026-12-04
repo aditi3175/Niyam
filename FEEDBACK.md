@@ -6,10 +6,12 @@ build goes, with the date they were found.
 
 **Builder Feedback Form:** not yet submitted.
 
-Sources: [ARCHITECTURE.md §12.2](ARCHITECTURE.md#122-feedbackmd-seeded-with-real-findings) (items 1–4) and
-[docs/ENFORCEMENT_FINDINGS.md](docs/ENFORCEMENT_FINDINGS.md) (items 5–11), which cites file and line for
-every claim. Items 5–11 come from reading the 2.0.0 source; they have **not yet been confirmed on-chain**.
-The on-chain spike in ENFORCEMENT_FINDINGS §6 will confirm or correct them, and this file will say which.
+Sources: [ARCHITECTURE.md §12.2](ARCHITECTURE.md#122-feedbackmd-seeded-with-real-findings) (items 1–4),
+[docs/ENFORCEMENT_FINDINGS.md](docs/ENFORCEMENT_FINDINGS.md) (items 5–11, cited by file and line) and the
+build itself (items 12–13). On 2026-12-04 we ran the on-chain proof on **Base Sepolia**
+([ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532), 37 steps, 0 failures).
+Items marked **On-chain:** link the transaction that proves them. Items without that mark are still from source
+or docs only.
 
 ---
 
@@ -41,6 +43,11 @@ An empty `functionTargetWhitelist[selector]` permits no targets, and there is no
 in `TECHNICAL_OVERVIEW.md`. *Amended by item 5:* it holds for every selector **except**
 `NATIVE_TRANSFER_SELECTOR`. The headline needs that exception next to it.
 
+**On-chain:** a payment to a one-character look-alike under a whitelisted selector reverts
+`TargetNotWhitelisted(lookalike, niyamPay)` ([3b](https://sepolia.basescan.org/tx/0xc3713cc8846e8d1189d3f870652ae05b123ead8177cac25ebdc769bd1d899513)). Retargeting the config-batch handlers at an outside
+address with ETH attached hits the empty whitelists of their execution selectors and reverts the same way
+([3d-8](https://sepolia.basescan.org/tx/0xbafab33b0973cee4ad9998421b8c4ca24f30fe0cb9f88848e34c9d49a97a0494), and 3d-9 to 3d-11 in §7.3).
+
 ### 4. State the ~16.2M-gas, EOA-only mint next to the networks table · 2026-12-04
 
 The mint rules out mainnet for consumer onboarding, so in effect it picks the chain for the developer. That
@@ -53,6 +60,10 @@ It states the whitelist rule with no exception. In 2.0.0, `_validateTargetWhitel
 reverts `NotSupported` (`:1387-1400`), which fails the whole guard batch. `guard-controller.md:434` notes that
 1.0.0 accounts *did* use a destination whitelist for native transfers. That is a breaking behaviour change, and
 the overview does not mention it. We designed against the overview and had to redesign.
+
+**On-chain (partial):** a native transfer to the look-alike is refused only because no role holds the selector. The
+revert is `NoPermission(broadcaster)` ([3c](https://sepolia.basescan.org/tx/0x602b9b4da0d51633dde6b25c786d7a06c5d05b315fac637ed21f59e3b94217b5)), not `TargetNotWhitelisted`. We did not test that destinations
+are open once a role holds the selector, or the `NotSupported` on whitelisting it; those two remain from source.
 
 ### 6. There is no recipient allowlist on the official account for any asset · 2026-12-04
 
@@ -68,6 +79,12 @@ pseudo-selector (`niyamPay()`), whitelist payee EOAs as targets under it, and gr
 `NATIVE_TRANSFER_SELECTOR`. It uses only documented features. It is still a pattern we had to invent, it sends
 4 bytes of calldata to the payee, and it fails for contract payees.
 
+**On-chain:** attached payments are off on `BasicAccount`: `executeWithPayment` reverts `NotSupported`
+([3d-4](https://sepolia.basescan.org/tx/0x4bef5c0233e9394c9b45dac7692ac420810423b47781c6181937aab3c639c81e)), and an attached recipient on the signed path reverts `InvalidPayment` ([3d-5](https://sepolia.basescan.org/tx/0x57c5c52fed757627804da85260e35c267c393b11a964778d7767d15e5ef289b2)). The
+workaround holds: the listed payee is paid the exact amount ([3a](https://sepolia.basescan.org/tx/0xda8eef32a22cc7e16a6e6f19e18b9d6e5ccc042f7ae36d114e33c1eca5490c21)) and the look-alike reverts
+([3b](https://sepolia.basescan.org/tx/0xc3713cc8846e8d1189d3f870652ae05b123ead8177cac25ebdc769bd1d899513)). Seventeen bypass paths, enumerated from the source, all revert (§7.3). A contract payee with no
+fallback gets a `FAILED` record ([3f-2](https://sepolia.basescan.org/tx/0x045d7724346a73b59420e41a6b4b8ce0635e819e07fd0813426854498015a205)).
+
 ### 7. Guard-config and role-config batches have no time-delay path · 2026-12-04
 
 The batch schemas support only `SIGN_META_REQUEST_AND_APPROVE` and `EXECUTE_META_REQUEST_AND_APPROVE`
@@ -77,6 +94,14 @@ broadcaster can whitelist an attacker with one batch and, with a role batch that
 the signed path on the Vault and pay them. Nothing in that sequence waits for the time lock. This is the most surprising property we
 found, and it is not on the known-limitations page. **Request:** an optional time-delay path for config
 batches, or at least a known-limitations entry that says this.
+
+**On-chain:** on an account with `timeLockPeriodSec = 86400`, each config batch reached `COMPLETED` in the same
+transaction that submitted it ([2a](https://sepolia.basescan.org/tx/0x568087b3a315f454d4852ec1d1a60b00d17067d95daf44709387736df90f74da), [2b](https://sepolia.basescan.org/tx/0xa4354dc646aa96dbcdd0f9d35dc07b6554e81c86034d006f48f08f36c70fabf3), [3f-1](https://sepolia.basescan.org/tx/0x8e35b75463e24c203d83b82f5758a76a7d36982d494e05d7d3b0160fa7955fa9)). One key acting alone cannot change
+the whitelist. OWNER submitting its own batch reverts `NoPermission(owner)` ([3g](https://sepolia.basescan.org/tx/0xbe664bb73b827a1af64c8f3f52eb5b89e829d6422a74a76ff1dfdabcc0b17347)). The broadcaster signing,
+forging or omitting the owner's signature reverts `SignerNotAuthorized`, `InvalidSignature` or
+`InvalidSignatureLength`. The guardian reverts `NoPermission` or `SignerNotAuthorized` (3h, 3i in §7.5). We did
+**not** run the two-key case, on purpose; the source and the immediacy above are enough. This is why the Vault's
+broadcaster must be a separate device or person.
 
 ### 8. Hooks are stored but never invoked · 2026-12-04
 
@@ -91,6 +116,12 @@ ends `FAILED` (`EngineBlox.sol:687-694, 2262-2266`). This is reasonable, but UIs
 green transaction. It belongs next to the error list, so builders do not present a `FAILED` record as a
 refusal.
 
+**On-chain:** `niyamPay` to a whitelisted contract that has no matching function and no fallback gives a successful
+transaction, a `FAILED` record and no value moved ([3f-2](https://sepolia.basescan.org/tx/0x045d7724346a73b59420e41a6b4b8ce0635e819e07fd0813426854498015a205)). We also hit this on our own mistake in a fork
+rehearsal. A config batch whose inner `gasLimit` was 60,000 ran out of gas inside `executeGuardConfigBatch`, yet the
+outer transaction succeeded. Only the record said `FAILED`. Nothing on the explorer page tells you that a rulebook
+did not apply.
+
 ### 10. No on-chain amount cap · 2026-12-04
 
 You already document it: *"Do not describe a whitelist … as a spend limit."* We record it here as a feature
@@ -103,3 +134,43 @@ The catalog's notes say "Engine VERSION 1.1.0", and the catalog id is `createx-v
 `@bloxchain/contracts@2.0.0`. Together with item 5's "1.0.0 accounts" wording, it is hard to tell which
 behaviour a given deployed account has. A short table in the docs would help: package version, engine
 version, catalog id, and the behaviour changes between them.
+
+### 12. SDK: `ROLES` is hex-encoded twice and matches no role · 2026-12-04
+
+`@bloxchain/sdk@2.0.2`, `dist/types/lib.index.js:2-4` defines
+
+```js
+const keccak256 = (str) => {
+    return toHex(k256(new TextEncoder().encode(str)));
+};
+```
+
+viem's `keccak256` already returns a hex string, so `toHex` hex-encodes the **text** of the hash a second time.
+`ROLES` (`:31-35`) is built with it. Every value is a 134-character hex string and matches no role on-chain.
+Nothing inside the SDK uses `ROLES`, so it fails only in integrators' code, and the types (`string`) don't catch it.
+`TxStatus`, `TxAction` and the selector constants are unaffected.
+
+Minimal repro (Node 22, `@bloxchain/sdk@2.0.2`, viem 2.58.8):
+
+```js
+import { ROLES, encodeAddFunctionToRole } from '@bloxchain/sdk';
+import { keccak256, toBytes, hexToString, zeroAddress } from 'viem';
+const want = keccak256(toBytes('OWNER_ROLE'));
+ROLES.OWNER_ROLE.length;                  // 134, expected 66
+ROLES.OWNER_ROLE === want;                // false
+hexToString(ROLES.OWNER_ROLE) === want;   // true: the right hash, encoded twice
+encodeAddFunctionToRole(null, zeroAddress, ROLES.OWNER_ROLE,
+  { functionSelector: '0x846cbbd7', grantedActionsBitmap: 8, handlerForSelectors: ['0x846cbbd7'] });
+// throws AbiEncodingBytesSizeMismatchError: … (bytes66) does not match expected size (bytes32)
+```
+
+**Fix:** drop the `toHex`, i.e. `k256(toBytes(str))`. We found it when our role batch would not encode.
+`scripts/onchain-proof.ts` now computes the three role hashes itself.
+
+### 13. On the signed path, a permission revert names the submitter, not the signer · 2026-12-04
+
+`requestAndApprove` checks the **submitter's** permission on both selectors (`EngineBlox.sol:599`) before it
+verifies the signer (`:604`, `SignerNotAuthorized` at `:1862`). So an owner-signed native transfer reverts
+`NoPermission(<broadcaster>)` ([3c](https://sepolia.basescan.org/tx/0x602b9b4da0d51633dde6b25c786d7a06c5d05b315fac637ed21f59e3b94217b5)), even though the owner holds no grant either. That is correct, but
+a UI that turns the error into "the broadcaster isn't allowed" misleads the user. A sentence in the error docs
+would help: on meta-transaction paths, `NoPermission` names the submitter and `SignerNotAuthorized` names the signer.
