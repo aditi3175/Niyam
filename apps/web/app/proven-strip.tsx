@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { PROOF } from './proof-data';
-import { shorten } from './format';
+import { short, shorten } from './format';
 
 /** Three results from the committed evidence (docs/onchain), not typed here. */
 export function ProvenStrip() {
@@ -17,7 +17,11 @@ export function ProvenStrip() {
         <article className="card bad" data-proven="refused">
           <h3><span aria-hidden>⛔</span> {refused.title}</h3>
           <p className="result-line">{shorten(refused.result)}</p>
-          {refused.sender ? <p className="who">{refused.sender}: a valid owner signature</p> : null}
+          <div className="pair-short" data-pair="">
+            <div><span className="lbl">listed payee</span> <ShortDiff a={PROOF.proofAccount.payee} other={PROOF.proofAccount.lookalike} /></div>
+            <div><span className="lbl">look-alike</span> <ShortDiff a={PROOF.proofAccount.lookalike} other={PROOF.proofAccount.payee} /></div>
+          </div>
+          <p className="who">Valid owner signature. Refused anyway.</p>
           <a href={refused.link} target="_blank" rel="noreferrer">Basescan ↗</a>
         </article>
         <article className="card" data-proven="rules">
@@ -28,4 +32,11 @@ export function ProvenStrip() {
       </div>
     </section>
   );
+}
+
+/** Truncated (0x1234…abcd), with each shown character that differs from `other` at the same position marked. */
+function ShortDiff({ a, other }: { a: string; other: string }) {
+  const s = short(a);
+  const idx = (i: number) => (i < 6 ? i : 42 - (s.length - i));
+  return <code title={a}>{[...s].map((ch, i) => (ch !== '…' && ch.toLowerCase() !== (other[idx(i)] ?? '').toLowerCase() ? <mark key={i}>{ch}</mark> : ch))}</code>;
 }

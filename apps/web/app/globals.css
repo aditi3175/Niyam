@@ -152,7 +152,13 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   font-size: clamp(0.6rem, 2.9vw, 1.55rem); line-height: 1.5;
 }
 .lookalike.low .addr { font-size: clamp(0.66rem, 2.9vw, 1.05rem); }
-.lookalike .addr mark { background: var(--hl); color: #111; font-weight: 700; border-radius: 1px; }
+.lookalike .addr mark.same { background: var(--hl); color: #111; font-weight: 700; border-radius: 2px; }
+.lookalike .addr .differ { color: var(--muted); }
+.lookalike a.addr { text-decoration: none; }
+.lookalike .caption { margin: 0 0 0.4rem; font-size: 0.9rem; font-weight: 600; color: var(--warnc); }
+.pair-short { font-family: var(--mono); font-size: 0.85rem; margin: 0 0 0.5rem; display: grid; gap: 0.1rem; }
+.pair-short mark { background: var(--hl); color: #111; font-weight: 700; }
+.pair-short span.lbl { color: var(--muted); font-family: inherit; font-size: 0.75rem; display: inline-block; min-width: 5.5rem; }
 .lookalike .meta { font-size: 0.8rem; color: var(--muted); margin: 0.15rem 0 0; }
 
 /* ── review screen ──────────────────────────────────────────────────────────────────────────── */

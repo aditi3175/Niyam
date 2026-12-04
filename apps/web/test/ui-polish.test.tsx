@@ -36,6 +36,15 @@ test('the home strip shows three results with Basescan links from the evidence, 
   assert.ok(html.includes(PROOF.hero.allowed.link) && html.includes(PROOF.hero.refused.link), 'links come from the evidence');
   assert.match(text(html), /TargetNotWhitelisted\(0xC865…fD40 \(look-alike\), 0x846cbbd7 \(niyamPay\)\)/);
   assert.match(html, /href="\/proof#rules"/);
+  const refused = html.match(/<article class="card bad"[\s\S]*?<\/article>/)![0];
+  assert.match(text(refused), /Valid owner signature\. Refused anyway\./);
+  assert.ok(!/BROADCASTER submits/.test(refused));
+  const pair = [...refused.matchAll(/<code title="(0x[0-9a-fA-F]{40})">([\s\S]*?)<\/code>/g)];
+  assert.deepEqual(pair.map((m) => m[1]), [PROOF.proofAccount.payee, PROOF.proofAccount.lookalike], 'payee above look-alike, from the evidence');
+  for (const [, a, inner] of pair) {
+    assert.equal(inner!.replace(/<[^>]+>/g, ''), `${a!.slice(0, 6)}…${a!.slice(-4)}`, 'truncated');
+    assert.deepEqual([...inner!.matchAll(/<mark>([^<]*)<\/mark>/g)].map((m) => m[1]), [a!.slice(-1)], 'only the differing character is marked');
+  }
   assert.equal(text(html).match(FULL), null, 'no full address on the strip');
 });
 
@@ -55,6 +64,19 @@ test('/proof lists every group with every row, links and live-clock slots; addre
 });
 
 const poisoning = EXAMPLES.find((x) => x.id === 'base-real-lookalike')!;
+
+test('the hero has no wordmark of its own (the header keeps it)', () => {
+  const src = readFileSync(join(ROOT, 'apps/web/app/page.tsx'), 'utf8');
+  assert.ok(!src.includes('नियम') && !/<h1>Niyam<\/h1>/.test(src));
+});
+
+test('scan result order: summary bar, then look-alike cards, coverage notes last', () => {
+  const html = renderToStaticMarkup(<RulebookView rb={poisoning.rulebook} explorer={EXPLORER} />);
+  const at = (re: RegExp) => html.search(re);
+  assert.ok(at(/class="summary"/) < at(/class="lookalikes"/), 'cards follow the summary');
+  assert.ok(at(/class="lookalikes"/) < at(/<h3>Payees<\/h3>/), 'cards come before the rules');
+  assert.ok(at(/<h3>Shape<\/h3>/) < at(/aria-label="Coverage"/), 'coverage notes at the bottom');
+});
 
 test('scan result: summary bar counts and one look-alike card per pair', () => {
   const rb = poisoning.rulebook;
@@ -77,11 +99,12 @@ test('the planted look-alike card: both full addresses stacked, only differing c
   assert.equal(addrs[0]![1], z.genuine, 'your payee first');
   assert.equal(addrs[1]![1], z.poison, 'planted look-alike second');
   for (const [, a, inner] of addrs) {
-    const other = a === z.a ? z.b : z.a;
     assert.equal(inner!.replace(/<[^>]+>/g, ''), a, 'the address is shown in full');
-    const differing = [...a!].filter((ch, i) => i >= 2 && ch.toLowerCase() !== other[i]!.toLowerCase()).length;
-    assert.equal((inner!.match(/<mark>/g) ?? []).length, differing, 'only the differing characters are marked');
+    const marks = [...inner!.matchAll(/<mark class="same">([^<]*)<\/mark>/g)].map((m) => m[1]);
+    assert.deepEqual(marks, [a!.slice(0, 2 + z.sharedPrefix), a!.slice(42 - z.sharedSuffix)], 'the matching start and end are highlighted');
+    assert.match(inner!, new RegExp(`<span class="differ">${a!.slice(2 + z.sharedPrefix, 42 - z.sharedSuffix)}</span>`), 'the differing middle is dimmed');
   }
+  assert.match(text(card), /Same start, same end\. That s all most people check\./);
   const t = text(card).replace(/\s+/g, ' ');
   assert.match(t, /your payee : paid \d+×/);
   assert.match(t, /planted look-alike : you never signed to it/);

@@ -6,11 +6,9 @@ export default function Home() {
   return (
     <main>
       <header className="hero">
-        <p className="mark" lang="hi">नियम</p>
-        <h1>Niyam</h1>
-        <p className="lede">
+        <h1 className="lede">
           Your account refuses a payment to any address outside your own rulebook: on-chain, even with a valid signature.
-        </p>
+        </h1>
         <p className="sub muted">Paste any address. Niyam reads its history and proposes that rulebook. No wallet, nothing written.</p>
         <details className="scope">
           <summary>Scope</summary>

@@ -62,22 +62,15 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
         <li>blocks 0–{rb.coverage.toBlock.toLocaleString()}</li>
       </ul>
 
-      <section className="coverage">
-        <p>
-          <strong>Coverage:</strong> blocks 0–{rb.coverage.toBlock.toLocaleString()} ({rb.stats.transfers.toLocaleString()} transfers, {rb.stats.calls.toLocaleString()} contract calls, {rb.stats.approvals} live approvals).
-          {cache?.hit ? <> Served from cache: no activity between block {cache.coveredBlock.toLocaleString()} and {cache.checkedBlock.toLocaleString()}.</> : null}
-        </p>
-        {rb.blocked.length ? (
+
+      {rb.blocked.length ? (
           <div className="error-box" role="alert">
             {rb.blocked.map((b, i) => <p key={i}><strong>{shorten(b)}</strong></p>)}
             <ul>{rb.coverage.gaps.map((g, i) => <li key={i}>{g.source}: blocks {g.fromBlock.toLocaleString()}–{g.toBlock.toLocaleString()} — {shorten(g.reason)}</li>)}</ul>
           </div>
-        ) : <p className="ok">Complete: every source covered the full range.</p>}
-        <ul className="notes">{rb.coverage.notes.map((n, i) => <li key={i}>{shorten(n)}</li>)}</ul>
-        <p className="muted small">{rb.model.note}</p>
-      </section>
+        ) : null}
 
-      <Section title="Look-alikes" sub="Pairs already in this history that share their first and last characters. Only the characters that differ are highlighted. A planted look-alike is never proposed.">
+      <Section title="Look-alikes" sub="Pairs already in this history that share their first and last characters. The matching start and end are highlighted; the middle, where they differ, is dimmed. A planted look-alike is never proposed.">
         {rb.hazards.length ? <LookalikeCards hazards={rb.hazards} payees={rb.payees} explorer={explorer} /> : <p className="muted">No look-alike pairs.</p>}
       </Section>
 
@@ -122,6 +115,16 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
         </dl>
         <p className="muted small">{rb.shape.basis}</p>
       </Section>
+
+      <section className="coverage rb-section" aria-label="Coverage">
+        <p>
+          <strong>Coverage:</strong> blocks 0–{rb.coverage.toBlock.toLocaleString()} ({rb.stats.transfers.toLocaleString()} transfers, {rb.stats.calls.toLocaleString()} contract calls, {rb.stats.approvals} live approvals).
+          {cache?.hit ? <> Served from cache: no activity between block {cache.coveredBlock.toLocaleString()} and {cache.checkedBlock.toLocaleString()}.</> : null}
+        </p>
+        {rb.blocked.length ? <p className="warn">Incomplete: see the coverage error above.</p> : <p className="ok">Complete: every source covered the full range.</p>}
+        <ul className="notes">{rb.coverage.notes.map((n, i) => <li key={i}>{shorten(n)}</li>)}</ul>
+        <p className="muted small">{rb.model.note}</p>
+      </section>
     </div>
   );
 }
@@ -190,6 +193,7 @@ function LookalikeCards({ hazards, payees, explorer }: { hazards: Hazard[]; paye
               <span className={`tag verdict-${z.verdict}`}>{VERDICT[z.verdict]}</span>
               <span className="muted">{z.severity} · {z.sharedPrefix} leading + {z.sharedSuffix} trailing characters shared</span>
             </header>
+            <p className="caption">Same start, same end. That&apos;s all most people check.</p>
             {sides.map((a) => {
               const other = a === sides[0] ? sides[1]! : sides[0]!;
               const sd = z.signed[a];
@@ -222,7 +226,13 @@ function LookalikeCards({ hazards, payees, explorer }: { hazards: Hazard[]; paye
   );
 }
 
-/** The full address; only characters that differ from `other` at the same position are marked. */
+/**
+ * The full address as a person glances at it: the leading and trailing characters it shares with `other` are
+ * highlighted (what gets checked), the middle where they differ is dimmed.
+ */
 function AddrDiff({ a, other }: { a: string; other: string }) {
-  return <>{[...a].map((ch, i) => (i >= 2 && ch.toLowerCase() !== (other[i] ?? '').toLowerCase() ? <mark key={i}>{ch}</mark> : <Fragment key={i}>{ch}</Fragment>))}</>;
+  const x = a.slice(2).toLowerCase(), y = other.slice(2).toLowerCase();
+  let p = 0; while (p < 40 && x[p] === y[p]) p++;
+  let q = 0; while (q < 40 - p && x[39 - q] === y[39 - q]) q++;
+  return <><mark className="same">{a.slice(0, 2 + p)}</mark><span className="differ">{a.slice(2 + p, 42 - q)}</span><mark className="same">{a.slice(42 - q)}</mark></>;
 }
