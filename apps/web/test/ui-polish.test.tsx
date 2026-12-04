@@ -1,0 +1,119 @@
+/**
+ * The restructured pages: the proof data is generated (never hand-typed), the home strip and /proof render it, the
+ * scan result has its summary bar and look-alike cards, addresses are truncated everywhere except the review screen
+ * and the look-alike cards, provisioning steps are numbered once, and no page mentions the cut watcher.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { encodeRulebook, reviewBatches } from '@niyam/encoder';
+import { ProvenStrip } from '../app/proven-strip';
+import ProofPage from '../app/proof/page';
+import { PROOF } from '../app/proof-data';
+import { RulebookView } from '../app/rulebook-view';
+import { ReviewScreen } from '../app/review-screen';
+import { ProvisionFlow } from '../app/provision-flow';
+import { EXAMPLES } from '../app/scan-form';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(here, '..', '..', '..');
+const EXPLORER = 'https://basescan.org';
+const FULL = /0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/g;
+/** Visible text only: tags and attribute values (href, title) dropped. */
+const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ');
+
+test('proof-data.json is exactly what the committed evidence produces (nothing hand-typed)', () => {
+  execFileSync(process.execPath, [join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'scripts/build-proof-data.ts', '--check'], { cwd: ROOT, stdio: 'pipe' });
+});
+
+test('the home strip shows three results with Basescan links from the evidence, addresses truncated', () => {
+  const html = renderToStaticMarkup(<ProvenStrip />);
+  assert.equal((html.match(/data-proven=/g) ?? []).length, 3);
+  assert.ok(html.includes(PROOF.hero.allowed.link) && html.includes(PROOF.hero.refused.link), 'links come from the evidence');
+  assert.match(text(html), /TargetNotWhitelisted\(0xC865…fD40 \(look-alike\), 0x846cbbd7 \(niyamPay\)\)/);
+  assert.match(html, /href="\/proof#rules"/);
+  assert.equal(text(html).match(FULL), null, 'no full address on the strip');
+});
+
+test('/proof lists every group with every row, links and live-clock slots; addresses truncated', () => {
+  const html = renderToStaticMarkup(<ProofPage />);
+  for (const id of ['allowed', 'refused', 'bypass', 'rules', 'guardian', 'cancel', 'clocks']) assert.match(html, new RegExp(`id="${id}"`), `group ${id}`);
+  const rows = PROOF.groups.flatMap((g) => g.rows);
+  for (const r of rows) {
+    assert.ok(html.includes(`data-proof-row="${r.id}"`), `row ${r.id}`);
+    if (r.link) assert.ok(html.includes(`href="${r.link}"`), `row ${r.id} links Basescan`);
+  }
+  assert.equal(PROOF.groups.find((g) => g.id === 'bypass')!.rows.every((r) => /^reverted/.test(r.actual)), true, 'every bypass reverted');
+  assert.equal((html.match(/data-clock=/g) ?? []).length, 2);
+  assert.match(text(html), /UTC[\s\S]*IST/);
+  assert.equal(PROOF.who.rows.length, 5, 'who-holds-what: five actors, from the README');
+  assert.equal(text(html).match(FULL), null, 'no full address on /proof');
+});
+
+const poisoning = EXAMPLES.find((x) => x.id === 'base-real-lookalike')!;
+
+test('scan result: summary bar counts and one look-alike card per pair', () => {
+  const rb = poisoning.rulebook;
+  const html = renderToStaticMarkup(<RulebookView rb={rb} explorer={EXPLORER} />);
+  const bar = html.match(/<ul class="summary"[\s\S]*?<\/ul>/)![0];
+  const t = text(bar).replace(/\s+/g, ' ');
+  assert.match(t, new RegExp(`${rb.payees.filter((p) => p.included).length} payees proposed`));
+  assert.match(t, new RegExp(`${rb.hazards.filter((z) => z.verdict === 'planted').length} planted look-alike`));
+  assert.match(t, new RegExp(`${rb.risks.length} risks?`));
+  assert.match(t, new RegExp(`blocks 0–${rb.coverage.toBlock.toLocaleString()}`));
+  assert.equal((html.match(/data-lookalike=/g) ?? []).length, rb.hazards.length);
+});
+
+test('the planted look-alike card: both full addresses stacked, only differing characters marked, sides labelled', () => {
+  const z = poisoning.rulebook.hazards.find((h) => h.verdict === 'planted')!;
+  const html = renderToStaticMarkup(<RulebookView rb={poisoning.rulebook} explorer={EXPLORER} />);
+  const card = html.match(/<article class="lookalike[^"]*" data-lookalike="planted">[\s\S]*?<\/article>/)![0];
+  const addrs = [...card.matchAll(/class="addr" title="(0x[0-9a-fA-F]{40})">([\s\S]*?)<\/a>/g)];
+  assert.equal(addrs.length, 2);
+  assert.equal(addrs[0]![1], z.genuine, 'your payee first');
+  assert.equal(addrs[1]![1], z.poison, 'planted look-alike second');
+  for (const [, a, inner] of addrs) {
+    const other = a === z.a ? z.b : z.a;
+    assert.equal(inner!.replace(/<[^>]+>/g, ''), a, 'the address is shown in full');
+    const differing = [...a!].filter((ch, i) => i >= 2 && ch.toLowerCase() !== other[i]!.toLowerCase()).length;
+    assert.equal((inner!.match(/<mark>/g) ?? []).length, differing, 'only the differing characters are marked');
+  }
+  const t = text(card).replace(/\s+/g, ' ');
+  assert.match(t, /your payee : paid \d+×/);
+  assert.match(t, /planted look-alike : you never signed to it/);
+  assert.match(card, /href="https:\/\/basescan.org\/tx\/0x/, 'the spoof transaction is linked');
+});
+
+test('outside the review screen and the look-alike cards, every address is truncated; rule evidence is collapsed', () => {
+  for (const x of EXAMPLES) {
+    const html = renderToStaticMarkup(<RulebookView rb={x.rulebook} explorer={EXPLORER} />);
+    const outside = html.replace(/<article class="lookalike[\s\S]*?<\/article>/g, '');
+    assert.equal(text(outside).match(FULL), null, `${x.id}: no full address outside the look-alike cards`);
+    const rules = x.rulebook.payees.length + x.rulebook.targets.length;
+    assert.equal((html.match(/<details class="evidence">/g) ?? []).length, rules, `${x.id}: one collapsed evidence block per rule`);
+  }
+});
+
+test('no rendered page mentions the watcher; the advisory cap says it is not enforced', () => {
+  for (const x of EXAMPLES) {
+    const html = renderToStaticMarkup(<><RulebookView rb={x.rulebook} explorer={EXPLORER} /><ReviewScreen rb={x.rulebook} explorer={EXPLORER} /></>);
+    assert.ok(!/watcher/i.test(text(html)), `${x.id}: no watcher`);
+    if (x.rulebook.advisory.some((a) => a.kind === 'cap')) assert.match(text(html), /advisory only, not enforced on-chain/);
+  }
+  assert.ok(!/watcher/i.test(text(renderToStaticMarkup(<ProofPage />))));
+  assert.ok(!/watcher/i.test(readFileSync(join(ROOT, 'apps/web/app/page.tsx'), 'utf8')));
+});
+
+test('provisioning steps are numbered once (by the list), with themed buttons', () => {
+  const rb = poisoning.rulebook;
+  const vault = encodeRulebook(rb, { profile: 'vault', vaultPayees: rb.payees.filter((p) => p.included).slice(0, 1).map((p) => p.id) });
+  const spend = encodeRulebook(rb, { profile: 'spend' });
+  const html = renderToStaticMarkup(<ProvisionFlow choice={{ vault, spend, vaultReview: reviewBatches(vault, rb), spendReview: reviewBatches(spend, rb), offerable: true }} network="base-sepolia" />);
+  assert.match(html, /<ol class="prov-steps">/);
+  assert.ok(!/<h4>\s*\d+\.\s/.test(html), 'no hand-written number inside a step heading');
+  assert.match(html, /<button type="button" class="primary"[^>]*>Connect wallet<\/button>/);
+});

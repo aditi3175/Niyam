@@ -41,6 +41,7 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
   const included = rb.payees.filter((p) => p.included).length;
   const approvals = rb.risks.filter((r) => r.kind === 'approval');
   const otherRisks = rb.risks.filter((r) => r.kind !== 'approval');
+  const planted = rb.hazards.filter((z) => z.verdict === 'planted').length;
 
   return (
     <div className="result" aria-live="polite">
@@ -51,6 +52,15 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
           {rb.alerts.map((a, i) => <p key={i}><strong>{shorten(a)}</strong></p>)}
         </div>
       ) : null}
+
+      <ul className="summary" aria-label="Summary" data-summary="">
+        <li><strong>{included}</strong>payees proposed</li>
+        <li><strong>{rb.targets.filter((t) => t.included).length}</strong>targets proposed</li>
+        <li><strong>{rb.payees.filter((p) => !p.included).length + rb.targets.filter((t) => !t.included).length}</strong>held back</li>
+        <li className={planted ? 'hot' : undefined}><strong>{planted}</strong>planted look-alike{planted === 1 ? '' : 's'}</li>
+        <li><strong>{rb.risks.length}</strong>risk{rb.risks.length === 1 ? '' : 's'}</li>
+        <li>blocks 0–{rb.coverage.toBlock.toLocaleString()}</li>
+      </ul>
 
       <section className="coverage">
         <p>
@@ -66,6 +76,10 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
         <ul className="notes">{rb.coverage.notes.map((n, i) => <li key={i}>{shorten(n)}</li>)}</ul>
         <p className="muted small">{rb.model.note}</p>
       </section>
+
+      <Section title="Look-alikes" sub="Pairs already in this history that share their first and last characters. Only the characters that differ are highlighted. A planted look-alike is never proposed.">
+        {rb.hazards.length ? <LookalikeCards hazards={rb.hazards} payees={rb.payees} explorer={explorer} /> : <p className="muted">No look-alike pairs.</p>}
+      </Section>
 
       <Section title="Payees" sub={`EOAs the subject paid two or more times. Enforced on-chain for ETH only, through niyamPay(). ${included} proposed; ${rb.payees.length - included} held back; ${rb.stats.paidOnce} paid once (never proposed).`}>
         <RuleTable rules={rb.payees} explorer={explorer} cols={['Payee', 'Paid', 'ETH total', 'First – last']}
@@ -84,7 +98,7 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
 
       <Section title="Risks — shown, never enforced" sub="Token approvals and ERC-20 activity. The Bloxchain guard does not enforce ERC-20 recipients; revoke approvals from your own wallet.">
         {approvals.length ? (
-          <table><thead><tr><th>Token</th><th>Spender</th><th>Allowance</th><th>Last approved</th><th>Proposal</th></tr></thead><tbody>
+          <div className="table-wrap"><table><thead><tr><th>Token</th><th>Spender</th><th>Allowance</th><th>Last approved</th><th>Proposal</th></tr></thead><tbody>
             {approvals.map((r) => (
               <tr key={r.id}>
                 <td><Addr a={r.token!} explorer={explorer} label={r.tokenSymbol} /></td>
@@ -93,21 +107,18 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
                 <td>{day(r.evidence.firstSeen)} <Txs hashes={r.evidence.sampleTxs.slice(0, 1)} explorer={explorer} /></td>
                 <td>{r.unlimited || r.stale ? <span className="warn">revoke{r.stale ? ' (stale)' : ''}</span> : 'review'}</td>
               </tr>))}
-          </tbody></table>
+          </tbody></table></div>
         ) : <p className="muted">No live ERC-20 approvals.</p>}
         {otherRisks.length ? <RiskList risks={otherRisks} explorer={explorer} /> : null}
       </Section>
 
-      <Section title="Hazards" sub="Look-alike pairs already in this history: a shared prefix or suffix of four or more hex characters. A pair is held back unless one side was paid two or more times and the other only ever appeared by spoof (planted); if you signed payments to both, you may have paid a look-alike.">
-        {rb.hazards.length ? <HazardList hazards={rb.hazards} explorer={explorer} /> : <p className="muted">No look-alike pairs.</p>}
-      </Section>
 
       <Section title="Shape" sub="A proposal. You move your own funds.">
         <dl className="shape">
           <dt>Balance</dt><dd>{eth(rb.shape.balanceWei)}</dd>
           <dt>Spend float</dt><dd>{eth(rb.shape.spendFloatWei)} <span className="muted">— the only hard limit on the fast path</span></dd>
           <dt>Vault</dt><dd>{eth(rb.shape.vaultWei)}, payments wait {rb.shape.vaultTimeLockSec / 86_400} day</dd>
-          {rb.advisory.filter((r) => r.kind === 'cap').map((r) => <Fragment key={r.id}><dt>Advisory cap</dt><dd>{eth(r.evidence.totalValue)} <span className="muted">— watcher flag only, not enforced on-chain</span></dd></Fragment>)}
+          {rb.advisory.filter((r) => r.kind === 'cap').map((r) => <Fragment key={r.id}><dt>Advisory cap</dt><dd>{eth(r.evidence.totalValue)} <span className="muted">— advisory only, not enforced on-chain</span></dd></Fragment>)}
         </dl>
         <p className="muted small">{rb.shape.basis}</p>
       </Section>
@@ -126,7 +137,7 @@ function Assets({ r }: { r: Rule }) {
 function RuleTable({ rules, explorer, cols, cell, extra }: { rules: Rule[]; explorer: string; cols: string[]; cell: (r: Rule) => React.ReactNode[]; extra?: (r: Rule) => React.ReactNode }) {
   if (!rules.length) return <p className="muted">None.</p>;
   return (
-    <table><thead><tr>{cols.map((c) => <th key={c}>{c}</th>)}<th>Status</th></tr></thead><tbody>
+    <div className="table-wrap"><table><thead><tr>{cols.map((c) => <th key={c}>{c}</th>)}<th>Status</th></tr></thead><tbody>
       {rules.map((r) => (
         <Fragment key={r.id}>
           <tr className={r.included ? '' : 'held'}>
@@ -134,12 +145,15 @@ function RuleTable({ rules, explorer, cols, cell, extra }: { rules: Rule[]; expl
             <td>{r.included ? 'proposed' : <span className="warn">held back</span>}</td>
           </tr>
           <tr className="why"><td colSpan={cols.length + 1}>
-            {shorten(r.rationale)} <Txs hashes={r.evidence.sampleTxs} explorer={explorer} />
             {extra?.(r)}
+            <details className="evidence">
+              <summary>Show evidence</summary>
+              {shorten(r.rationale)} <Txs hashes={r.evidence.sampleTxs} explorer={explorer} />
+            </details>
           </td></tr>
         </Fragment>
       ))}
-    </tbody></table>
+    </tbody></table></div>
   );
 }
 
@@ -153,30 +167,6 @@ function RiskList({ risks, explorer }: { risks: Risk[]; explorer: string }) {
   );
 }
 
-function HazardList({ hazards, explorer }: { hazards: Hazard[]; explorer: string }) {
-  const shown = hazards.slice(0, 25);
-  return (
-    <>
-      <ul className="hazards">{shown.map((z) => (
-        <li key={`${z.a}${z.b}`}>
-          <span className={z.severity === 'high' ? 'warn' : 'muted'}>{z.severity}</span>
-          <span className={`tag verdict-${z.verdict}`}>{VERDICT[z.verdict]}</span>
-          <div className="pair">
-            {[z.a, z.b].map((a) => (
-              <div key={a}>
-                <a href={`${explorer}/address/${a}`} target="_blank" rel="noreferrer" title={a}><Diff a={a} other={a === z.a ? z.b : z.a} /></a>
-                {a === z.poison ? <span className="tag warn">poison</span> : a === z.genuine ? <span className="tag">genuine</span> : a === z.suspect ? <span className="tag warn">likely look-alike</span> : null}
-                <span className="muted small"> {z.roles[a]?.join('; ')}{z.signed?.[a]?.payments ? ` · you signed ${z.signed[a]!.payments} payment(s), ${eth(z.signed[a]!.paidWei)}` : ''}</span>
-              </div>
-            ))}
-          </div>
-        </li>))}
-      </ul>
-      {hazards.length > shown.length ? <p className="muted small">{hazards.length - shown.length} more pairs not shown.</p> : null}
-    </>
-  );
-}
-
 const VERDICT: Record<Hazard['verdict'], string> = {
   planted: 'planted: you never signed anything to one side',
   'paid-both': 'you may have paid a look-alike',
@@ -184,14 +174,55 @@ const VERDICT: Record<Hazard['verdict'], string> = {
 };
 
 /**
- * The address, truncated, with enough of each end to show what the pair shares: the shared characters plus
- * one, at least four. Characters that differ from the pair are highlighted.
+ * One card per look-alike pair: both FULL addresses stacked, monospace, with only the characters that differ at the
+ * same position highlighted. Each side is labelled from the history (paid n×, or never signed to), with the date and
+ * transaction where it first appeared. The one place on this page where a full address is shown: it is the point.
  */
-function Diff({ a, other }: { a: string; other: string }) {
-  const x = a.slice(2), y = other.slice(2);
-  let p = 0; while (p < 40 && x[p]?.toLowerCase() === y[p]?.toLowerCase()) p++;
-  let q = 0; while (q < 40 && x[39 - q]?.toLowerCase() === y[39 - q]?.toLowerCase()) q++;
-  const head = Math.min(20, Math.max(4, p + 1)), tail = Math.min(20, Math.max(4, q + 1));
-  const mark = (s: string, from: number) => [...s].map((ch, i) => (ch.toLowerCase() === y[from + i]?.toLowerCase() ? ch : <mark key={from + i}>{ch}</mark>));
-  return <code>0x{mark(x.slice(0, head), 0)}…{mark(x.slice(40 - tail), 40 - tail)}</code>;
+function LookalikeCards({ hazards, payees, explorer }: { hazards: Hazard[]; payees: Rule[]; explorer: string }) {
+  const shown = [...hazards].sort((x, y) => (x.severity === y.severity ? 0 : x.severity === 'high' ? -1 : 1)).slice(0, 25);
+  return (
+    <>
+      <div className="lookalikes">{shown.map((z) => {
+        const sides = [z.a, z.b].sort((x, y) => (z.signed[y]?.payments ?? 0) - (z.signed[x]?.payments ?? 0));
+        return (
+          <article key={`${z.a}${z.b}`} className={`lookalike ${z.severity}`} data-lookalike={z.verdict}>
+            <header>
+              <span className={`tag verdict-${z.verdict}`}>{VERDICT[z.verdict]}</span>
+              <span className="muted">{z.severity} · {z.sharedPrefix} leading + {z.sharedSuffix} trailing characters shared</span>
+            </header>
+            {sides.map((a) => {
+              const other = a === sides[0] ? sides[1]! : sides[0]!;
+              const sd = z.signed[a];
+              const spoof = payees.flatMap((p) => p.planted ?? []).find((x) => x.address.toLowerCase() === a.toLowerCase());
+              const firstTx = spoof?.tx ?? sd?.firstTx;
+              const firstSeen = spoof?.firstSeen ?? sd?.firstSeen ?? 0;
+              const isPoison = a === z.poison || (!sd?.interactions && z.verdict !== 'paid-both');
+              const label = a === z.genuine ? <><strong>your payee</strong>: paid {sd?.payments ?? 0}×</>
+                : a === z.poison ? <><strong>planted look-alike</strong>: you never signed to it</>
+                : a === z.suspect ? <><strong>likely look-alike</strong> (appeared later): you paid it {sd?.payments ?? 0}×</>
+                : sd?.payments ? <><strong>you paid it</strong> {sd.payments}×</>
+                : <><strong>never signed to</strong>: {(z.roles[a] ?? []).join('; ') || 'appeared in your history'}</>;
+              return (
+                <div key={a} className="side">
+                  <p className={`label${isPoison ? ' poison' : ''}`}>{label}</p>
+                  <div className="addr-row"><a href={`${explorer}/address/${a}`} target="_blank" rel="noreferrer" className="addr" title={a}><AddrDiff a={a} other={other} /></a></div>
+                  <p className="meta">
+                    first appeared {day(firstSeen)}
+                    {firstTx && !firstTx.startsWith('0xdead') ? <> · <a href={`${explorer}/tx/${firstTx}`} target="_blank" rel="noreferrer">tx <code>{firstTx.slice(0, 10)}</code></a></> : null}
+                    {sd?.payments ? <> · {eth(sd.paidWei)} paid</> : null}
+                  </p>
+                </div>
+              );
+            })}
+          </article>
+        );
+      })}</div>
+      {hazards.length > shown.length ? <p className="muted small">{hazards.length - shown.length} more pairs not shown.</p> : null}
+    </>
+  );
+}
+
+/** The full address; only characters that differ from `other` at the same position are marked. */
+function AddrDiff({ a, other }: { a: string; other: string }) {
+  return <>{[...a].map((ch, i) => (i >= 2 && ch.toLowerCase() !== (other[i] ?? '').toLowerCase() ? <mark key={i}>{ch}</mark> : <Fragment key={i}>{ch}</Fragment>))}</>;
 }

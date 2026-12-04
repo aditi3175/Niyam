@@ -166,6 +166,10 @@ gets a message pointing to the **Try an example** buttons: three pre-scanned res
 `apps/web/app/examples.json` (`pnpm examples` regenerates them from the recorded fixtures; a test fails if they
 drift). They load with no API call and no Alchemy quota, and each is labelled "pre-scanned on <date>, Base block <N>".
 
+The **/proof** page and the home page's "Proven on-chain" strip read `apps/web/app/proof-data.json`, generated from
+`docs/onchain/*.json` and the README's *Who holds what* table by `pnpm proof-data` (a test fails if it drifts). After a
+new on-chain run with `--record`, regenerate it and commit.
+
 ## Architecture
 
 Full design: [ARCHITECTURE.md](ARCHITECTURE.md). Enforcement analysis from the 2.0.0 source:

@@ -135,7 +135,7 @@ export function ReviewScreen({ rb, explorer, initialTicked = [], initialVaultPay
         <ul>
           {rb.advisory.map((a) => (
             <li key={a.id}><span className="tag">advisory</span> {a.kind === 'cap'
-              ? <>Payment-size flag at {a.evidence.totalValue ? `${(Number(BigInt(a.evidence.totalValue)) / 1e18).toFixed(6)} ETH` : '—'}: the watcher warns above it. <strong>Not enforced on-chain</strong>; neither account has a cap.</>
+              ? <>Payment-size flag at {a.evidence.totalValue ? `${(Number(BigInt(a.evidence.totalValue)) / 1e18).toFixed(6)} ETH` : '—'}: advisory only. <strong>Not enforced on-chain</strong>; neither account has a cap.</>
               : <>Vault time lock: payments wait one day (set at mint, not by these batches).</>}</li>
           ))}
           {rb.revokes.length ? <li><span className="tag">advisory</span> {rb.revokes.length} token allowance(s) proposed for revocation: revoke them from your own wallet. Not in any batch.</li> : null}

@@ -21,10 +21,10 @@ time). `beat3b` and `beat3c` refuse to run before then. Submission closes **Sun 
 | 20:00 | Record the close (3:15–3:30) | Judge table + empty scan page. |
 | 20:10 | Record the cancel: `pnpm demo cancel` | Two txs (request, then cancel). New txId each run; clocks 1 and 2 are asserted unchanged. **Must run before beat3c** (after it the OWNER has no role on the Vault). Retakes cost only gas. |
 | 20:25 | `pnpm demo clocks --watch` on screen, recording | Countdown runs to **RELEASED** at ~20:35:43. Record the last 30 s. |
-| 20:36 | `pnpm demo beat3b` | Clock 1 → **COMPLETED**. **Must run before beat3c.** |
-| 20:38 | `pnpm demo beat3c` (read the warning) then `pnpm demo beat3c --yes` | Clock 2 → the guardian owns the Vault. **Irreversible**: after this the OWNER key cannot act on the Vault. |
+| 20:36 | `pnpm demo beat3b --record` | Clock 1 → **COMPLETED**. **Must run before beat3c.** |
+| 20:38 | `pnpm demo beat3c` (read the warning) then `pnpm demo beat3c --yes --record` | Clock 2 → the guardian owns the Vault. **Irreversible**: after this the OWNER key cannot act on the Vault. |
 | 20:45 | `pnpm demo preflight` | Expected now: Vault owner = guardian, both clocks COMPLETED (the Vault rows still pass). |
-| 21:00 → | Edit to 3:30; update README rows 8–9 from "pending" to the approval tx links | Approval tx hashes are printed by beat3b/beat3c. |
+| 21:00 → | Edit to 3:30; update README rows 8–9 from "pending" to the approval tx links; `pnpm proof-data` and commit, so /proof shows the approvals | Approval tx hashes are printed by beat3b/beat3c. |
 
 If you miss 20:35, nothing expires: the requests stay `PENDING` and can be approved any time after release. Only the
 "released now" line of the VO changes to "released this evening".

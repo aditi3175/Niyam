@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import type { Rulebook } from '@niyam/author';
 import { RulebookView } from './rulebook-view';
 import { ReviewScreen, type ReviewChoice } from './review-screen';
@@ -66,13 +67,18 @@ export function ScanErrorBox({ error }: { error: ScanError }) {
   );
 }
 
-export function ScanForm({ networks }: { networks: Net[] }) {
-  const [address, setAddress] = useState('');
+/**
+ * The scan, the rulebook and the review. With `provision`, the provisioning flow follows the review (/provision);
+ * otherwise the review ends with a link there carrying the same address or example.
+ */
+export function ScanForm({ networks, provision = false, initialAddress = '', initialExample }: { networks: Net[]; provision?: boolean; initialAddress?: string; initialExample?: string }) {
+  const first = initialExample ? EXAMPLES.find((x) => x.id === initialExample) ?? null : null;
+  const [address, setAddress] = useState(ADDRESS_RE.test(initialAddress) ? initialAddress : '');
   const [network, setNetwork] = useState(networks[0]?.key ?? 'base');
   const [busy, setBusy] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [result, setResult] = useState<ScanResult | null>(null);
-  const [example, setExample] = useState<Example | null>(null);
+  const [result, setResult] = useState<ScanResult | null>(first?.rulebook ?? null);
+  const [example, setExample] = useState<Example | null>(first);
   const [error, setError] = useState<ScanError | null>(null);
   const [choice, setChoice] = useState<ReviewChoice | null>(null);
   const inflight = useRef<AbortController | null>(null);
@@ -138,7 +144,13 @@ export function ScanForm({ networks }: { networks: Net[] }) {
       {example && <p className="notice" data-example-stamp>Example, not a live scan: <code>{short(example.rulebook.subject)}</code> {exampleStamp(example)}.</p>}
       {result && <RulebookView rb={result} explorer={net.explorer} cache={result.cache} />}
       {result && <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} />}
-      {result && choice && <ProvisionFlow key={result.subject} choice={choice} network="base-sepolia" />}
+      {result && provision && choice && <ProvisionFlow key={result.subject} choice={choice} network="base-sepolia" />}
+      {result && !provision ? (
+        <p className="notice small">
+          Want these rules on your own accounts?{' '}
+          <Link href={example ? `/provision?example=${example.id}` : `/provision?address=${result.subject}`}>Provision them from this rulebook →</Link>
+        </p>
+      ) : null}
     </section>
   );
 }

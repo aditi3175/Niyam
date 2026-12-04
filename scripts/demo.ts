@@ -8,7 +8,7 @@
  *   pnpm demo beat3a      rejected: the guardian tries to spend from the Vault → NoPermission
  *   pnpm demo cancel      cancelled: OWNER requests a NEW time-locked Vault payment, then cancels it (clocks 1 and 2 untouched)
  *   pnpm demo clocks      both pending Vault requests, releaseTime in UTC and IST, live countdown (--watch: until release)
- *   pnpm demo beat3b      OWNER approves clock 1 (the time-locked Vault payment) → COMPLETED
+ *   pnpm demo beat3b      (--record: evidence for /proof) OWNER approves clock 1 (the time-locked Vault payment) → COMPLETED
  *   pnpm demo beat3c      GUARDIAN approves clock 2 (recovery) → the guardian owns the Vault. Needs --yes
  *
  * Reads keys from .env and prints addresses (truncated) and hashes only, never a key.
@@ -222,6 +222,7 @@ async function beat3b() {
   if (rc.status === 'success' && after.statusName === 'COMPLETED') big(`COMPLETED · waited one day · payee +${formatEther(delta)} ETH`, C.green);
   else big(`UNEXPECTED · tx ${rc.status} · record ${after.statusName}`, C.red);
   link(r.hash);
+  recordClock(1, CLOCK1, r.hash, String(after.statusName), 'OWNER');
 }
 
 async function beat3c() {
@@ -245,9 +246,11 @@ async function beat3c() {
   const r = await new SecureOwnable(pub as any, w(guardianA), VAULT, chain, OWNER).transferOwnershipDelayedApproval(CLOCK2, { from: GUARDIAN, gas: GAS.pay, ...SEND });
   const rc = await waitFor(r.hash);
   const newOwner = await vaultOwner();
-  if (rc.status === 'success' && newOwner.toLowerCase() === GUARDIAN.toLowerCase()) big(`RECOVERED · Vault owner is now the guardian ${short(newOwner)}`, C.green);
+  const ok = rc.status === 'success' && newOwner.toLowerCase() === GUARDIAN.toLowerCase();
+  if (ok) big(`RECOVERED · Vault owner is now the guardian ${short(newOwner)}`, C.green);
   else big(`UNEXPECTED · tx ${rc.status} · owner ${short(newOwner)}`, C.red);
   link(r.hash);
+  recordClock(2, CLOCK2, r.hash, ok ? 'COMPLETED' : `UNEXPECTED (${rc.status})`, 'GUARDIAN');
 }
 
 /** Every wallet the recording spends from, with its target balance. Vault: clock 1's value (while PENDING) + spare. */
@@ -327,6 +330,16 @@ async function fund() {
     link(hash);
   }
   row('OWNER after', `${formatEther(await pub.getBalance({ address: OWNER }))} ETH`);
+}
+
+/** With --record: evidence for the /proof page (pnpm proof-data picks up docs/onchain/clock-84532-*.json). */
+function recordClock(clock: number, txId: bigint, hash: Hex, status: string, by: string) {
+  if (!flag('--record')) return;
+  mkdirSync('docs/onchain', { recursive: true });
+  const at = new Date().toISOString();
+  const file = `docs/onchain/clock-84532-${clock}-${at.replace(/[:.]/g, '-')}.json`;
+  writeFileSync(file, JSON.stringify({ network: 'base-sepolia', chainId: net.chainId, vault: VAULT, clock, txId: txId.toString(), status, by, at, hash, link: txUrl(net, hash) }, null, 1) + '\n');
+  row('Evidence', `${file} — then \`pnpm proof-data\` and commit`);
 }
 
 // ── helpers ───────────────────────────────────────────────────────────────────────────────────────

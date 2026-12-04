@@ -15,6 +15,7 @@ import { NETWORKS, rpcUrl, VAULT_MIN_TIMELOCK_SEC, type NetworkKey } from '@niya
 import { mintAccount, signPackage, packageToJson, auditPermissions, readRoles, walletSigner, NIYAM_PAY_SELECTOR, type Ctx } from '@niyam/chain';
 import type { Encoded } from '@niyam/encoder';
 import type { ReviewChoice } from './review-screen';
+import { short } from './format';
 
 /** Signatures in a package stay valid this long: the broadcaster must submit within it. */
 const PACKAGE_TTL_SEC = 3_600n;
@@ -80,7 +81,8 @@ export function ProvisionFlow({ choice, network }: { choice: ReviewChoice; netwo
     setAcct((s) => ({ ...s, [k]: { ...s[k], audit: { ok: audit.ok, notes: audit.notes } } }));
   });
 
-  const step = (n: number, title: string, body: React.ReactNode) => <li key={n}><h4>{n}. {title}</h4>{body}</li>;
+  // The <ol> numbers the steps; the heading carries the title only.
+  const step = (n: number, title: string, body: React.ReactNode) => <li key={n} data-step={n}><h4>{title}</h4>{body}</li>;
   const ready = choice.offerable && !!enc.vault?.batches.length && !!enc.spend?.batches.length;
 
   return (
@@ -93,26 +95,26 @@ export function ProvisionFlow({ choice, network }: { choice: ReviewChoice; netwo
       {!ready ? <p className="warn">Nothing to provision yet: the review above must offer batches for both accounts.</p> : null}
       <ol className="prov-steps">
         {step(1, 'Connect the owner wallet', owner
-          ? <p>Owner: <code className="full-addr">{owner}</code></p>
-          : <button type="button" onClick={connect} disabled={!!busy || !ready}>Connect wallet</button>)}
+          ? <p>Owner: <code title={owner}>{short(owner)}</code></p>
+          : <button type="button" className="primary" onClick={connect} disabled={!!busy || !ready}>Connect wallet</button>)}
         {step(2, 'Name the other keys', (
           <div className="roles-form">
             {(['vaultBroadcaster', 'spendBroadcaster', 'guardian'] as const).map((f) => (
-              <label key={f}>{{ vaultBroadcaster: 'Vault broadcaster', spendBroadcaster: 'Spend broadcaster', guardian: 'Guardian (recovery)' }[f]}{' '}
-                <input value={roles[f]} onChange={(e) => setRoles((r) => ({ ...r, [f]: e.target.value.trim() }))} placeholder="0x…" spellCheck={false} size={44} disabled={!!acct.vault.address} />
+              <label key={f}>{{ vaultBroadcaster: 'Vault broadcaster (a person, on a second device)', spendBroadcaster: 'Spend broadcaster (your own relayer key)', guardian: 'Guardian (recovery)' }[f]}
+                <input type="text" value={roles[f]} onChange={(e) => setRoles((r) => ({ ...r, [f]: e.target.value.trim() }))} placeholder="0x…" spellCheck={false} autoComplete="off" disabled={!!acct.vault.address} />
               </label>
             ))}
             {owner && problems.length ? <ul className="warn small">{problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
           </div>
         ))}
         {(['vault', 'spend'] as const).map((k, i) => step(3 + i, `Mint ${k === 'vault' ? 'Vault' : 'Spend'}`, acct[k].address
-          ? <p>{k === 'vault' ? 'Vault' : 'Spend'}: <a href={`${net.explorer}/address/${acct[k].address}`} target="_blank" rel="noreferrer"><code className="full-addr">{acct[k].address}</code></a> (one-day time lock; recovery = guardian)</p>
-          : <button type="button" onClick={() => mint(k)} disabled={!!busy || !owner || problems.length > 0 || (k === 'spend' && !acct.vault.address)}>Mint {k === 'vault' ? 'Vault' : 'Spend'} from my wallet</button>))}
+          ? <p>{k === 'vault' ? 'Vault' : 'Spend'}: <a href={`${net.explorer}/address/${acct[k].address}`} target="_blank" rel="noreferrer"><code title={acct[k].address}>{short(acct[k].address!)}</code></a> (one-day time lock; recovery = guardian)</p>
+          : <button type="button" className="primary" onClick={() => mint(k)} disabled={!!busy || !owner || problems.length > 0 || (k === 'spend' && !acct.vault.address)}>Mint {k === 'vault' ? 'Vault' : 'Spend'} from my wallet</button>))}
         {step(5, 'Approve both batches', (
           <div>
             {(['vault', 'spend'] as const).map((k) => (
               <div key={k} className="prov-sign">
-                <button type="button" onClick={() => sign(k)} disabled={!!busy || !acct[k].address || acct[k].signed}>
+                <button type="button" className="primary" onClick={() => sign(k)} disabled={!!busy || !acct[k].address || acct[k].signed}>
                   {acct[k].signed ? `${k === 'vault' ? 'Vault' : 'Spend'} package downloaded` : `Sign ${enc[k]?.batches.length ?? 0} ${k === 'vault' ? 'Vault' : 'Spend'} batch(es)`}
                 </button>
                 {acct[k].signed ? <p className="muted small">The {k === 'vault' ? 'Vault' : 'Spend'} broadcaster submits it within one hour, in order: <code>pnpm submit-signed -- --file niyam-{k}-signed-….json{network === 'base' ? ' --network base --confirm-mainnet' : ''}</code></p> : null}
