@@ -14,13 +14,17 @@
     "proof": "tsx scripts/onchain-proof.ts",
     "dev": "pnpm --filter @niyam/web dev",
     "build": "pnpm -r build",
-    "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck"
+    "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
+    "test": "tsx --test \"packages/*/test/*.test.ts\"",
+    "record-fixture": "tsx scripts/record-fixture.ts"
   },
   "dependencies": {
     "@bloxchain/contracts": "catalog:",
     "@bloxchain/sdk": "catalog:",
     "@niyam/config": "workspace:*",
-    "viem": "catalog:"
+    "viem": "catalog:",
+    "@niyam/reader": "workspace:*",
+    "@niyam/author": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

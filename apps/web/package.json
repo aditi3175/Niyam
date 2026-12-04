@@ -13,7 +13,9 @@
     "@niyam/config": "workspace:*",
     "next": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "@niyam/reader": "workspace:*",
+    "@niyam/author": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

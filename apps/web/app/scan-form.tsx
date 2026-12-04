@@ -1,80 +1,60 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import type { Rulebook } from '@niyam/author';
+import { RulebookView } from './rulebook-view';
 
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 
-type Net = { key: string; name: string };
-
-const SECTIONS = [
-  ['Payees', 'addresses paid two or more times, with counts and last-seen'],
-  ['Targets', 'contracts actually called, per function selector'],
-  ['Risks', 'stale and unlimited approvals, dormant spenders'],
-  ['Hazards', 'look-alike address pairs already present in the history'],
-  ['Shape', 'suggested Vault / Spend split and Vault time lock (≥ 1 day)'],
-] as const;
+type Net = { key: string; name: string; explorer: string };
+type ScanResult = Rulebook & { cache?: { hit: boolean; coveredBlock: number; checkedBlock: number } };
+type ScanError = { error: string; gaps?: { source: string; fromBlock: number; toBlock: number; reason: string }[]; coverageError?: boolean };
 
 export function ScanForm({ networks }: { networks: Net[] }) {
   const [address, setAddress] = useState('');
   const [network, setNetwork] = useState(networks[0]?.key ?? 'base');
-  const [submitted, setSubmitted] = useState<{ address: string; network: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<ScanResult | null>(null);
+  const [error, setError] = useState<ScanError | null>(null);
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
     const a = address.trim();
-    if (!ADDRESS_RE.test(a)) {
-      setError('Enter a 0x-prefixed, 40-hex-character address.');
-      setSubmitted(null);
-      return;
+    if (!ADDRESS_RE.test(a)) { setError({ error: 'Enter a 0x-prefixed, 40-hex-character address.' }); setResult(null); return; }
+    setBusy(true); setError(null); setResult(null);
+    try {
+      const res = await fetch('/api/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: a, network }) });
+      const json = await res.json();
+      if (!res.ok) setError(json as ScanError); else setResult(json as ScanResult);
+    } catch (err) {
+      setError({ error: `Could not reach the scan service: ${err instanceof Error ? err.message : String(err)}` });
+    } finally {
+      setBusy(false);
     }
-    setError(null);
-    setSubmitted({ address: a, network });
   }
 
-  const netName = networks.find((n) => n.key === submitted?.network)?.name;
+  const net = networks.find((n) => n.key === (result?.network ?? network))!;
 
   return (
     <section>
       <form onSubmit={onSubmit} className="scan">
         <label htmlFor="address" className="sr-only">Address</label>
-        <input
-          id="address"
-          name="address"
-          placeholder="0x… any address, including your own"
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          autoComplete="off"
-          spellCheck={false}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? 'address-error' : undefined}
-        />
+        <input id="address" name="address" placeholder="0x… any address, including your own" value={address} onChange={(e) => setAddress(e.target.value)}
+          autoComplete="off" spellCheck={false} aria-invalid={error && !result ? true : undefined} aria-describedby={error ? 'scan-error' : undefined} />
         <label htmlFor="network" className="sr-only">Network</label>
         <select id="network" value={network} onChange={(e) => setNetwork(e.target.value)}>
-          {networks.map((n) => (
-            <option key={n.key} value={n.key}>{n.name}</option>
-          ))}
+          {networks.map((n) => <option key={n.key} value={n.key}>{n.name}</option>)}
         </select>
-        <button type="submit">Read the rulebook</button>
+        <button type="submit" disabled={busy}>{busy ? 'Reading…' : 'Read the rulebook'}</button>
       </form>
-      {error && <p id="address-error" role="alert" className="error">{error}</p>}
-
-      {submitted && (
-        <div className="result" aria-live="polite">
-          <p className="placeholder-tag">Placeholder — the reader and author land on Day 1</p>
-          <h2>
-            Rulebook for <code>{submitted.address}</code> on {netName}
-          </h2>
-          <ul>
-            {SECTIONS.map(([title, desc]) => (
-              <li key={title}>
-                <strong>{title}</strong> <span className="muted">— {desc}</span>
-                <div className="pending">not yet computed</div>
-              </li>
-            ))}
-          </ul>
+      {busy && <p className="muted" aria-live="polite">Reading the full history. A busy address can take a minute.</p>}
+      {error && (
+        <div id="scan-error" role="alert" className="error-box">
+          <p><strong>{error.coverageError ? 'Coverage error — no partial rulebook is shown.' : 'Scan failed.'}</strong> {error.error}</p>
+          {error.gaps?.length ? <ul>{error.gaps.map((g, i) => <li key={i}>{g.source}: blocks {g.fromBlock.toLocaleString()}–{g.toBlock.toLocaleString()} — {g.reason}</li>)}</ul> : null}
         </div>
       )}
+      {result && <RulebookView rb={result} explorer={net.explorer} cache={result.cache} />}
     </section>
   );
 }

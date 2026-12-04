@@ -1,0 +1,64 @@
+/**
+ * POST /api/scan { address, network } → Rulebook.
+ *
+ * Server only. ALCHEMY_API_KEY (and optional ANTHROPIC_API_KEY) are read here, one key at a time, from the
+ * environment or the repo-root .env — never NEXT_PUBLIC_, never sent to the browser, and the proof script's
+ * private keys in the same file are never loaded.
+ *
+ * Cache: keyed by (chain, address) and stamped with the block it covers. A repeat scan first asks the provider
+ * whether anything touched the address after that block (four cheap calls); if nothing did, the cached
+ * rulebook is served for the new latest block instead of re-reading the whole history.
+ */
+import { NextResponse } from 'next/server';
+import { NETWORKS, type NetworkKey } from '@niyam/config';
+import { readEnvKey } from '@niyam/config/server-env';
+import { readHistory, hasActivitySince, CoverageError } from '@niyam/reader';
+import { authorRulebook, enrichWithModel, type Rulebook } from '@niyam/author';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
+
+type Entry = { rb: Rulebook; tip: number; at: number };
+const g = globalThis as unknown as { __niyamScanCache?: Map<string, Entry>; __niyamInflight?: Map<string, Promise<Rulebook>> };
+const cache = (g.__niyamScanCache ??= new Map());
+const inflight = (g.__niyamInflight ??= new Map());
+const CACHE_MAX = 200;
+
+export async function POST(req: Request) {
+  let body: { address?: string; network?: string };
+  try { body = await req.json(); } catch { return NextResponse.json({ error: 'Body must be JSON.' }, { status: 400 }); }
+  const address = String(body.address ?? '').trim();
+  const network = String(body.network ?? 'base') as NetworkKey;
+  if (!/^0x[0-9a-fA-F]{40}$/.test(address)) return NextResponse.json({ error: 'Enter a 0x-prefixed, 40-hex-character address.' }, { status: 400 });
+  if (!(network in NETWORKS)) return NextResponse.json({ error: `Unknown network ${network}.` }, { status: 400 });
+
+  const apiKey = readEnvKey('ALCHEMY_API_KEY');
+  if (!apiKey) return NextResponse.json({ error: 'The live scan is not configured on this server (ALCHEMY_API_KEY is missing).' }, { status: 503 });
+
+  const key = `${NETWORKS[network].chainId}:${address.toLowerCase()}`;
+  try {
+    const hit = cache.get(key);
+    if (hit) {
+      const { active, tip } = await hasActivitySince(address, network, hit.tip, { apiKey });
+      if (!active) return NextResponse.json({ ...hit.rb, cache: { hit: true, coveredBlock: hit.tip, checkedBlock: tip } });
+    }
+    let p = inflight.get(key);
+    if (!p) {
+      p = (async () => {
+        const h = await readHistory(address, network, { apiKey });
+        const rb = await enrichWithModel(authorRulebook(h, { now: Math.floor(Date.now() / 1000) }), { apiKey: readEnvKey('ANTHROPIC_API_KEY') });
+        if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
+        cache.set(key, { rb, tip: h.tipBlock, at: Date.now() });
+        return rb;
+      })().finally(() => inflight.delete(key));
+      inflight.set(key, p);
+    }
+    const rb = await p;
+    return NextResponse.json({ ...rb, cache: { hit: false, coveredBlock: rb.tipBlock, checkedBlock: rb.tipBlock } });
+  } catch (e) {
+    if (e instanceof CoverageError) return NextResponse.json({ error: e.message, gaps: e.gaps, coverageError: true }, { status: 422 });
+    console.error('[scan]', e);
+    return NextResponse.json({ error: `Scan failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}` }, { status: 502 });
+  }
+}
