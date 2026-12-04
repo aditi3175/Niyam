@@ -28,7 +28,7 @@ const out = EXAMPLES.map(({ fixture, label, blurb }) => {
 const text = JSON.stringify(out) + '\n';
 
 if (process.argv.includes('--check')) {
-  const same = readFileSync(OUT, 'utf8') === text;
+  const same = readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n') === text; // tolerate a CRLF checkout
   console.log(same ? `${OUT} is current.` : `${OUT} is stale: run \`pnpm examples\`.`);
   process.exit(same ? 0 : 1);
 }

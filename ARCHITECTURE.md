@@ -1038,12 +1038,26 @@ dollars, from the user's own chain data.
 
 ### 14.3 The scorecard
 
-| Prize direction | How Niyam meets it |
-| --- | --- |
-| **Multi-actor Accounts** — split permissions so no single key holds unchecked control | Rule changes are not time-locked, so the protection against a compromised owner key is a **second key**: the Vault's `BROADCASTER` is on a separate device or with a separate person, and changing the rules needs both. Proven: the owner alone, the broadcaster alone (with its own signature, a forged one or none) and the guardian all revert (§4.2, [ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532)). The **guardian on `RECOVERY_ROLE`** cannot spend. `EngineBlox` dual-permission means one role cannot sign and execute the same operation (§3.4) |
-| **Coordinated Account fleets** | **Two** governed accounts with different policies and a declared relationship, forced by the 1-day time-lock floor (§2.3) |
-| **Review-before-settle flows** | The Vault's time-lock path for **payments**: every Vault payment waits one day and the owner can cancel it (two clocks are live on Base Sepolia, approved on camera), plus the review screen's full decoded diff of every batch before it is signed (§4.2, invariant 4). Rule changes do not wait; they need two keys instead |
-| **Composable stacks** | Guardrails + an authoring agent + the user's own signer; no extension of the Account contract, which the brief says is optional |
+**Who holds what.** Five actors, four keys. Proofs are the steps of
+[ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532).
+
+| Actor | Who | Holds | Cannot (proof) |
+| --- | --- | --- | --- |
+| **Owner** | human | `OWNER_ROLE`; signs | submit a rule change alone (3g) |
+| **Vault broadcaster** | **human**, on a second device or a second person | `BROADCASTER_ROLE` on the Vault; submits Vault actions | sign for the owner (3h-1, 3h-2, 3h-3) |
+| **Spend broadcaster** | an **automated relayer run by the user**, on their own machine with their own key (`scripts/demo.ts` is one) | `BROADCASTER_ROLE` on Spend; submits owner-signed routine payments | sign, or change rules (3h-1, 3h-2, 3h-3). Spend has no review step for it to skip |
+| **Guardian** | human | `RECOVERY_ROLE` | spend (3e-1, 3e-2); change rules (3i-1, 3i-2) |
+| **Authoring agent** (Niyam) | software | **nothing**: no key, no role, no funds | anything on-chain; Niyam never runs a relayer or holds a broadcaster key (§8 invariant 1) |
+
+The Vault broadcaster stays human, per the sponsor's guidance against an agent holding the Broadcaster role to skip
+review (§2.1). Only Spend, which has no review step, is relayed automatically, and by the user's own process.
+
+| Prize direction | How Niyam meets it | Evidence |
+| --- | --- | --- |
+| **Multi-actor Accounts** — split permissions so no single key holds unchecked control | Rule changes are not time-locked, so the protection against a compromised owner key is a **second key**: the Vault's `BROADCASTER` is on a separate device or with a separate person, and changing the rules needs both. The **guardian on `RECOVERY_ROLE`** cannot spend. `EngineBlox` dual-permission means one role cannot sign and execute the same operation (§3.4) | proofs 3g, 3h-1…3, 3i-1…2, 3e-1…2 (§4.2, [ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532)) |
+| **Coordinated Account fleets** | **Two** governed accounts with one owner, different policies and a declared relationship, forced by the 1-day time-lock floor (§2.3) | README judge table rows 1–4 |
+| **Review-before-settle flows** — *reviewed, approved, or cancelled* | **Reviewed:** the review screen's full decoded diff of every batch before it is signed (invariant 4), and every Vault payment waits one day. **Approved:** clock 1, by the owner after releaseTime (`pnpm demo beat3b`). **Cancelled:** a new Vault request cancelled by the owner before release (`pnpm demo cancel`; `cancelTimeLockExecution` needs `EXECUTE_TIME_DELAY_CANCEL` on both the handler and `niyamPay`, which the Vault's OWNER holds, read back on-chain). Rule changes do not wait; they need two keys instead | README rows 8 and 10, [ENFORCEMENT_FINDINGS §7.8](docs/ENFORCEMENT_FINDINGS.md#78-cancelled-a-time-locked-vault-request-provisioned-vault) |
+| **Composable stacks** | **Not covered** beyond optional contract targets (Spend can whitelist contract calls per function from the user's history, only if ticked). No Account extension, module or hook is composed; we do not claim this direction | — |
 
 | House rule | Where it is honoured |
 | --- | --- |

@@ -403,6 +403,28 @@ from the `TransactionEvent` log, not the receipt.
   on our own mistake. Config batches now forward 1,500,000 gas.
 
 
+### 7.8 Cancelled: a time-locked Vault request (provisioned Vault)
+
+**Who may cancel, from source.** `GuardController.cancelTimeLockExecution(txId)` (`GuardController.sol:198-208`) calls
+`EngineBlox.txCancellation` (`EngineBlox.sol:498-510`), which requires `EXECUTE_TIME_DELAY_CANCEL` for `msg.sender` on
+**both** the handler selector (`cancelTimeLockExecution`, `0x97b292fa`) **and** the request's execution selector
+(`_validateExecutionAndHandlerPermissions`, `EngineBlox.sol:2432-2463`), then requires the record to be `PENDING`.
+There is no requester check: any wallet holding both grants may cancel.
+
+**Read back on the Vault** `0xA6a3…7dA2` before running: `OWNER` holds `cancelTimeLockExecution` bitmap 4
+(`EXECUTE_TIME_DELAY_CANCEL`) and `niyamPay` bitmap 7 (request, approve, cancel). No rule was changed for this step.
+
+**Run:** 2026-12-04T16:10Z, `pnpm demo cancel --record`. Evidence:
+[`docs/onchain/cancel-84532-2026-12-04T16-10-06-811Z.json`](onchain/cancel-84532-2026-12-04T16-10-06-811Z.json).
+
+| Step | What | Signed / sent by | Expected | Actual | Tx |
+| --- | --- | --- | --- | --- | --- |
+| 7.8-1 | Vault: new time-locked `niyamPay` request → the listed payee, 0.0001 ETH | OWNER | record PENDING, releaseTime +1 day | txId 5 PENDING, release 2026-12-05 16:10:03 UTC | [`0x4bb6d286…`](https://sepolia.basescan.org/tx/0x4bb6d2864e4cc8f874d238ed353da1a6bbd9a7d72835a2df16b068633d3fc942) |
+| 7.8-2 | Cancel txId 5 before release | OWNER | record CANCELLED, nothing moves | txId 5 CANCELLED; Vault balance unchanged (0.0003 ETH) | [`0x536f9422…`](https://sepolia.basescan.org/tx/0x536f94226bb3ffdabd09e1e73ad1f466df036487456b8a9b6187c208bd7869db) |
+| 7.8-3 | Clocks after the cancel | — | txId 3 and 4 unchanged | both PENDING, same releaseTime | — |
+
+This covers the "cancelled" leg of review-before-settle. "Approved" is clock 1 (`pnpm demo beat3b`, after releaseTime).
+
 ## 8. Provisioning rehearsal (Base Sepolia, 84532)
 
 `pnpm provision -- --bootstrap-payees` (scripts/provision.ts, 2026-12-04): self-owner mint of a Vault and a Spend

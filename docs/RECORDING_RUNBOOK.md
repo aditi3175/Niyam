@@ -11,14 +11,15 @@ time). `beat3b` and `beat3c` refuse to run before then. Submission closes **Sun 
 
 | Time | Do | Notes |
 | --- | --- | --- |
-| 18:30 | `pnpm freshness` · `pnpm demo preflight` | Expect one NO-GO until funded: *Spend balance for beat 1*. |
-| 18:35 | `pnpm demo fund` · `pnpm demo preflight` again | Must print **GO**. `fund` sends from OWNER: Spend gets 3 beats' worth (0.0003 ETH), the Spend broadcaster and guardian get gas. |
-| 18:45 | `pnpm dev`; open the tabs (below); set zoom and terminal font | Dry-run the scan of `0x468B…9195` once so it is cached (second scan is instant). |
+| 18:30 | `pnpm freshness` · `pnpm demo preflight` | Every wallet is checked against its target; a NO-GO on a balance means run `fund`. |
+| 18:35 | `pnpm demo fund` · `pnpm demo preflight` again | Must print **GO**. `fund` tops up from OWNER, sending only the difference: Spend and Vault broadcasters and guardian to 0.0005 ETH each, the Spend account to 0.001 (~10 retakes of beat 1), the Vault to clock 1's 0.0001 + 0.0002 spare. Already funded on 2026-12-04 (GO). |
+| 18:45 | `pnpm dev`; open the tabs (below); set zoom and terminal font | Dry-run the scan of `0x468B…9195` once so it is cached (second scan is instant). If the live scan is slow, the **Poisoning case** example button shows the same result instantly, labelled pre-scanned: say so if you use it. |
 | 19:00 | Record segments 0:00–1:20 (cold open, scan, review, judge table) | Screen only, no transactions. Retakes are free. |
-| 19:30 | Record Beat 1: `pnpm demo beat1` | One tx (~5 s). If you retake, each run pays 0.0001 ETH; `fund` covered 3. |
+| 19:30 | Record Beat 1: `pnpm demo beat1` | One tx (~5 s). If you retake, each run pays 0.0001 ETH; `fund` covered ~10. |
 | 19:40 | Record Beat 2: `pnpm demo beat2` | One reverted tx, nothing moves. Retakes are free apart from gas. |
 | 19:50 | Record Beat 3a: `pnpm demo beat3a` | One reverted tx. |
 | 20:00 | Record the close (3:15–3:30) | Judge table + empty scan page. |
+| 20:10 | Record the cancel: `pnpm demo cancel` | Two txs (request, then cancel). New txId each run; clocks 1 and 2 are asserted unchanged. **Must run before beat3c** (after it the OWNER has no role on the Vault). Retakes cost only gas. |
 | 20:25 | `pnpm demo clocks --watch` on screen, recording | Countdown runs to **RELEASED** at ~20:35:43. Record the last 30 s. |
 | 20:36 | `pnpm demo beat3b` | Clock 1 → **COMPLETED**. **Must run before beat3c.** |
 | 20:38 | `pnpm demo beat3c` (read the warning) then `pnpm demo beat3c --yes` | Clock 2 → the guardian owns the Vault. **Irreversible**: after this the OWNER key cannot act on the Vault. |
@@ -30,18 +31,19 @@ If you miss 20:35, nothing expires: the requests stay `PENDING` and can be appro
 
 ## Screen order and one line each
 
-Matches [VIDEO_SCRIPT.md](VIDEO_SCRIPT.md) (3:30 total).
+Matches [VIDEO_SCRIPT.md](VIDEO_SCRIPT.md) (3:30 total). Recording order differs from screen order: the cancel (#7) is recorded at 20:10, before the clocks.
 
 | # | Time | On screen | Command | Say (one line) |
 | --- | --- | --- | --- | --- |
 | 1 | 0:00–0:20 | black, one line of text at a time | — | "They signed a perfectly valid transaction to the wrong address." |
 | 2 | 0:20–0:55 | scan page → paste `0x468B…9195` → payees, planted look-alike, template note | — | "Every rule is counted from the chain, including a look-alike someone planted in this history." |
-| 3 | 0:55–1:20 | review screen (both batches, full addresses, the not-granted line) → README judge table rows 1–4 → Vault on Basescan | — | "Every call is shown decoded before signing. Two governed accounts on Base Sepolia, minted from my own wallet." |
-| 4 | 1:20–1:40 | terminal, then Basescan **Success** | `pnpm demo beat1` | "To someone I've paid before. One signature, no wait. Allowed." |
-| 5 | 1:40–2:25 | terminal (highlighted character, **Signature VALID**), then Basescan **Fail** | `pnpm demo beat2` | "Same owner, valid signature, one character off. Reverted on-chain: TargetNotWhitelisted, naming the poisoned address." |
-| 6 | 2:25–2:45 | terminal, then Basescan | `pnpm demo beat3a` | "The guardian can't spend: NoPermission. Shared control without a shared key." |
-| 7 | 2:45–3:15 | countdown → RELEASED → approvals | `pnpm demo clocks --watch` · `pnpm demo beat3b` · `pnpm demo beat3c --yes` | "Vault payments wait a day. Requested yesterday, released now, approved. And the guardian's recovery, the same." |
-| 8 | 3:15–3:30 | README judge table → empty scan page | — | "Niyam proposes the rules from your own history. The account enforces them. It can never move your money." |
+| 3 | 0:55–1:20 | review screen (both batches, full addresses, the not-granted line) → README judge table rows 1–4 → Vault on Basescan → *Who holds what* table (2 s) | — | "Every call is shown decoded before signing. Two governed accounts on Base Sepolia, minted from my own wallet. Niyam holds no key." |
+| 4 | 1:20–1:35 | terminal, then Basescan **Success** | `pnpm demo beat1` | "To someone I've paid before. One signature, no wait. Allowed." |
+| 5 | 1:35–2:10 | terminal (highlighted character, **Signature VALID**), then Basescan **Fail** | `pnpm demo beat2` | "Same owner, valid signature, one character off. Reverted on-chain: TargetNotWhitelisted, naming the poisoned address." |
+| 6 | 2:10–2:25 | terminal, then Basescan | `pnpm demo beat3a` | "The guardian, a second person, tries to spend from the Vault: NoPermission." |
+| 7 | 2:25–2:45 | terminal: PENDING → CANCELLED, clocks unchanged; Basescan | `pnpm demo cancel` | "That day is for this: I change my mind, and cancel it. Nothing moved." |
+| 8 | 2:45–3:15 | countdown → RELEASED → approvals | `pnpm demo clocks --watch` · `pnpm demo beat3b` · `pnpm demo beat3c --yes` | "Vault payments wait a day. Requested yesterday, released now, approved. And the guardian's recovery, the same." |
+| 9 | 3:15–3:30 | README judge table → empty scan page | — | "Niyam proposes the rules from your own history. The account enforces them. It can never move your money." |
 
 ## Tabs to open before recording
 
@@ -63,6 +65,8 @@ transaction from 2026-12-04, already on Basescan. Keep these tabs open, unfocuse
 | 3a · guardian reverted `NoPermission` (proof account) | https://sepolia.basescan.org/tx/0xd5e458f9aeae9e75491e9d5999b73b6d074c76618df36efb8fa2ccfd6dfe3dad |
 | clock 1 request (Vault payment) | https://sepolia.basescan.org/tx/0xa3b8127e7c5e2fe609bc84e825fe48ce968216d983b0b3cc458cd8cbf54182c7 |
 | clock 2 request (guardian recovery) | https://sepolia.basescan.org/tx/0x676fbde47834368565a30fd3514e182525330371510e70196c74618ba239bdfb |
+| cancel · request txId 5 (Vault) | https://sepolia.basescan.org/tx/0x4bb6d2864e4cc8f874d238ed353da1a6bbd9a7d72835a2df16b068633d3fc942 |
+| cancel · txId 5 CANCELLED (Vault) | https://sepolia.basescan.org/tx/0x536f94226bb3ffdabd09e1e73ad1f466df036487456b8a9b6187c208bd7869db |
 
 If you use a fallback, say *"recorded yesterday on the same contracts"* in the VO and do not imply the footage is live.
 If the public RPC is the problem, set `NIYAM_RPC_84532=<another Base Sepolia RPC>` and re-run `pnpm demo preflight`.

@@ -6,6 +6,7 @@
  *   pnpm demo beat1       allowed: Spend → listed payee, owner-signed, Spend broadcaster submits
  *   pnpm demo beat2       rejected: Spend → one-character look-alike, valid owner signature → TargetNotWhitelisted
  *   pnpm demo beat3a      rejected: the guardian tries to spend from the Vault → NoPermission
+ *   pnpm demo cancel      cancelled: OWNER requests a NEW time-locked Vault payment, then cancels it (clocks 1 and 2 untouched)
  *   pnpm demo clocks      both pending Vault requests, releaseTime in UTC and IST, live countdown (--watch: until release)
  *   pnpm demo beat3b      OWNER approves clock 1 (the time-locked Vault payment) → COMPLETED
  *   pnpm demo beat3c      GUARDIAN approves clock 2 (recovery) → the guardian owns the Vault. Needs --yes
@@ -15,8 +16,8 @@
 import { createPublicClient, createWalletClient, http, getAddress, formatEther, parseEther, recoverTypedDataAddress, type Address, type Hex, type TransactionReceipt } from 'viem';
 import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
 import { baseSepolia } from 'viem/chains';
-import { GuardController, SecureOwnable, buildMetaTxTypedData, TX_STATUS_NAMES, GUARD_CONTROLLER_FUNCTION_SELECTORS as GCS } from '@bloxchain/sdk';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { GuardController, SecureOwnable, txIdFromReceipt, buildMetaTxTypedData, TX_STATUS_NAMES, GUARD_CONTROLLER_FUNCTION_SELECTORS as GCS } from '@bloxchain/sdk';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { NETWORKS, rpcUrl, txUrl } from '@niyam/config';
 import {
   GAS, SEND, NIYAM_PAY_SELECTOR, NIYAM_PAY_OP_TYPE, signMeta, localSigner, innerStatus, recordOf, readRoles, auditPermissions,
@@ -132,6 +133,52 @@ async function beat3a() {
   big(`REVERTED ON-CHAIN · ${d.name}(${d.args.map(fmtArg).join(', ')})`, C.yellow);
   row('Meaning', 'the guardian can recover the account, never spend from it');
   link(r.hash);
+}
+
+async function cancel() {
+  banner('REVIEW-BEFORE-SETTLE · CANCELLED — the owner stops a time-locked Vault payment', C.yellow);
+  const vaultOwnerNow = await vaultOwner();
+  if (vaultOwnerNow.toLowerCase() !== OWNER.toLowerCase()) die(`The Vault's owner is ${short(vaultOwnerNow)}, not OWNER: run this before beat3c.`);
+  const before1 = await clock(CLOCK1), before2 = await clock(CLOCK2);
+  row('Untouched', `clock 1 (txId ${CLOCK1}) ${before1.statusName} · clock 2 (txId ${CLOCK2}) ${before2.statusName}`);
+  row('Vault', short(VAULT));
+  row('Request', `niyamPay → ${short(PAYEE)} (the listed payee), ${formatEther(BEAT_WEI)} ETH, one-day time lock`);
+  const gc = new GuardController(pub as any, w(ownerA), VAULT, chain, OWNER);
+
+  console.log(`\n  ${C.dim}OWNER ${short(OWNER)} requests…${C.x}`);
+  const req = await gc.executeWithTimeLock(PAYEE, BEAT_WEI, NIYAM_PAY_SELECTOR, '0x', GAS.innerCall, NIYAM_PAY_OP_TYPE, { from: OWNER, gas: GAS.request, ...SEND });
+  const rcReq = await waitFor(req.hash);
+  if (rcReq.status !== 'success') { big(`REQUEST FAILED · tx ${rcReq.status}`, C.red); link(req.hash); process.exitCode = 1; return; }
+  const txId = txIdFromReceipt(rcReq as any, { address: VAULT }) as bigint;
+  if (txId === CLOCK1 || txId === CLOCK2) die(`New request got txId ${txId}, which is a clock: refusing to cancel it.`);
+  const pending = await clock(txId);
+  row('New request', `txId ${txId} · ${pending.statusName === 'PENDING' ? `${C.yellow}${C.b}PENDING${C.x}` : pending.statusName} · releaseTime ${ist(pending.releaseTime)} (${utc(pending.releaseTime)})`);
+  link(req.hash);
+
+  console.log(`\n  ${C.dim}…and cancels it straight away, long before release.${C.x}`);
+  const can = await gc.cancelTimeLockExecution(txId, { from: OWNER, gas: GAS.pay, ...SEND });
+  const rcCan = await waitFor(can.hash);
+  const after = await clock(txId);
+  const after1 = await clock(CLOCK1), after2 = await clock(CLOCK2);
+  const vaultBal = await pub.getBalance({ address: VAULT });
+  const ok = rcCan.status === 'success' && after.statusName === 'CANCELLED';
+  big(ok ? `CANCELLED · txId ${txId} · nothing moved` : `UNEXPECTED · tx ${rcCan.status} · record ${after.statusName}`, ok ? C.green : C.red);
+  link(can.hash);
+  const same = after1.statusName === before1.statusName && after1.releaseTime === before1.releaseTime && after2.statusName === before2.statusName && after2.releaseTime === before2.releaseTime;
+  row('Clocks', same ? `${C.green}unchanged${C.x}: clock 1 ${after1.statusName}, clock 2 ${after2.statusName}` : `${C.red}${C.b}CHANGED${C.x}: clock 1 ${before1.statusName}→${after1.statusName}, clock 2 ${before2.statusName}→${after2.statusName}`);
+  row('Vault balance', `${formatEther(vaultBal)} ETH`);
+  if (!ok || !same) { process.exitCode = 1; return; }
+  if (flag('--record')) {
+    mkdirSync('docs/onchain', { recursive: true });
+    const file = `docs/onchain/cancel-84532-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    writeFileSync(file, JSON.stringify({
+      network: 'base-sepolia', chainId: net.chainId, vault: VAULT, by: 'OWNER', payee: PAYEE, valueWei: BEAT_WEI.toString(), txId: txId.toString(),
+      request: { hash: req.hash, link: txUrl(net, req.hash), status: pending.statusName, releaseTime: pending.releaseTime.toString() },
+      cancel: { hash: can.hash, link: txUrl(net, can.hash), status: after.statusName },
+      clocksUnchanged: { [String(CLOCK1)]: after1.statusName, [String(CLOCK2)]: after2.statusName },
+    }, null, 1) + '\n');
+    row('Evidence', file);
+  }
 }
 
 async function clocks() {
@@ -298,6 +345,6 @@ function fmtArg(x: unknown) {
 }
 function die(msg: string): never { console.error(`\n  ${C.red}${C.b}STOP:${C.x} ${msg}\n`); process.exit(1); }
 
-const cmds: Record<string, () => Promise<void>> = { preflight, fund, beat1, beat2, beat3a, clocks, beat3b, beat3c };
+const cmds: Record<string, () => Promise<void>> = { preflight, fund, beat1, beat2, beat3a, cancel, clocks, beat3b, beat3c };
 if (!cmds[cmd]) { console.log(`usage: pnpm demo <${Object.keys(cmds).join('|')}>`); process.exit(cmd === 'help' ? 0 : 1); }
 cmds[cmd]!().catch((e) => die(String((e as Error)?.message ?? e).split('\n')[0]!));

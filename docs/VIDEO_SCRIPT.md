@@ -1,7 +1,7 @@
 # Demo video script
 
 **Target length:** 3:30, inside the prize's 2–4 minute window. Hard ceiling 4:00.
-**Structure:** the three beats of [ARCHITECTURE §2.5](../ARCHITECTURE.md#25-the-demo-is-a-refusal-and-the-refusal-has-a-name),
+**Structure:** the three beats (plus a cancel) of [ARCHITECTURE §2.5](../ARCHITECTURE.md#25-the-demo-is-a-refusal-and-the-refusal-has-a-name),
 with a short setup before them and a close after.
 **Network:** every on-chain beat runs on **Base Sepolia (84532)**, Niyam's deployment network, and ends on a
 `sepolia.basescan.org` page: that page is the evidence. The scan page reads **Base mainnet** history (read-only); say
@@ -66,15 +66,21 @@ rows 1–4, and click the Vault address on Basescan.
 
 **Caption:** `BasicFactory 0xd0b7…8da8 · @bloxchain/contracts 2.0.0 · Base Sepolia 84532`
 
-## 1:20–1:40 · Beat 1: allowed
+**On screen (2 s, over the Basescan page):** the README's *Who holds what* table. Caption:
+`Owner (you, signs) · Vault broadcaster (you, 2nd device) · Spend broadcaster (your own relayer) · Guardian (a 2nd person) · Niyam: no key, no role`
+
+**VO (one line, append):**
+> Four keys, all yours or your guardian's. The Vault's broadcaster is a person on a second device; Niyam holds none.
+
+## 1:20–1:35 · Beat 1: allowed
 
 **On screen:** terminal, `pnpm demo beat1`. The green **ALLOWED · record COMPLETED** line, then the Basescan link
 opened: **Success**.
 
 **VO:**
-> From Spend, to someone I've paid before. One owner signature, no wait. Allowed.
+> From Spend, to someone I've paid before. My signature, my own relayer submits. Allowed.
 
-## 1:40–2:25 · Beat 2: rejected (the product)
+## 1:35–2:10 · Beat 2: rejected (the product)
 
 **On screen:** `pnpm demo beat2`. Hold on the two full addresses with the one differing character highlighted, and the
 line **Signature VALID — recovers to the legitimate OWNER**.
@@ -83,19 +89,27 @@ line **Signature VALID — recovers to the legitimate OWNER**.
 > Now the attack. Same owner, same key, a valid signature, to an address that differs by one character.
 
 **On screen:** the red **REVERTED ON-CHAIN · TargetNotWhitelisted(0x976F…f520 (the look-alike), niyamPay)**. Open the
-Basescan link: **Fail**. Hold three seconds.
+Basescan link: **Fail**. Hold two seconds.
 
 **VO:**
-> It reverts on-chain, with Bloxchain's own error, and the error names the poisoned address. This isn't a warning you
-> can click through. The account refused it. Nothing moved.
+> It reverts on-chain, and the error names the poisoned address. Not a warning you can click through: the account
+> refused it. Nothing moved.
 
-## 2:25–2:45 · Beat 3a: the guardian cannot spend
+## 2:10–2:25 · Beat 3a: the guardian cannot spend
 
 **On screen:** `pnpm demo beat3a` → **REVERTED ON-CHAIN · NoPermission(… (the guardian))**, Basescan link.
 
 **VO:**
-> The guardian is a second person, on the Vault's recovery role. They try to spend from the Vault: `NoPermission`.
-> Shared control, without a shared key.
+> The guardian, a second person on the recovery role, tries to spend from the Vault: `NoPermission`.
+
+## 2:25–2:45 · Cancel: review before settle, the "cancelled" leg
+
+**Record before beat3b/beat3c** (the Vault must still be the owner's). **On screen:** `pnpm demo cancel` → a new
+request **PENDING** with tomorrow's releaseTime, then **CANCELLED · nothing moved**, and the line **Clocks unchanged**.
+Open the cancel tx on Basescan: **Success**.
+
+**VO:**
+> Every Vault payment waits a day. That day is for this: I change my mind, and cancel it. Nothing moved.
 
 ## 2:45–3:15 · Beat 3b/3c: review before settle, then recovery
 
@@ -104,9 +118,8 @@ countdown reaching **RELEASED**. Then `pnpm demo beat3b` → **COMPLETED · wait
 `pnpm demo beat3c --yes` → **RECOVERED · Vault owner is now the guardian**.
 
 **VO:**
-> Vault payments wait a day, so there is always time to look and cancel. This one was requested yesterday; it
-> releases now, and I approve it. And the guardian's recovery, also requested yesterday, also waited its day. Approved:
-> the guardian now owns the Vault.
+> This one I kept. Requested yesterday, it releases now, and I approve it. The guardian's recovery also waited its
+> day. Approved: the guardian now owns the Vault.
 
 ## 3:15–3:30 · Close
 
@@ -126,6 +139,8 @@ countdown reaching **RELEASED**. Then `pnpm demo beat3b` → **COMPLETED · wait
 - Do **not** say rule changes wait a day. They don't; they need two keys.
 - Do **not** say an AI or a model judges or writes rules. The rulebook is computed; model phrasing is off.
 - Do **not** mention a watcher or verdicts. It was cut.
+- Do **not** call Niyam a relayer or say an agent broadcasts. The Spend relayer is the user's own process; the Vault
+  broadcaster is a person. Niyam holds no key.
 - Do **not** say "Base" for the accounts without "Sepolia". The scan reads Base mainnet; the accounts are on Base Sepolia.
 - Do **not** show a `FAILED` record as a refusal. A refusal is a reverted transaction.
 - If a clock beat is filmed late, do not cut the footage to imply it executed sooner than its releaseTime.

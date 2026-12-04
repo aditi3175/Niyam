@@ -10,6 +10,9 @@
  *   4. The configured BasicFactory address (and the rest of the catalog) matches the official
  *      catalog shipped in the installed package AND in the latest published package, and both
  *      Base networks are still declared official there.
+ *   5. The same, against the source the prize page links as official: official-deployed-addresses.json on the
+ *      main branch of PracticalParticle/Bloxchain-Protocol on GitHub. Catalog id, all six addresses one by one,
+ *      and the base-sepolia (84532) entry; prints the file's `updated` date.
  *
  * Run before the video and before submission. Network failures count as failures.
  */
@@ -157,11 +160,38 @@ async function checkCatalogs() {
   }
 }
 
+// ── 5: the official source on GitHub ─────────────────────────────────────────────────────────────
+export const GITHUB_CATALOG_URL = 'https://raw.githubusercontent.com/PracticalParticle/Bloxchain-Protocol/main/official-deployed-addresses.json';
+
+async function checkGitHub() {
+  const src = 'GitHub main';
+  let file: any;
+  try {
+    file = await fetchJson(GITHUB_CATALOG_URL);
+  } catch (e) {
+    record(false, `${src}: fetch official-deployed-addresses.json`, errMsg(e));
+    return;
+  }
+  record(typeof file?.updated === 'string', `${src}: file "updated"`, file?.updated ?? 'MISSING');
+  const id = file?.catalog?.id;
+  record(id === CATALOG_ID, `${src}: catalog id`, id === CATALOG_ID ? id : `CHANGED: ${id ?? 'missing'} (config ${CATALOG_ID})`);
+  for (const name of Object.keys(BLOXCHAIN_CONTRACTS) as BloxchainContract[]) {
+    const official: string | undefined = file?.catalog?.contracts?.[name]?.address;
+    const ours = BLOXCHAIN_CONTRACTS[name];
+    const ok = !!official && same(official, ours);
+    record(ok, `${src}: ${name}`, ok ? getAddress(ours) : `CHANGED: GitHub ${official ?? 'missing'}, config ${ours}`);
+  }
+  const net = NETWORKS['base-sepolia'];
+  const row = file?.networks?.[net.key];
+  const ok = row?.status === 'official' && row?.chainId === net.chainId && row?.catalog === CATALOG_ID;
+  record(ok, `${src}: base-sepolia (84532) entry`, ok ? `official, chainId ${row.chainId}, ${row.catalog}${row.mirroredAt ? `, mirrored ${row.mirroredAt}` : ''}` : `CHANGED: ${JSON.stringify(row ?? null)}`);
+}
+
 // ── run ────────────────────────────────────────────────────────────────────────────────────────
 console.log(`Niyam freshness gate — ${new Date().toISOString()}\n`);
-await Promise.all([...Object.values(NETWORKS).map(checkChain), checkNpm(), checkCatalogs()]);
+await Promise.all([...Object.values(NETWORKS).map(checkChain), checkNpm(), checkCatalogs(), checkGitHub()]);
 
-const order = (r: Result) => (r.check.startsWith('Base (') ? 0 : r.check.startsWith('Base Sepolia') ? 1 : r.check.startsWith('npm') || r.check.startsWith('installed:') ? 2 : 3);
+const order = (r: Result) => (r.check.startsWith('Base (') ? 0 : r.check.startsWith('Base Sepolia') ? 1 : r.check.startsWith('npm') || r.check.startsWith('installed:') ? 2 : r.check.startsWith('GitHub') ? 4 : 3);
 results.sort((a, b) => order(a) - order(b));
 const width = Math.max(...results.map((r) => r.check.length));
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.check.padEnd(width)}  ${r.detail}`);
