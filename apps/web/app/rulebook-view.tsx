@@ -39,7 +39,9 @@ function Txs({ hashes, explorer }: { hashes: string[]; explorer: string }) {
   return <span className="txs">{hashes.filter((h) => !h.startsWith('0xdead')).map((h) => <a key={h} href={`${explorer}/tx/${h}`} target="_blank" rel="noreferrer"><code>{h.slice(0, 8)}</code></a>)}</span>;
 }
 
-export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: string; cache?: { hit: boolean; coveredBlock: number; checkedBlock: number } }) {
+/** `shownAbove`: look-alike pairs already shown in the result summary, left out here so nothing appears twice. */
+export function RulebookView({ rb, explorer, cache, shownAbove = [] }: { rb: Rulebook; explorer: string; cache?: { hit: boolean; coveredBlock: number; checkedBlock: number }; shownAbove?: Hazard[] }) {
+  const hazards = rb.hazards.filter((z) => !shownAbove.includes(z));
   const included = rb.payees.filter((p) => p.included).length;
   const approvals = rb.risks.filter((r) => r.kind === 'approval');
   const otherRisks = rb.risks.filter((r) => r.kind !== 'approval');
@@ -73,7 +75,7 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
         ) : null}
 
       <Section title="Look-alikes" sub="Pairs already in this history that share their first and last characters. A planted look-alike is never proposed.">
-        {rb.hazards.length ? <LookalikeCards hazards={rb.hazards} payees={rb.payees} explorer={explorer} /> : <p className="muted">No look-alike pairs.</p>}
+        {hazards.length ? <LookalikeCards hazards={hazards} payees={rb.payees} explorer={explorer} /> : <p className="muted">{shownAbove.length ? 'No other look-alike pairs.' : 'No look-alike pairs.'}</p>}
       </Section>
 
       <Section title="Payees" sub={`EOAs the subject paid two or more times. Enforced on-chain for ETH only, through niyamPay(). ${included} proposed; ${rb.payees.length - included} held back; ${rb.stats.paidOnce} paid once (never proposed).`}>
@@ -183,7 +185,7 @@ const VERDICT: Record<Hazard['verdict'], string> = {
  * same position highlighted. Each side is labelled from the history (paid n×, or never signed to), with the date and
  * transaction where it first appeared. The one place on this page where a full address is shown: it is the point.
  */
-function LookalikeCards({ hazards, payees, explorer }: { hazards: Hazard[]; payees: Rule[]; explorer: string }) {
+export function LookalikeCards({ hazards, payees, explorer }: { hazards: Hazard[]; payees: Rule[]; explorer: string }) {
   const shown = [...hazards].sort((x, y) => (x.severity === y.severity ? 0 : x.severity === 'high' ? -1 : 1)).slice(0, 25);
   return (
     <>

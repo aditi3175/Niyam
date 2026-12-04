@@ -82,8 +82,15 @@ export function ProvisionFlow({ choice, network }: { choice: ReviewChoice; netwo
   });
 
   // The <ol> numbers the steps; the heading carries the title only.
-  const step = (n: number, title: string, body: React.ReactNode) => <li key={n} data-step={n}><h4>{title}</h4>{body}</li>;
   const ready = choice.offerable && !!enc.vault?.batches.length && !!enc.spend?.batches.length;
+  // progress: which steps are finished, and the first unfinished one is the current step
+  const done = [!!owner, !!owner && !problems.length && !!roles.guardian, !!acct.vault.address, !!acct.spend.address, !!acct.vault.signed && !!acct.spend.signed, !!acct.vault.audit?.ok && !!acct.spend.audit?.ok];
+  const current = done.findIndex((d) => !d) + 1;
+  const step = (n: number, title: string, body: React.ReactNode) => (
+    <li key={n} data-step={n} className={done[n - 1] ? 'done' : n === current ? 'current' : 'later'}>
+      <span className="dot" aria-hidden>{done[n - 1] ? '✓' : n}</span><h4>{title}</h4>{body}
+    </li>
+  );
 
   return (
     <section className="review" aria-labelledby="prov-h">

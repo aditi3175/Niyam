@@ -6,6 +6,7 @@ import type { Rulebook } from '@niyam/author';
 import { RulebookView } from './rulebook-view';
 import { ReviewScreen, type ReviewChoice } from './review-screen';
 import { ProvisionFlow } from './provision-flow';
+import { ResultSummary, plantedOf } from './result-summary';
 import examplesJson from './examples.json';
 
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -188,6 +189,13 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
     </>
   );
 
+  const fullRulebook = result ? (
+    <details className="more" data-more="rulebook" open={!!result.blocked.length}>
+      <summary><strong>Full rulebook</strong><span>payees, contracts, other look-alikes, risks, coverage</span></summary>
+      <RulebookView rb={result} explorer={net.explorer} cache={result.cache} shownAbove={plantedOf(result)} />
+    </details>
+  ) : null;
+
   return (
     <section>
       {hero ? (
@@ -203,12 +211,13 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
       <div ref={resultRef} className="result-anchor">
         {busy && <p className="muted" aria-live="polite" data-progress>Reading full history from {scanNet}… {elapsed}s, large histories take up to ~45s.</p>}
         {error && <ScanErrorBox error={error} onRetry={() => (formRef.current ? formRef.current.requestSubmit() : void scan(subject))} />}
-        {example && <p className="notice" data-example-stamp>Example, not a live scan: <code>{short(example.rulebook.subject)}</code> {exampleStamp(example)}.</p>}
+        {example && <p className="notice small" data-example-stamp>Example, not a live scan: {exampleStamp(example)}.</p>}
         {result && provision ? (
-          // /provision: what was read on the left, minting it on the right, side by side
+          // /provision: what was read on the left, minting it on the right, side by side. The review stays open: it is what gets signed.
           <div className="prov-split">
             <div className="prov-split-read">
-              <RulebookView rb={result} explorer={net.explorer} cache={result.cache} />
+              <ResultSummary rb={result} explorer={net.explorer} />
+              {fullRulebook}
               <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} />
             </div>
             <div className="prov-split-mint">
@@ -216,8 +225,17 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
             </div>
           </div>
         ) : null}
-        {result && !provision && <RulebookView rb={result} explorer={net.explorer} cache={result.cache} />}
-        {result && !provision && <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} />}
+        {result && !provision ? (
+          // the answer first; the detail folded, for anyone who wants to check it
+          <>
+            <ResultSummary rb={result} explorer={net.explorer} />
+            {fullRulebook}
+            <details className="more" data-more="review">
+              <summary><strong>What the owner would sign</strong><span>every batch, decoded line by line</span></summary>
+              <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} />
+            </details>
+          </>
+        ) : null}
         {result && !provision ? (
           <div className="next-step">
             <p>Want these rules on your own accounts?</p>
