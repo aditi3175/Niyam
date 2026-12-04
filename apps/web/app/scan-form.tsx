@@ -1,42 +1,114 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Rulebook } from '@niyam/author';
 import { RulebookView } from './rulebook-view';
 import { ReviewScreen, type ReviewChoice } from './review-screen';
 import { ProvisionFlow } from './provision-flow';
+import examplesJson from './examples.json';
 
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+/** A little over /api/scan's maxDuration (60 s), so the server's own timeout normally answers first. */
+export const SCAN_TIMEOUT_MS = 65_000;
+export const TIMEOUT_MESSAGE = 'The live scan took too long and was stopped. Large histories can exceed the time this server allows.';
+export const EXAMPLES_HINT = 'Try one of the pre-scanned examples above: they load instantly, with no live call.';
 
 type Net = { key: string; name: string; explorer: string };
 type ScanResult = Rulebook & { cache?: { hit: boolean; coveredBlock: number; checkedBlock: number } };
-type ScanError = { error: string; gaps?: { source: string; fromBlock: number; toBlock: number; reason: string }[]; coverageError?: boolean };
+export type ScanError = { error: string; gaps?: { source: string; fromBlock: number; toBlock: number; reason: string }[]; coverageError?: boolean; hint?: boolean };
+export type Example = { id: string; label: string; blurb: string; recordedAt: string; tipBlock: number; rulebook: Rulebook };
+export type ScanOutcome = { ok: true; result: ScanResult } | { ok: false; error: ScanError };
+
+/** Pre-scanned results, committed (scripts/build-examples.ts). Loading one makes no request. */
+export const EXAMPLES = examplesJson as unknown as Example[];
+
+const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+export const exampleStamp = (x: Example) => `pre-scanned on ${x.recordedAt.slice(0, 10)}, Base block ${x.tipBlock.toLocaleString('en-US')}`;
+
+/**
+ * One live scan. Never throws, never returns raw output: every failure (timeout, HTML error page, network) becomes
+ * a plain message. `signal` lets the page drop a scan it no longer wants.
+ */
+export async function runScan(address: string, network: string, opts: { fetch?: typeof fetch; timeoutMs?: number; signal?: AbortSignal } = {}): Promise<ScanOutcome> {
+  const doFetch = opts.fetch ?? fetch;
+  const ctl = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; ctl.abort(); }, opts.timeoutMs ?? SCAN_TIMEOUT_MS);
+  opts.signal?.addEventListener('abort', () => ctl.abort(), { once: true });
+  try {
+    const res = await doFetch('/api/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address, network }), signal: ctl.signal });
+    const body = await res.text();
+    let json: unknown;
+    try { json = JSON.parse(body); } catch { json = undefined; }
+    if (res.ok && json && typeof json === 'object' && 'subject' in json) return { ok: true, result: json as ScanResult };
+    if (json && typeof json === 'object' && typeof (json as ScanError).error === 'string') {
+      const e = json as ScanError;
+      return { ok: false, error: { ...e, hint: res.status !== 400 } };
+    }
+    // Not our JSON: the platform answered instead (e.g. a 504 HTML page when the function hits its time limit).
+    if (res.status === 504 || res.status === 408) return { ok: false, error: { error: TIMEOUT_MESSAGE, hint: true } };
+    return { ok: false, error: { error: `The scan service returned an unexpected response (HTTP ${res.status}).`, hint: true } };
+  } catch {
+    if (timedOut) return { ok: false, error: { error: TIMEOUT_MESSAGE, hint: true } };
+    return { ok: false, error: { error: 'Could not reach the scan service.', hint: true } };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function ScanErrorBox({ error }: { error: ScanError }) {
+  return (
+    <div id="scan-error" role="alert" className="error-box">
+      <p><strong>{error.coverageError ? 'Coverage error — no partial rulebook is shown.' : 'Scan failed.'}</strong> {error.error}</p>
+      {error.gaps?.length ? <ul>{error.gaps.map((g, i) => <li key={i}>{g.source}: blocks {g.fromBlock.toLocaleString()}–{g.toBlock.toLocaleString()} — {g.reason}</li>)}</ul> : null}
+      {error.hint ? <p>{EXAMPLES_HINT}</p> : null}
+    </div>
+  );
+}
 
 export function ScanForm({ networks }: { networks: Net[] }) {
   const [address, setAddress] = useState('');
   const [network, setNetwork] = useState(networks[0]?.key ?? 'base');
   const [busy, setBusy] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [result, setResult] = useState<ScanResult | null>(null);
+  const [example, setExample] = useState<Example | null>(null);
   const [error, setError] = useState<ScanError | null>(null);
   const [choice, setChoice] = useState<ReviewChoice | null>(null);
+  const inflight = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!busy) return;
+    const t0 = Date.now();
+    setElapsed(0);
+    const id = setInterval(() => setElapsed(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [busy]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (inflight.current) return; // one scan at a time: no duplicate requests
     const a = address.trim();
-    if (!ADDRESS_RE.test(a)) { setError({ error: 'Enter a 0x-prefixed, 40-hex-character address.' }); setResult(null); return; }
-    setBusy(true); setError(null); setResult(null);
-    try {
-      const res = await fetch('/api/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: a, network }) });
-      const json = await res.json();
-      if (!res.ok) setError(json as ScanError); else setResult(json as ScanResult);
-    } catch (err) {
-      setError({ error: `Could not reach the scan service: ${err instanceof Error ? err.message : String(err)}` });
-    } finally {
-      setBusy(false);
-    }
+    if (!ADDRESS_RE.test(a)) { setError({ error: 'Enter a 0x-prefixed, 40-hex-character address.' }); setResult(null); setExample(null); return; }
+    const ctl = new AbortController();
+    inflight.current = ctl;
+    setBusy(true); setError(null); setResult(null); setExample(null);
+    const out = await runScan(a, network, { signal: ctl.signal });
+    if (inflight.current !== ctl) return; // dropped: an example was opened meanwhile
+    inflight.current = null;
+    setBusy(false);
+    if (out.ok) setResult(out.result); else setError(out.error);
   }
 
-  const net = networks.find((n) => n.key === (result?.network ?? network))!;
+  function showExample(x: Example) {
+    inflight.current?.abort();
+    inflight.current = null;
+    setBusy(false); setError(null);
+    setExample(x); setResult(x.rulebook);
+  }
+
+  const net = networks.find((n) => n.key === (result?.network ?? network)) ?? networks[0]!;
+  const scanNet = networks.find((n) => n.key === network)?.name ?? 'Base';
 
   return (
     <section>
@@ -45,18 +117,25 @@ export function ScanForm({ networks }: { networks: Net[] }) {
         <input id="address" name="address" placeholder="0x… any address, including your own" value={address} onChange={(e) => setAddress(e.target.value)}
           autoComplete="off" spellCheck={false} aria-invalid={error && !result ? true : undefined} aria-describedby={error ? 'scan-error' : undefined} />
         <label htmlFor="network" className="sr-only">Network</label>
-        <select id="network" value={network} onChange={(e) => setNetwork(e.target.value)}>
+        <select id="network" value={network} onChange={(e) => setNetwork(e.target.value)} disabled={busy}>
           {networks.map((n) => <option key={n.key} value={n.key}>{n.name}</option>)}
         </select>
-        <button type="submit" disabled={busy}>{busy ? 'Reading…' : 'Read the rulebook'}</button>
+        <button type="submit" disabled={busy} aria-disabled={busy}>{busy ? 'Reading…' : 'Read the rulebook'}</button>
       </form>
-      {busy && <p className="muted" aria-live="polite">Reading the full history. A busy address can take a minute.</p>}
-      {error && (
-        <div id="scan-error" role="alert" className="error-box">
-          <p><strong>{error.coverageError ? 'Coverage error — no partial rulebook is shown.' : 'Scan failed.'}</strong> {error.error}</p>
-          {error.gaps?.length ? <ul>{error.gaps.map((g, i) => <li key={i}>{g.source}: blocks {g.fromBlock.toLocaleString()}–{g.toBlock.toLocaleString()} — {g.reason}</li>)}</ul> : null}
-        </div>
-      )}
+
+      <div className="examples" aria-label="Pre-scanned examples">
+        <p className="muted small">Or try an example (pre-scanned, loads instantly, no live call):</p>
+        {EXAMPLES.map((x) => (
+          <button key={x.id} type="button" className="example" data-example={x.id} onClick={() => showExample(x)} aria-pressed={example?.id === x.id}>
+            <strong>{x.label}</strong> <code>{short(x.rulebook.subject)}</code>
+            <span className="muted small"> {x.blurb}</span>
+          </button>
+        ))}
+      </div>
+
+      {busy && <p className="muted" aria-live="polite" data-progress>Reading full history from {scanNet}… {elapsed}s, large histories take up to ~45s.</p>}
+      {error && <ScanErrorBox error={error} />}
+      {example && <p className="notice" data-example-stamp>Example, not a live scan: <code>{short(example.rulebook.subject)}</code> {exampleStamp(example)}.</p>}
       {result && <RulebookView rb={result} explorer={net.explorer} cache={result.cache} />}
       {result && <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} />}
       {result && choice && <ProvisionFlow key={result.subject} choice={choice} network="base-sepolia" />}

@@ -2,7 +2,7 @@
  * Camera beats for the Niyam demo, on the accounts provisioned on Base Sepolia (scripts/provision.ts evidence).
  *
  *   pnpm demo preflight   GO / NO-GO: RPC, keys' balances, both accounts, their rules, the clocks
- *   pnpm demo fund        OWNER tops up Spend (beat money) and the submitting keys (gas), if short
+ *   pnpm demo fund        OWNER tops up every role key and both accounts to the recording targets (FUND_TARGETS)
  *   pnpm demo beat1       allowed: Spend → listed payee, owner-signed, Spend broadcaster submits
  *   pnpm demo beat2       rejected: Spend → one-character look-alike, valid owner signature → TargetNotWhitelisted
  *   pnpm demo beat3a      rejected: the guardian tries to spend from the Vault → NoPermission
@@ -12,7 +12,7 @@
  *
  * Reads keys from .env and prints addresses (truncated) and hashes only, never a key.
  */
-import { createPublicClient, createWalletClient, http, getAddress, formatEther, recoverTypedDataAddress, type Address, type Hex, type TransactionReceipt } from 'viem';
+import { createPublicClient, createWalletClient, http, getAddress, formatEther, parseEther, recoverTypedDataAddress, type Address, type Hex, type TransactionReceipt } from 'viem';
 import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
 import { baseSepolia } from 'viem/chains';
 import { GuardController, SecureOwnable, buildMetaTxTypedData, TX_STATUS_NAMES, GUARD_CONTROLLER_FUNCTION_SELECTORS as GCS } from '@bloxchain/sdk';
@@ -41,6 +41,11 @@ const flag = (k: string) => rest.includes(k);
 const net = NETWORKS['base-sepolia'];
 const chain = baseSepolia;
 const BEAT_WEI = 100_000_000_000_000n; // 0.0001 ETH
+const ETH = (s: string) => parseEther(s);
+/** Recording targets. `pnpm demo fund` sends only the difference; `pnpm demo preflight` checks the same numbers. */
+const KEY_TARGET = ETH('0.0005');          // each role key: gas for many retakes
+const SPEND_TARGET = ETH('0.001');         // ~10 retakes of beat 1 at 0.0001 each
+const VAULT_SPARE = ETH('0.0002');         // on top of clock 1's pending payment
 if (existsSync('.env')) process.loadEnvFile('.env');
 const key = (n: string): PrivateKeyAccount => {
   const v = process.env[n];
@@ -198,6 +203,27 @@ async function beat3c() {
   link(r.hash);
 }
 
+/** Every wallet the recording spends from, with its target balance. Vault: clock 1's value (while PENDING) + spare. */
+async function fundTargets(): Promise<{ name: string; address: Address; target: bigint; have: bigint; contract: boolean }[]> {
+  const c1 = await clock(CLOCK1);
+  const list: [string, Address, bigint, boolean][] = [
+    ['SPEND_BROADCASTER', SB, KEY_TARGET, false],
+    ['VAULT_BROADCASTER', VB, KEY_TARGET, false],
+    ['GUARDIAN', GUARDIAN, KEY_TARGET, false],
+    ['Spend account', SPEND, SPEND_TARGET, true],
+    [`Vault account (clock 1 ${c1.statusName === 'PENDING' ? formatEther(c1.value) : '0'} + ${formatEther(VAULT_SPARE)} spare)`, VAULT, (c1.statusName === 'PENDING' ? c1.value : 0n) + VAULT_SPARE, true],
+  ];
+  return Promise.all(list.map(async ([name, address, target, contract]) => ({ name, address, target, contract, have: await pub.getBalance({ address }) })));
+}
+/** What OWNER needs: every shortfall, the gas to send each, and its own beats (cancel request + cancel, beat 3b). */
+function ownerNeed(ts: Awaited<ReturnType<typeof fundTargets>>, gp: bigint) {
+  const low = ts.filter((t) => t.have < t.target);
+  const topUps = low.reduce((s, t) => s + (t.target - t.have), 0n);
+  const sendGas = low.reduce((s, t) => s + (t.contract ? GAS.deploy : GAS.fund) * gp * 3n, 0n);
+  const ownGas = 3n * GAS.pay * gp * 3n;
+  return { topUps, sendGas, ownGas, total: topUps + sendGas + ownGas, count: low.length };
+}
+
 async function preflight() {
   banner('PREFLIGHT · Base Sepolia (84532)', C.cyan);
   const no: string[] = [];
@@ -208,16 +234,12 @@ async function preflight() {
   check(id === net.chainId, 'RPC', `chain ${id}, block ${block.number}, ${Date.now() - t0} ms, ${rpcUrl(net).replace(/\/v2\/.*/, '/v2/…')}`);
   row('evidence', evFile!);
   const gp = await pub.getGasPrice();
-  const fee = (g: bigint) => g * gp * 3n;
   const c1 = await clock(CLOCK1), c2 = await clock(CLOCK2);
-  const spendBal = await pub.getBalance({ address: SPEND }), vaultBal = await pub.getBalance({ address: VAULT });
-  const needs: [string, Address, bigint][] = [
-    ['OWNER', OWNER, fee(GAS.pay)],
-    ['SPEND_BROADCASTER', SB, fee(GAS.pay + GAS.attempt)],
-    ['GUARDIAN', GUARDIAN, fee(GAS.attempt + GAS.pay)],
-    ['VAULT_BROADCASTER', VB, 0n],
-  ];
-  for (const [n, a, need] of needs) { const b = await pub.getBalance({ address: a }); check(b >= need, `${n} ${short(a)} gas`, `${formatEther(b)} ETH (needs ≥ ${formatEther(need)})`); }
+  const ts = await fundTargets();
+  for (const t of ts) check(t.have >= t.target, `${t.name.split(' (')[0]} ${short(t.address)}`, `${formatEther(t.have)} ETH (target ${formatEther(t.target)}${t.name.includes('(') ? `: ${t.name.slice(t.name.indexOf('(') + 1, -1)}` : ''})`);
+  const ownerBal = await pub.getBalance({ address: OWNER });
+  const need = ownerNeed(ts, gp);
+  check(ownerBal >= need.total, `OWNER ${short(OWNER)} covers top-ups`, `${formatEther(ownerBal)} ETH (needs ≥ ${formatEther(need.total)}: ${need.count} top-up(s) ${formatEther(need.topUps)} + send gas ${formatEther(need.sendGas)} + own beats ${formatEther(need.ownGas)})`);
   for (const [n, a, bw] of [['Vault', VAULT, VB], ['Spend', SPEND, SB]] as const) {
     const code = await pub.getCode({ address: a });
     const roles = await readRoles(pub as any, chain, a, n === 'Vault' && (await vaultOwner()).toLowerCase() !== OWNER.toLowerCase() ? GUARDIAN : OWNER);
@@ -230,8 +252,6 @@ async function preflight() {
   }
   const wl = await new GuardController(pub as any, undefined, SPEND, chain, OWNER).getFunctionWhitelistTargets(NIYAM_PAY_SELECTOR, OWNER);
   check(!wl.some((x: string) => x.toLowerCase() === LOOKALIKE.toLowerCase()) && wl.some((x: string) => x.toLowerCase() === PAYEE.toLowerCase()), 'beat 1/2 targets', `payee ${short(PAYEE)} listed; look-alike ${short(LOOKALIKE)} not listed`);
-  check(spendBal >= BEAT_WEI, 'Spend balance for beat 1', `${formatEther(spendBal)} ETH (needs ≥ ${formatEther(BEAT_WEI)}; run \`pnpm demo fund\` if short)`);
-  check(vaultBal >= c1.value || c1.statusName !== 'PENDING', 'Vault balance for clock 1', `${formatEther(vaultBal)} ETH (clock 1 pays ${formatEther(c1.value)})`);
   const now = Number(block.timestamp);
   for (const [n, c] of [['Clock 1 (Vault payment)', c1], ['Clock 2 (guardian recovery)', c2]] as const) {
     const left = Number(c.releaseTime) - now;
@@ -242,22 +262,24 @@ async function preflight() {
 }
 
 async function fund() {
-  banner('FUND · OWNER tops up beat money and gas', C.cyan);
+  banner('FUND · OWNER tops up every role key and both accounts to the recording targets', C.cyan);
   const gp = await pub.getGasPrice();
-  const fee = (g: bigint) => g * gp * 3n;
-  const wants: [string, Address, bigint][] = [
-    ['Spend (3 × beat 1)', SPEND, 3n * BEAT_WEI],
-    ['SPEND_BROADCASTER gas', SB, fee(4n * GAS.pay)],
-    ['GUARDIAN gas', GUARDIAN, fee(3n * GAS.pay)],
-  ];
-  for (const [n, a, want] of wants) {
-    const have = await pub.getBalance({ address: a });
-    if (have >= want) { row(n, `${formatEther(have)} ETH — enough`); continue; }
-    const hash = await w(ownerA).sendTransaction({ to: a, value: want - have, gas: GAS.deploy });
+  const ts = await fundTargets();
+  const need = ownerNeed(ts, gp);
+  const ownerBal = await pub.getBalance({ address: OWNER });
+  row('OWNER', `${short(OWNER)} · ${formatEther(ownerBal)} ETH · needs ${formatEther(need.total)} for ${need.count} top-up(s) and its own beats`);
+  if (ownerBal < need.total) die(`OWNER is short by ${formatEther(need.total - ownerBal)} ETH. Fund ${short(OWNER)} from a Base Sepolia faucet, then re-run.`);
+  console.log();
+  for (const t of ts) {
+    if (t.have >= t.target) { row(t.name.split(' (')[0]!, `${formatEther(t.have)} ETH ≥ target ${formatEther(t.target)} — skipped`); continue; }
+    const diff = t.target - t.have;
+    const hash = await w(ownerA).sendTransaction({ to: t.address, value: diff, gas: t.contract ? GAS.deploy : GAS.fund });
     const rc = await waitFor(hash);
-    row(n, `+${formatEther(want - have)} ETH ${rc.status === 'success' ? `${C.green}ok${C.x}` : `${C.red}${rc.status}${C.x}`}`);
+    const now = await pub.getBalance({ address: t.address, blockNumber: rc.blockNumber });
+    row(t.name.split(' (')[0]!, `${formatEther(t.have)} + ${formatEther(diff)} → ${formatEther(now)} ETH ${rc.status === 'success' && now >= t.target ? `${C.green}ok${C.x}` : `${C.red}${rc.status}${C.x}`}`);
     link(hash);
   }
+  row('OWNER after', `${formatEther(await pub.getBalance({ address: OWNER }))} ETH`);
 }
 
 // ── helpers ───────────────────────────────────────────────────────────────────────────────────────

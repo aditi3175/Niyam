@@ -3,6 +3,11 @@
  * signed a payment to one?
  *
  * Usage: pnpm survey [--n 40] [--blocks 80] [--window-days 30] [--seed niyam-survey-1] [--tip <block>]
+ *                    [--until <ISO time>] [--date <YYYY-MM-DD>]
+ *
+ * --until: stop cleanly at that time with whatever subjects are done, and write the result with the real n.
+ * A subject still being read at the deadline is dropped, not half-counted. --date names the output files
+ * (default: today, UTC); pass the original date with --tip to resume a run across midnight.
  *
  * Sampling method (reproducible from --seed and --tip):
  *  1. tip = --tip, or the chain head when the run starts. The window is the last --window-days days of blocks
@@ -36,6 +41,8 @@ const N = Number(arg('n', '40'));
 const BLOCKS = Number(arg('blocks', '80'));
 const DAYS = Number(arg('window-days', '30'));
 const SEED = arg('seed', 'niyam-survey-1');
+const UNTIL = arg('until', '') ? Date.parse(arg('until', '')) : Infinity;
+if (Number.isNaN(UNTIL)) { console.error(`--until ${arg('until', '')} is not a time (use ISO, e.g. 2026-12-05T12:00:00+05:30).`); process.exit(1); }
 const MIN_T = 20, MAX_T = 2_000, MAX_NONCE = 2_000;
 const STABLES: Record<string, string> = { '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913': 'USDC', '0xd9aaec86b65d86f6a7b5b1b0c42ffa531710b6ca': 'USDbC' };
 
@@ -57,7 +64,7 @@ const rpc = new Rpc({ url: ALCHEMY_HOSTS.base + key });
 const tip = Number(arg('tip', '0')) || Number(BigInt(await rpc.call<string>('eth_blockNumber')));
 const windowBlocks = DAYS * 43_200;
 const fromBlock = tip - windowBlocks;
-const date = new Date().toISOString().slice(0, 10);
+const date = arg('date', new Date().toISOString().slice(0, 10));
 const outDir = 'docs/survey';
 mkdirSync(outDir, { recursive: true });
 const base = `${outDir}/poisoning-${date}`;
@@ -85,8 +92,14 @@ const record = (row: Row) => { const x = { ...row, tipBlock: tip, seed: SEED }; 
 const kept = () => [...done.values()].filter((x) => x.status === 'kept').length;
 
 // ── 4: filter and measure ──────────────────────────────────────────────────────────────────────────
+let stopReason = 'target reached';
+const DEADLINE = Symbol('deadline');
+/** Resolves to DEADLINE at --until, so a long read cannot run past it. */
+const deadline = () => new Promise<typeof DEADLINE>((res) => { if (UNTIL !== Infinity) setTimeout(() => res(DEADLINE), Math.max(0, UNTIL - Date.now())).unref(); });
+if (UNTIL !== Infinity) console.log(`stops at ${new Date(UNTIL).toISOString()} with whatever is done`);
 for (const a of candidates) {
   if (kept() >= N) break;
+  if (Date.now() >= UNTIL) { stopReason = `deadline ${new Date(UNTIL).toISOString()}`; break; }
   if (done.has(a)) continue;
   const [code, nonceHex] = await Promise.all([rpc.call<string>('eth_getCode', [a, hex(tip)]), rpc.call<string>('eth_getTransactionCount', [a, hex(tip)])]);
   const kind = kindOf(code as `0x${string}`), nonce = Number(BigInt(nonceHex));
@@ -94,7 +107,11 @@ for (const a of candidates) {
   if (nonce > MAX_NONCE) { record({ address: a, status: 'rejected', reason: `nonce ${nonce} > ${MAX_NONCE}` }); continue; }
   const t0 = Date.now();
   let h: History;
-  try { h = await readHistory(a, 'base', { apiKey: key, toBlock: tip, maxTransfers: MAX_T }); }
+  try {
+    const got = await Promise.race([readHistory(a, 'base', { apiKey: key, toBlock: tip, maxTransfers: MAX_T }), deadline()]);
+    if (got === DEADLINE) { stopReason = `deadline ${new Date(UNTIL).toISOString()} (subject ${short(a)} was mid-read and is not counted)`; break; }
+    h = got;
+  }
   catch (e) { record({ address: a, status: 'rejected', reason: e instanceof CoverageError ? `coverage: ${e.message}` : `error: ${(e as Error).message.slice(0, 160)}` }); continue; }
   if (h.transfers.length < MIN_T) { record({ address: a, status: 'rejected', reason: `${h.transfers.length} transfers < ${MIN_T}` }); continue; }
   if (!h.coverage.complete) { record({ address: a, status: 'rejected', reason: `incomplete: ${h.coverage.gaps.map((g) => g.reason).join('; ').slice(0, 160)}` }); continue; }
@@ -134,6 +151,7 @@ function measure(a: string, h: History, rb: Rulebook): Row {
 }
 
 // ── report ─────────────────────────────────────────────────────────────────────────────────────────
+if (kept() < N && stopReason === 'target reached') stopReason = 'candidates exhausted';
 const rows = [...done.values()];
 const keptRows = rows.filter((x) => x.status === 'kept');
 const poisoned = keptRows.filter((x) => x.poisoned);
@@ -142,6 +160,8 @@ const ethWei = pairs.reduce((s: bigint, p: any) => s + BigInt(p.ethToSuspectWei)
 const stable = pairs.reduce((s: Record<string, number>, p: any) => { for (const [k, v] of Object.entries(p.stableToSuspect as Record<string, number>)) s[k] = (s[k] ?? 0) + v; return s; }, {});
 const summary = {
   subjects: keptRows.length,
+  target: N,
+  stopReason,
   withHighPair: keptRows.filter((x) => x.highPairs > 0).length,
   withPlantedPair: keptRows.filter((x) => x.planted > 0).length,
   poisoned: poisoned.length,
@@ -167,6 +187,7 @@ Measured by \`scripts/poisoning-survey.ts\` (seed \`${SEED}\`, tip block ${tip})
 - Kept: ${method.filter}. ${keptRows.length} kept, ${rows.length - keptRows.length} rejected (${Object.entries(summary.rejected).map(([k, v]) => `${k}: ${v}`).join(', ')}).
 - High-severity pair: two counterparties sharing prefix + suffix ≥ 7 hex characters.
 - Poisoned: the subject signed payments to both sides of a high pair. The side that first appeared later is the suspected look-alike. "Pattern-confirmed": that side first appeared in an interaction the subject did not sign (a spoof) before the first payment to it.
+- Stopped: ${keptRows.length} of the ${N} targeted subjects were done (${stopReason}). n = ${keptRows.length}.
 - Bias: senders in recent blocks over-represent active wallets and bots; the 20–2,000 transfer filter removes the largest bots and the emptiest wallets. ${keptRows.length} subjects is a small sample: read the counts, not a population rate.
 
 ## Result

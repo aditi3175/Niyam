@@ -20,7 +20,8 @@
     "survey": "tsx scripts/poisoning-survey.ts",
     "provision": "tsx scripts/provision.ts",
     "submit-signed": "tsx scripts/submit-signed.ts",
-    "demo": "tsx scripts/demo.ts"
+    "demo": "tsx scripts/demo.ts",
+    "examples": "tsx scripts/build-examples.ts"
   },
   "dependencies": {
     "@bloxchain/contracts": "catalog:",

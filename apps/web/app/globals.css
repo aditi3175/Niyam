@@ -98,3 +98,10 @@ mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: in
 .ok { color: #1a7f37; }
 .full-addr { word-break: break-all; }
 .full-addr mark { background: #ffd33d; color: inherit; font-weight: 700; }
+
+.examples { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; margin-top: 1rem; }
+.examples p { margin: 0; }
+.examples .example { font: inherit; text-align: left; background: none; border: 1px solid currentColor; border-radius: 6px; padding: 0.4rem 0.7rem; cursor: pointer; color: inherit; }
+.examples .example[aria-pressed='true'] { outline: 2px solid currentColor; }
+.scan button:disabled { opacity: 0.55; cursor: progress; }
+.notice { margin-top: 1rem; border-left: 3px solid currentColor; padding-left: 0.75rem; }

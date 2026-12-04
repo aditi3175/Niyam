@@ -129,6 +129,14 @@ the scan returns a clear 503. No other environment variable is required in produ
    sensitive.
 5. Node.js version: 22.x.
 
+**Function duration.** `/api/scan` sets `export const maxDuration = 60`. Vercel's docs (Functions → Duration, updated
+2026-08-24) give the **Hobby** plan, with Fluid compute (on by default for new projects), a 300 s default and a
+**300 s maximum**, so 60 s is within the limit; it is a deliberate cap so a judge never waits minutes. The route answers
+with a plain JSON timeout at 55 s, and the page also handles the platform's own 504. A history too large for 60 s
+gets a message pointing to the **Try an example** buttons: three pre-scanned results committed in
+`apps/web/app/examples.json` (`pnpm examples` regenerates them from the recorded fixtures; a test fails if they
+drift). They load with no API call and no Alchemy quota, and each is labelled "pre-scanned on <date>, Base block <N>".
+
 ## Architecture
 
 Full design: [ARCHITECTURE.md](ARCHITECTURE.md). Enforcement analysis from the 2.0.0 source:

@@ -17,7 +17,11 @@ import { authorRulebook, type Rulebook } from '@niyam/author';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 300;
+// Vercel Hobby with Fluid compute (on by default) allows up to 300 s; 60 s is a deliberate cap so a judge never
+// waits minutes. Histories that need longer get a plain timeout message and the pre-scanned examples.
+export const maxDuration = 60;
+/** Answer with a plain JSON timeout a little before the platform kills the function and sends its own HTML 504. */
+const ANSWER_BY_MS = 55_000;
 
 type Entry = { rb: Rulebook; tip: number; at: number };
 const g = globalThis as unknown as { __niyamScanCache?: Map<string, Entry>; __niyamInflight?: Map<string, Promise<Rulebook>> };
@@ -56,7 +60,8 @@ export async function POST(req: Request) {
       })().finally(() => inflight.delete(key));
       inflight.set(key, p);
     }
-    const rb = await p;
+    const rb = await Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ANSWER_BY_MS).unref?.())]);
+    if (!rb) return NextResponse.json({ error: 'The live scan took too long and was stopped. Large histories can exceed the time this server allows.', timeout: true }, { status: 504 });
     return NextResponse.json({ ...rb, cache: { hit: false, coveredBlock: rb.tipBlock, checkedBlock: rb.tipBlock } });
   } catch (e) {
     if (e instanceof CoverageError) return NextResponse.json({ error: e.message, gaps: e.gaps, coverageError: true }, { status: 422 });
