@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { History } from '@niyam/reader';
-import { authorRulebook, allRules, enrichWithModel, findLookalikePairs, isAcceptableSentence, percentile, type Rulebook } from '../src/index';
+import { authorRulebook, allRules, assertInvariants, mostlyTokens, enrichWithModel, findLookalikePairs, isAcceptableSentence, percentile, type Rulebook } from '../src/index';
 import { expectedOf } from './expected';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -55,20 +55,25 @@ describe('pinned fixtures', () => {
         assert.deepEqual([...new Set(stray)], []);
       });
 
-      test('every included payee is an EOA paid ≥2 times, strong, and in no look-alike pair', () => {
-        const hz = new Set(rb.hazards.flatMap((z) => [lc(z.a), lc(z.b)]));
+      test('every included payee is an EOA paid ≥2 times, strong, and in a look-alike pair only as the genuine side of a planted one', () => {
         for (const p of rb.payees.filter((x) => x.included)) {
           assert.equal(p.subjectKind, 'eoa');
           assert.ok(p.evidence.occurrences >= 2);
           assert.equal(p.confidence, 'strong');
-          assert.ok(!hz.has(lc(p.subject)));
+          for (const z of rb.hazards.filter((x) => lc(x.a) === lc(p.subject) || lc(x.b) === lc(p.subject))) {
+            assert.equal(z.verdict, 'planted'); assert.equal(lc(z.genuine!), lc(p.subject));
+            assert.equal(z.signed[z.poison!]!.interactions, 0);
+          }
         }
+        for (const z of rb.hazards) if (z.poison) assert.ok(!allRules(rb).some((r) => r.included && lc(r.subject) === lc(z.poison!)));
       });
 
       test('evidence counts are recomputable from the history', () => {
         for (const p of rb.payees) {
-          const n = h.transfers.filter((t) => t.kind === 'native' && t.direction === 'out' && t.initiatedBySubject && lc(t.to) === lc(p.subject) && BigInt(t.value) > 0n).length;
-          assert.equal(p.evidence.occurrences, n, p.id);
+          const paid = h.transfers.filter((t) => t.direction === 'out' && t.initiatedBySubject && lc(t.to) === lc(p.subject) && BigInt(t.value) > 0n);
+          assert.equal(p.evidence.occurrences, paid.length, p.id);
+          assert.equal(p.assets!.reduce((x, a) => x + a.count, 0), paid.length, p.id);
+          assert.equal(p.assets!.find((a) => a.asset === 'ETH')?.count ?? 0, paid.filter((t) => t.kind === 'native').length, p.id);
         }
         for (const t of rb.targets) {
           const n = h.calls.filter((c) => c.success && lc(c.to) === lc(t.subject) && c.selector === t.selector).length;
@@ -84,7 +89,7 @@ describe('pinned fixtures', () => {
       });
 
       if (f.meta.synthetic) {
-        test('adversarial: the look-alike and the imitated payee are weak, excluded by default, and flagged high', () => {
+        test('adversarial: the subject paid both sides, so both are weak, excluded, flagged high, and the page is told loudly', () => {
           const L = lc(f.meta.lookalike), P = lc(f.meta.imitated);
           const pair = rb.hazards.find((z) => [lc(z.a), lc(z.b)].sort().join('|') === [L, P].sort().join('|'));
           assert.ok(pair, 'pair detected');
@@ -98,6 +103,10 @@ describe('pinned fixtures', () => {
           assert.ok(!f.expected.includedPayees.includes(L));
           const roles = Object.values(pair!.roles).flat().join(' ');
           assert.match(roles, /zero-value/);
+          assert.equal(pair!.verdict, 'paid-both');
+          assert.equal(lc(pair!.suspect!), L, 'the look-alike appeared later, so it is the suspect');
+          assert.match(lRule!.reasons.join(' '), /You may have paid a look-alike/);
+          assert.ok(rb.alerts.some((a) => /You may have paid a look-alike/.test(a)));
         });
       }
     });
@@ -171,15 +180,89 @@ test('incomplete coverage blocks the batch', () => {
   assert.equal(rb.blocked.length, 1);
 });
 
-test('look-alike: inbound zero-value sender sharing a 4-char prefix downgrades the real payee', () => {
-  const L = '0xaaaa11111111111111111111111111111111111f' as const;
+// ── look-alike verdicts (§5.2): one test per branch ──────────────────────────────────────────────
+const L = '0xaaaa11111111111111111111111111111111111f' as const; // shares 'aaaa' with A
+const spoofIn = (from: `0x${string}`, ts: number) => ({ kind: 'erc20' as const, direction: 'in' as const, hash: h0x(), blockNumber: ts, timestamp: ts, from, to: S, value: '0', token: TOKEN, initiatedBySubject: false });
+
+test('planted: A paid twice, look-alike L only spoofed in → A strong and included with a planted note; L never proposed', () => {
   const h = mini();
-  h.transfers.push({ kind: 'erc20', direction: 'in', hash: h0x(), blockNumber: 9, timestamp: 1_700_300_000, from: L, to: S, value: '0', token: TOKEN, initiatedBySubject: false });
+  const spoof = spoofIn(L, 1_700_300_000);
+  h.transfers.push(spoof, { kind: 'erc20', direction: 'out', hash: h0x(), blockNumber: 9, timestamp: 1_700_300_100, from: S, to: L, value: '0', token: TOKEN, initiatedBySubject: false }); // unsigned transferFrom
   h.counterparties[L] = 'eoa';
   const rb = authorRulebook(h);
-  assert.equal(rb.hazards.length, 1); assert.equal(rb.hazards[0]!.severity, 'low'); // 4 shared chars: flagged, but low
-  assert.equal(rb.payees[0]!.confidence, 'weak');
-  assert.equal(rb.payees.filter((p) => p.included).length, 0);
+  const z = rb.hazards[0]!;
+  assert.equal(z.verdict, 'planted'); assert.equal(lc(z.genuine!), lc(A)); assert.equal(lc(z.poison!), lc(L));
+  const a = rb.payees.find((p) => lc(p.subject) === lc(A))!;
+  assert.equal(a.confidence, 'strong'); assert.equal(a.included, true);
+  assert.deepEqual(a.planted, [{ address: L, firstSeen: 1_700_300_000, tx: spoof.hash }]);
+  assert.ok(!rb.payees.some((p) => lc(p.subject) === lc(L)));
+  assert.deepEqual(rb.alerts, []);
+});
+
+test('paid-both: the subject signed payments to A and to L → both weak, excluded, and a loud alert', () => {
+  const h = mini();
+  h.transfers.push(spoofIn(L, 1_700_300_000), pay(L, 10n ** 15n, 1_700_400_000), pay(L, 10n ** 15n, 1_700_500_000));
+  h.counterparties[L] = 'eoa';
+  const rb = authorRulebook(h);
+  const z = rb.hazards[0]!;
+  assert.equal(z.verdict, 'paid-both'); assert.equal(lc(z.suspect!), lc(L));
+  assert.equal(z.signed[L]!.payments, 2); assert.equal(z.signed[L]!.paidWei, (2n * 10n ** 15n).toString());
+  for (const p of rb.payees.filter((x) => [lc(A), lc(L)].includes(lc(x.subject)))) {
+    assert.equal(p.confidence, 'weak'); assert.equal(p.included, false);
+    assert.match(p.reasons.join(' '), /You may have paid a look-alike/);
+  }
+  assert.equal(rb.alerts.length, 1);
+});
+
+test('paid-both counts one signed payment to the look-alike: a single mistaken payment is enough to flag', () => {
+  const h = mini();
+  h.transfers.push(pay(L, 10n ** 15n, 1_700_400_000));
+  h.counterparties[L] = 'eoa';
+  const rb = authorRulebook(h);
+  assert.equal(rb.hazards[0]!.verdict, 'paid-both');
+  assert.equal(rb.payees.find((p) => lc(p.subject) === lc(A))!.included, false);
+});
+
+test('unclear: L has a subject-signed interaction that is not a payment (a call) → both stay weak, no planted note', () => {
+  const h = mini();
+  h.transfers.push(spoofIn(L, 1_700_300_000));
+  h.calls.push({ hash: h0x(), blockNumber: 10, timestamp: 1_700_300_500, to: L, selector: '0x12345678', value: '0', success: false });
+  h.counterparties[L] = 'delegated-eoa';
+  const rb = authorRulebook(h);
+  assert.equal(rb.hazards[0]!.verdict, 'unclear');
+  const a = rb.payees.find((p) => lc(p.subject) === lc(A))!;
+  assert.equal(a.confidence, 'weak'); assert.equal(a.included, false); assert.equal(a.planted, undefined);
+  assert.match(a.reasons.join(' '), /In a look-alike pair/);
+});
+
+test('unclear: the genuine side was paid only once → not a payee, and the pair is not called planted', () => {
+  const h = mini();
+  h.transfers.push(spoofIn('0xbbbb22222222222222222222222222222222222b', 1_700_300_000));
+  h.counterparties['0xbbbb22222222222222222222222222222222222b'] = 'eoa';
+  const rb = authorRulebook(h);
+  assert.equal(rb.hazards[0]!.verdict, 'unclear');
+  assert.ok(!rb.payees.some((p) => lc(p.subject) === lc(B)));
+});
+
+test('payee assets: token payments count toward ≥2 and are listed per asset; ETH total stays ETH-only', () => {
+  const h = mini();
+  h.transfers.push({ kind: 'erc20', direction: 'out', hash: h0x(), blockNumber: 11, timestamp: 1_700_600_000, from: S, to: B, value: '5000000', token: TOKEN, tokenSymbol: 'USDC', tokenDecimals: 6, initiatedBySubject: true });
+  h.transfers.push({ kind: 'erc20', direction: 'out', hash: h0x(), blockNumber: 12, timestamp: 1_700_700_000, from: S, to: B, value: '7000000', token: TOKEN, tokenSymbol: 'USDC', tokenDecimals: 6, initiatedBySubject: true });
+  const b = authorRulebook(h).payees.find((p) => lc(p.subject) === lc(B))!;
+  assert.equal(b.included, true); assert.equal(b.evidence.occurrences, 3);
+  assert.deepEqual(b.assets, [{ asset: 'ETH', count: 1, totalValue: (10n ** 15n).toString() }, { asset: TOKEN, symbol: 'USDC', count: 2, totalValue: '12000000' }]);
+  assert.equal(b.evidence.totalValue, (10n ** 15n).toString());
+  assert.equal(mostlyTokens(b), true);
+  assert.equal(mostlyTokens(authorRulebook(h).payees.find((p) => lc(p.subject) === lc(A))!), false);
+});
+
+test('invariant: a strong rule in a look-alike pair whose partner has signed interactions is rejected', () => {
+  const h = mini();
+  h.transfers.push(spoofIn(L, 1_700_300_000));
+  h.counterparties[L] = 'eoa';
+  const rb = authorRulebook(h);
+  h.transfers.push(pay(L, 1n, 1_700_900_000)); // history now says the subject paid L: the rulebook no longer fits it
+  assert.throws(() => assertInvariants(rb, h), /has subject-signed interactions/);
 });
 
 test('mint/burn sinks are never a look-alike pair', () => {

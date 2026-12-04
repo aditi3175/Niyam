@@ -76,3 +76,9 @@ mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: in
 .shape { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
 .shape dt { color: var(--muted); }
 .shape dd { margin: 0; }
+
+.alert-loud { border-width: 2px; font-size: 1.05rem; }
+.planted { margin: 0.25rem 0 0; color: #8a4b00; }
+.scope-note { margin: 0.25rem 0 0; font-style: italic; color: #555; }
+.verdict-paid-both { background: #fde2e2; color: #8a1111; }
+.verdict-planted { background: #fff1d6; color: #8a4b00; }

@@ -7,3 +7,6 @@ dist/
 .env.*
 !.env.example
 next-env.d.ts
+
+# Written by `next dev` on every run (Next 16 agent rules); not project source.
+apps/web/AGENTS.md

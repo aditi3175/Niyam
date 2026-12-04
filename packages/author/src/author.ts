@@ -10,7 +10,7 @@ import type { Address, Hex } from '@niyam/config';
 import { VAULT_MIN_TIMELOCK_SEC } from '@niyam/config';
 import type { History, Transfer, Call, AccountKind } from '@niyam/reader';
 import { findLookalikePairs, HIGH_SEVERITY_CHARS } from './lookalike';
-import type { CounterpartyInfo, Hazard, Risk, Rule, Rulebook, Shape } from './types';
+import type { CounterpartyInfo, Hazard, PaidAsset, Risk, Rule, Rulebook, Shape, SignedSide } from './types';
 
 /** Selectors Niyam never proposes as targets: granting them would step around the recipient list (§8 inv. 9). */
 export const FORBIDDEN_SELECTORS: Record<string, string> = {
@@ -63,35 +63,61 @@ export function authorRulebook(h: History, opts: AuthorOptions = {}): Rulebook {
   for (const c of h.calls) addressOf.set(lc(c.to), c.to);
   for (const a of h.approvals) addressOf.set(lc(a.spender), a.spender);
   addressOf.delete(lc(subject));
+  const signed = signedSides(h);
+  const sideOf = (a: Address): SignedSide => signed.get(lc(a)) ?? { payments: 0, interactions: 0, paidWei: '0', firstSeen: firstSeenOf(h, a).timestamp, firstTx: firstSeenOf(h, a).hash };
   const hazards: Hazard[] = findLookalikePairs(addressOf.values()).map(({ a, b, prefix, suffix }) => {
     hazardAddrs.add(lc(a)); hazardAddrs.add(lc(b));
+    const sa = sideOf(a), sb = sideOf(b);
+    let verdict: Hazard['verdict'] = 'unclear';
+    let genuine: Address | undefined, poison: Address | undefined, suspect: Address | undefined;
+    if (sa.payments >= 1 && sb.payments >= 1) {
+      verdict = 'paid-both';
+      const fa = firstSeenOf(h, a).timestamp, fb = firstSeenOf(h, b).timestamp;
+      suspect = fa > fb ? a : fb > fa ? b : sa.payments <= sb.payments ? a : b;
+    } else if (sa.payments >= 2 && sb.interactions === 0) { verdict = 'planted'; genuine = a; poison = b; }
+    else if (sb.payments >= 2 && sa.interactions === 0) { verdict = 'planted'; genuine = b; poison = a; }
     return {
       a, b, sharedPrefix: prefix, sharedSuffix: suffix,
       severity: prefix + suffix >= HIGH_SEVERITY_CHARS ? 'high' : 'low',
       roles: { [a]: [...(roles.get(lc(a)) ?? [])], [b]: [...(roles.get(lc(b)) ?? [])] },
+      verdict, ...(genuine ? { genuine, poison } : {}), ...(suspect ? { suspect } : {}),
+      signed: { [a]: sa, [b]: sb },
     } satisfies Hazard;
   }).sort((x, y) => (x.severity === y.severity ? y.sharedPrefix + y.sharedSuffix - (x.sharedPrefix + x.sharedSuffix) : x.severity === 'high' ? -1 : 1));
-  const partnerOf = (a: Address) => hazards.filter((z) => lc(z.a) === lc(a) || lc(z.b) === lc(a)).map((z) => (lc(z.a) === lc(a) ? z.b : z.a));
+  const hazardsOf = (a: Address) => hazards.filter((z) => lc(z.a) === lc(a) || lc(z.b) === lc(a));
+  const partnerOf = (a: Address) => hazardsOf(a).map((z) => (lc(z.a) === lc(a) ? z.b : z.a));
+  const alerts = hazards.filter((z) => z.verdict === 'paid-both').map((z) =>
+    `You may have paid a look-alike: you signed payments to both ${z.a} and ${z.b}. Check which one is really your counterparty before approving either.`);
 
-  // ── payees: EOAs paid in ETH ≥ 2 times by the subject ─────────────────────────────────────────
+  // ── payees: EOAs the subject paid ≥ 2 times (ETH or tokens; only ETH is enforced, via niyamPay) ─────
   const nativeOut = h.transfers.filter((t) => t.kind === 'native' && t.direction === 'out' && t.initiatedBySubject && BigInt(t.value) > 0n);
-  const byRecipient = group(nativeOut, (t) => lc(t.to));
+  const payments = h.transfers.filter(isSignedPayment);
   const payees: Rule[] = [];
   const risks: Risk[] = [];
   let paidOnce = 0;
-  for (const [, ts] of byRecipient) {
+  for (const [, ts] of group(nativeOut, (t) => lc(t.to))) {
+    const to = ts[0]!.to;
+    if (kindOf(to) === 'contract') risks.push({ id: `risk:native-to-contract:${lc(to)}`, kind: 'native-to-contract', subject: to, evidence: evidence(ts), detail: 'ETH sent to a contract. Payees must be EOAs in this build: a contract payee can end in a FAILED record.' });
+  }
+  for (const [, ts] of group(payments, (t) => lc(t.to))) {
     const to = ts[0]!.to;
     const k = kindOf(to);
-    if (k === 'contract') {
-      risks.push({ id: `risk:native-to-contract:${lc(to)}`, kind: 'native-to-contract', subject: to, evidence: evidence(ts), detail: 'ETH sent to a contract. Payees must be EOAs in this build: a contract payee can end in a FAILED record.' });
-      continue;
-    }
+    if (k === 'contract') continue; // ETH: a risk above; tokens: an erc20-outflow risk below
     if (ts.length < 2) { paidOnce++; continue; } // §5.3: never add a payee seen once
     const reasons: string[] = [];
-    if (hazardAddrs.has(lc(to))) reasons.push(`In a look-alike pair with ${partnerOf(to).join(', ')}.`);
+    const planted: NonNullable<Rule['planted']> = [];
+    for (const z of hazardsOf(to)) {
+      const other = lc(z.a) === lc(to) ? z.b : z.a;
+      if (z.verdict === 'planted' && lc(z.genuine!) === lc(to)) planted.push({ address: other, firstSeen: z.signed[other]!.firstSeen, tx: z.signed[other]!.firstTx });
+      else if (z.verdict === 'paid-both') reasons.push(`You may have paid a look-alike: you also signed payments to ${other}.`);
+      else reasons.push(`In a look-alike pair with ${other}.`);
+    }
     if (k === 'delegated-eoa') reasons.push('EIP-7702-delegated account: it runs code, so a niyamPay call to it can fail.');
-    const strong = reasons.length === 0;
-    payees.push(rule('payee', to, k, ts, strong, reasons));
+    const r = rule('payee', to, k, ts, reasons.length === 0, reasons);
+    r.evidence.totalValue = ts.filter((t) => t.kind === 'native').reduce((x, t) => x + BigInt(t.value), 0n).toString();
+    r.assets = assetsOf(ts);
+    if (planted.length) r.planted = planted;
+    payees.push(r);
   }
 
   // ── targets: contracts the subject called, per selector ───────────────────────────────────────
@@ -107,7 +133,7 @@ export function authorRulebook(h: History, opts: AuthorOptions = {}): Rulebook {
     }
     const reasons: string[] = [];
     if (cs.length < 2) reasons.push('Called once: needs an explicit tick (§8 invariant 3).');
-    if (hazardAddrs.has(lc(c0.to))) reasons.push(`In a look-alike pair with ${partnerOf(c0.to).join(', ')}.`);
+    if (hazardAddrs.has(lc(c0.to))) reasons.push(`In a look-alike pair with ${partnerOf(c0.to).join(', ')}.`); // targets: any pair keeps them weak
     targets.push(rule('target', c0.to, kindOf(c0.to), cs, reasons.length === 0, reasons, c0.selector));
   }
 
@@ -157,7 +183,7 @@ export function authorRulebook(h: History, opts: AuthorOptions = {}): Rulebook {
   if (!h.coverage.complete) blocked.push(`History coverage is incomplete (${h.coverage.gaps.length} gap${h.coverage.gaps.length === 1 ? '' : 's'}). No batch can be generated until it is complete.`);
 
   const rb: Rulebook = {
-    version: 1, subject, network: h.network, chainId: h.chainId, tipBlock: h.tipBlock, generatedAt: new Date().toISOString(), coverage: h.coverage, blocked,
+    version: 1, subject, network: h.network, chainId: h.chainId, tipBlock: h.tipBlock, generatedAt: new Date().toISOString(), coverage: h.coverage, blocked, alerts,
     payees: payees.sort(byOcc), targets: targets.sort(byOcc), advisory, revokes, risks, hazards, shape, counterparties,
     stats: { paidOnce, transfers: h.transfers.length, calls: h.calls.length, approvals: h.approvals.length },
     model: { used: false, note: 'Rationales are templates; counterparties are unlabelled.' },
@@ -173,6 +199,50 @@ export function authorRulebook(h: History, opts: AuthorOptions = {}): Rulebook {
       confidence: ok ? 'strong' : 'weak', included: ok, reasons, rationale: '', rationaleSource: 'template' };
   }
 }
+
+/** A payment the subject signed: value > 0, outbound, in a transaction the subject sent. */
+const isSignedPayment = (t: Transfer) => t.direction === 'out' && t.initiatedBySubject && BigInt(t.value) > 0n;
+
+/** Per counterparty: what the subject itself signed toward it. Spoofs and unsigned transferFrom count for nothing. */
+export function signedSides(h: History): Map<string, SignedSide> {
+  const m = new Map<string, SignedSide>();
+  const side = (a: Address) => m.get(lc(a)) ?? m.set(lc(a), { payments: 0, interactions: 0, paidWei: '0', firstSeen: firstSeenOf(h, a).timestamp, firstTx: firstSeenOf(h, a).hash }).get(lc(a))!;
+  for (const t of h.transfers) {
+    if (t.direction !== 'out' || !t.initiatedBySubject) continue;
+    const s = side(t.to);
+    s.interactions++;
+    if (isSignedPayment(t)) { s.payments++; if (t.kind === 'native') s.paidWei = (BigInt(s.paidWei) + BigInt(t.value)).toString(); }
+  }
+  for (const c of h.calls) side(c.to).interactions++;
+  for (const a of h.approvals) side(a.spender).interactions++; // conservative: an allowance holder is never "planted"
+  return m;
+}
+
+/** First appearance of an address anywhere in the history. */
+function firstSeenOf(h: History, a: Address): { timestamp: number; hash: Hex } {
+  let best: { timestamp: number; hash: Hex } = { timestamp: Number.MAX_SAFE_INTEGER, hash: '0x' as Hex };
+  const see = (ts: number, hash: Hex) => { if (ts < best.timestamp) best = { timestamp: ts, hash }; };
+  for (const t of h.transfers) if (lc(t.from) === lc(a) || lc(t.to) === lc(a)) see(t.timestamp, t.hash);
+  for (const c of h.calls) if (lc(c.to) === lc(a)) see(c.timestamp, c.hash);
+  for (const x of h.approvals) if (lc(x.spender) === lc(a)) see(x.lastApprovalTime, x.lastApprovalTx);
+  return best.timestamp === Number.MAX_SAFE_INTEGER ? { timestamp: 0, hash: '0x' as Hex } : best;
+}
+
+function assetsOf(ts: Transfer[]): PaidAsset[] {
+  const m = new Map<string, PaidAsset>();
+  for (const t of ts) {
+    const key = t.kind === 'native' ? 'ETH' : lc(t.token!);
+    const a = m.get(key) ?? m.set(key, { asset: t.kind === 'native' ? 'ETH' : t.token!, ...(t.kind !== 'native' && t.tokenSymbol ? { symbol: t.tokenSymbol } : {}), count: 0, totalValue: '0' }).get(key)!;
+    a.count++; a.totalValue = (BigInt(a.totalValue) + BigInt(t.value)).toString();
+  }
+  return [...m.values()].sort((x, y) => (x.asset === 'ETH' ? -1 : y.asset === 'ETH' ? 1 : y.count - x.count));
+}
+
+/** True when most of a payee's evidence is token payments: ETH is enforced, tokens are not. */
+export const mostlyTokens = (r: Rule) => {
+  const eth = r.assets?.find((a) => a.asset === 'ETH')?.count ?? 0;
+  return r.evidence.occurrences - eth > eth;
+};
 
 export const allRules = (rb: Rulebook): Rule[] => [...rb.payees, ...rb.targets, ...rb.advisory, ...rb.revokes];
 
@@ -224,7 +294,7 @@ export function templateRationale(r: Rule): string {
   const d = (s: number) => (s ? new Date(s * 1000).toISOString().slice(0, 10) : 'unknown');
   switch (r.kind) {
     case 'payee': return r.confidence === 'strong'
-      ? `Paid in ETH ${n} times between ${d(r.evidence.firstSeen)} and ${d(r.evidence.lastSeen)}; an EOA.`
+      ? `Paid ${n} times (${(r.assets ?? []).map((a) => `${a.count} in ${a.asset === 'ETH' ? 'ETH' : a.symbol ?? 'a token'}`).join(', ')}) between ${d(r.evidence.firstSeen)} and ${d(r.evidence.lastSeen)}; an EOA.${r.planted?.length ? ' A look-alike planted in this history is excluded.' : ''}`
       : `Paid ${n} times, but held back: ${r.reasons.join(' ')}`;
     case 'target': return r.confidence === 'strong'
       ? `Called successfully ${n} times with this function, last on ${d(r.evidence.lastSeen)}.`
@@ -252,11 +322,22 @@ export function assertInvariants(rb: Rulebook, h: History): void {
   ];
   for (const a of addrs) if (!known.has(lc(a))) fail(`${a} is not in the subject's own history (§8 inv. 2)`);
   const hazard = new Set(rb.hazards.flatMap((z) => [lc(z.a), lc(z.b)]));
+  const signedNow = signedSides(h);
   for (const r of [...rb.payees, ...rb.targets]) {
     if (r.included && (r.confidence !== 'strong' || r.evidence.occurrences < 2)) fail(`${r.id} included without strong evidence ≥ 2 (§8 inv. 3)`);
-    if (r.included && hazard.has(lc(r.subject))) fail(`${r.id} is in a look-alike pair but included`);
-    if (hazard.has(lc(r.subject)) && r.confidence !== 'weak') fail(`${r.id} is in a look-alike pair but not weak`);
+    // A rule in a look-alike pair may be strong only as the genuine side of a planted pair, and the planted side
+    // must have no subject-signed interaction (recomputed here from the history, not trusted from the hazard).
+    if (hazard.has(lc(r.subject)) && r.confidence !== 'weak') {
+      if (r.kind !== 'payee') fail(`${r.id} is in a look-alike pair but not weak`);
+      for (const z of rb.hazards.filter((x) => lc(x.a) === lc(r.subject) || lc(x.b) === lc(r.subject))) {
+        const other = lc(z.a) === lc(r.subject) ? z.b : z.a;
+        if (z.verdict !== 'planted' || lc(z.genuine!) !== lc(r.subject)) fail(`${r.id} is strong but its look-alike pair is ${z.verdict}`);
+        if ((signedNow.get(lc(other))?.interactions ?? 0) !== 0) fail(`${r.id} is strong but its look-alike ${other} has subject-signed interactions`);
+        if ((signedNow.get(lc(r.subject))?.payments ?? 0) < 2) fail(`${r.id} is strong in a look-alike pair with fewer than 2 signed payments`);
+      }
+    }
   }
+  for (const z of rb.hazards) if (z.poison && allRules(rb).some((r) => r.included && lc(r.subject) === lc(z.poison!))) fail(`planted look-alike ${z.poison} is included`);
   for (const p of rb.payees) {
     if (p.evidence.occurrences < 2) fail(`payee ${p.subject} seen fewer than 2 times (§5.3)`);
     if (p.subjectKind === 'contract') fail(`payee ${p.subject} is a contract`);

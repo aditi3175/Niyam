@@ -25,12 +25,37 @@ export interface Rule {
     sampleTxs: Hex[];
   };
   confidence: 'strong' | 'weak';
+  /** Payee only: what the subject paid this address in, with counts. Only ETH is enforced (niyamPay). */
+  assets?: PaidAsset[];
+  /** Payee only: look-alikes of this address planted in the history (zero subject-signed interactions). */
+  planted?: { address: Address; firstSeen: number; tx: Hex }[];
   /** In the default proposal. Never true for a weak rule (§5.3) or one with fewer than 2 occurrences (§8 inv. 3). */
   included: boolean;
   /** Computed reasons, e.g. why a rule is weak. Shown beside the rationale. */
   reasons: string[];
   rationale: string;
   rationaleSource: 'template' | 'model';
+}
+
+export interface PaidAsset {
+  /** 'ETH' or the token contract. */
+  asset: 'ETH' | Address;
+  /** Token symbol as the token reports it: attacker-controlled, display only. */
+  symbol?: string;
+  count: number;
+  totalValue: string;
+}
+
+/** What the subject itself signed toward one side of a look-alike pair. */
+export interface SignedSide {
+  /** Outbound payments (ETH or tokens, value > 0) in transactions the subject sent. */
+  payments: number;
+  /** Any subject-signed interaction: payments, zero-value transfers, calls, allowances. */
+  interactions: number;
+  /** ETH paid, in wei. */
+  paidWei: string;
+  firstSeen: number;
+  firstTx: Hex;
 }
 
 export interface Hazard {
@@ -42,6 +67,18 @@ export interface Hazard {
   severity: 'high' | 'low';
   /** How each address appears in the history, e.g. "paid 3× in ETH", "sent a zero-value token transfer". */
   roles: Record<Address, string[]>;
+  /**
+   * planted: one side was paid ≥2 times by the subject, the other has no subject-signed interaction at all
+   * (it arrived by spoof). The genuine side may stay a strong payee; the poison is never proposed.
+   * paid-both: the subject signed payments to both sides: it may already have paid a look-alike. Both weak.
+   * unclear: anything else. Both weak.
+   */
+  verdict: 'planted' | 'paid-both' | 'unclear';
+  genuine?: Address;
+  poison?: Address;
+  /** paid-both: the side that first appeared later in the history, the likelier imitation. */
+  suspect?: Address;
+  signed: Record<Address, SignedSide>;
 }
 
 /** Shown, never enforced: Niyam governs native ETH only (ENFORCEMENT_FINDINGS Q1). */
@@ -85,6 +122,8 @@ export interface Rulebook {
   coverage: Coverage;
   /** Non-empty means no batch may be generated from this rulebook (ARCHITECTURE §9). */
   blocked: string[];
+  /** Loud warnings for the top of the page, e.g. "you may have paid a look-alike". */
+  alerts: string[];
   payees: Rule[];
   targets: Rule[];
   /** Advisory only: the cap (watcher flag) and the Vault time lock. Never encoded as a limit. */

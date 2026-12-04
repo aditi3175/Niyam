@@ -3,6 +3,9 @@
 import { Fragment } from 'react';
 import type { Hazard, Risk, Rule, Rulebook } from '@niyam/author';
 
+/** Same rule as mostlyTokens in @niyam/author (kept here so no server code enters the client bundle). */
+const mostlyTokens = (r: Rule) => { const e = r.assets?.find((a) => a.asset === 'ETH')?.count ?? 0; return r.evidence.occurrences - e > e; };
+
 const SELECTOR_NAMES: Record<string, string> = {
   '0x3593564c': 'execute (Uniswap Universal Router)',
   '0x24856bc3': 'execute (Uniswap Universal Router)',
@@ -16,6 +19,8 @@ const SELECTOR_NAMES: Record<string, string> = {
 };
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+/** Full addresses never appear on the page: every 40-hex address inside generated text is shortened. */
+const shorten = (text: string) => text.replace(/0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/g, short);
 const day = (s: number) => (s ? new Date(s * 1000).toISOString().slice(0, 10) : '—');
 function units(v: string | undefined, decimals = 18, max = 6): string {
   if (!v) return '0';
@@ -43,6 +48,12 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
     <div className="result" aria-live="polite">
       <h2>Rulebook for <Addr a={rb.subject} explorer={explorer} /> on {rb.network === 'base' ? 'Base' : 'Base Sepolia'}</h2>
 
+      {rb.alerts?.length ? (
+        <div className="error-box alert-loud" role="alert">
+          {rb.alerts.map((a, i) => <p key={i}><strong>{shorten(a)}</strong></p>)}
+        </div>
+      ) : null}
+
       <section className="coverage">
         <p>
           <strong>Coverage:</strong> blocks 0–{rb.coverage.toBlock.toLocaleString()} ({rb.stats.transfers.toLocaleString()} transfers, {rb.stats.calls.toLocaleString()} contract calls, {rb.stats.approvals} live approvals).
@@ -50,16 +61,23 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
         </p>
         {rb.blocked.length ? (
           <div className="error-box" role="alert">
-            {rb.blocked.map((b, i) => <p key={i}><strong>{b}</strong></p>)}
-            <ul>{rb.coverage.gaps.map((g, i) => <li key={i}>{g.source}: blocks {g.fromBlock.toLocaleString()}–{g.toBlock.toLocaleString()} — {g.reason}</li>)}</ul>
+            {rb.blocked.map((b, i) => <p key={i}><strong>{shorten(b)}</strong></p>)}
+            <ul>{rb.coverage.gaps.map((g, i) => <li key={i}>{g.source}: blocks {g.fromBlock.toLocaleString()}–{g.toBlock.toLocaleString()} — {shorten(g.reason)}</li>)}</ul>
           </div>
         ) : <p className="ok">Complete: every source covered the full range.</p>}
-        <ul className="notes">{rb.coverage.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+        <ul className="notes">{rb.coverage.notes.map((n, i) => <li key={i}>{shorten(n)}</li>)}</ul>
         <p className="muted small">{rb.model.note}</p>
       </section>
 
-      <Section title="Payees" sub={`EOAs paid in ETH two or more times — enforced on-chain through niyamPay(). ${included} proposed; ${rb.payees.length - included} held back; ${rb.stats.paidOnce} paid once (never proposed).`}>
-        <RuleTable rules={rb.payees} explorer={explorer} lab={lab} cols={['Payee', 'Paid', 'ETH total', 'First – last']} cell={(r) => [<Addr key="a" a={r.subject} explorer={explorer} label={lab(r.subject)} />, `${r.evidence.occurrences}×`, eth(r.evidence.totalValue), `${day(r.evidence.firstSeen)} – ${day(r.evidence.lastSeen)}`]} />
+      <Section title="Payees" sub={`EOAs the subject paid two or more times. Enforced on-chain for ETH only, through niyamPay(). ${included} proposed; ${rb.payees.length - included} held back; ${rb.stats.paidOnce} paid once (never proposed).`}>
+        <RuleTable rules={rb.payees} explorer={explorer} lab={lab} cols={['Payee', 'Paid', 'ETH total', 'First – last']}
+          cell={(r) => [<Addr key="a" a={r.subject} explorer={explorer} label={lab(r.subject)} />, <Assets key="p" r={r} />, eth(r.evidence.totalValue), `${day(r.evidence.firstSeen)} – ${day(r.evidence.lastSeen)}`]}
+          extra={(r) => <>
+            {r.planted?.map((x) => (
+              <p key={x.address} className="planted">A look-alike of this address, <Addr a={x.address} explorer={explorer} />, was planted in your history on {day(x.firstSeen)}, tx <Txs hashes={[x.tx]} explorer={explorer} />. It is excluded.</p>
+            ))}
+            {mostlyTokens(r) ? <p className="scope-note">Whitelisted for ETH payments via Niyam. Token payments to this address are not enforced (see README scope).</p> : null}
+          </>} />
       </Section>
 
       <Section title="Targets" sub="Contracts the subject called successfully, per function selector.">
@@ -82,7 +100,7 @@ export function RulebookView({ rb, explorer, cache }: { rb: Rulebook; explorer: 
         {otherRisks.length ? <RiskList risks={otherRisks} explorer={explorer} lab={lab} /> : null}
       </Section>
 
-      <Section title="Hazards" sub="Look-alike pairs already in this history: a shared prefix or suffix of four or more hex characters. Every address in a pair is held back.">
+      <Section title="Hazards" sub="Look-alike pairs already in this history: a shared prefix or suffix of four or more hex characters. A pair is held back unless one side was paid two or more times and the other only ever appeared by spoof (planted); if you signed payments to both, you may have paid a look-alike.">
         {rb.hazards.length ? <HazardList hazards={rb.hazards} explorer={explorer} /> : <p className="muted">No look-alike pairs.</p>}
       </Section>
 
@@ -103,7 +121,11 @@ function Section({ title, sub, children }: { title: string; sub: string; childre
   return <section className="rb-section"><h3>{title}</h3><p className="muted small">{sub}</p>{children}</section>;
 }
 
-function RuleTable({ rules, explorer, cols, cell }: { rules: Rule[]; explorer: string; lab: (a: string) => string | undefined; cols: string[]; cell: (r: Rule) => React.ReactNode[] }) {
+function Assets({ r }: { r: Rule }) {
+  return <>{(r.assets ?? []).map((a, i) => <span key={i} className="asset">{i ? ', ' : ''}{a.count}× {a.asset === 'ETH' ? 'ETH' : <span title={a.asset}>{a.symbol ?? short(a.asset)}</span>}</span>)}</>;
+}
+
+function RuleTable({ rules, explorer, cols, cell, extra }: { rules: Rule[]; explorer: string; lab: (a: string) => string | undefined; cols: string[]; cell: (r: Rule) => React.ReactNode[]; extra?: (r: Rule) => React.ReactNode }) {
   if (!rules.length) return <p className="muted">None.</p>;
   return (
     <table><thead><tr>{cols.map((c) => <th key={c}>{c}</th>)}<th>Status</th></tr></thead><tbody>
@@ -114,7 +136,8 @@ function RuleTable({ rules, explorer, cols, cell }: { rules: Rule[]; explorer: s
             <td>{r.included ? 'proposed' : <span className="warn">held back</span>}</td>
           </tr>
           <tr className="why"><td colSpan={cols.length + 1}>
-            {r.rationale} {r.rationaleSource === 'model' ? <span className="tag">model</span> : null} <Txs hashes={r.evidence.sampleTxs} explorer={explorer} />
+            {shorten(r.rationale)} {r.rationaleSource === 'model' ? <span className="tag">model</span> : null} <Txs hashes={r.evidence.sampleTxs} explorer={explorer} />
+            {extra?.(r)}
           </td></tr>
         </Fragment>
       ))}
@@ -126,7 +149,7 @@ function RiskList({ risks, explorer, lab }: { risks: Risk[]; explorer: string; l
   return (
     <ul className="risks">{risks.map((r) => (
       <li key={r.id}>
-        <Addr a={r.subject} explorer={explorer} label={lab(r.subject)} />{r.token ? <> · token <Addr a={r.token} explorer={explorer} label={r.tokenSymbol} /></> : null} — {r.evidence.occurrences}×, last {day(r.evidence.lastSeen)}. <span className="muted">{r.detail}</span>
+        <Addr a={r.subject} explorer={explorer} label={lab(r.subject)} />{r.token ? <> · token <Addr a={r.token} explorer={explorer} label={r.tokenSymbol} /></> : null} — {r.evidence.occurrences}×, last {day(r.evidence.lastSeen)}. <span className="muted">{shorten(r.detail)}</span>
       </li>))}
     </ul>
   );
@@ -139,11 +162,13 @@ function HazardList({ hazards, explorer }: { hazards: Hazard[]; explorer: string
       <ul className="hazards">{shown.map((z) => (
         <li key={`${z.a}${z.b}`}>
           <span className={z.severity === 'high' ? 'warn' : 'muted'}>{z.severity}</span>
+          <span className={`tag verdict-${z.verdict}`}>{VERDICT[z.verdict]}</span>
           <div className="pair">
             {[z.a, z.b].map((a) => (
               <div key={a}>
-                <a href={`${explorer}/address/${a}`} target="_blank" rel="noreferrer"><Diff a={a} other={a === z.a ? z.b : z.a} /></a>
-                <span className="muted small"> {z.roles[a]?.join('; ')}</span>
+                <a href={`${explorer}/address/${a}`} target="_blank" rel="noreferrer" title={a}><Diff a={a} other={a === z.a ? z.b : z.a} /></a>
+                {a === z.poison ? <span className="tag warn">poison</span> : a === z.genuine ? <span className="tag">genuine</span> : a === z.suspect ? <span className="tag warn">likely look-alike</span> : null}
+                <span className="muted small"> {z.roles[a]?.join('; ')}{z.signed?.[a]?.payments ? ` · you signed ${z.signed[a]!.payments} payment(s), ${eth(z.signed[a]!.paidWei)}` : ''}</span>
               </div>
             ))}
           </div>
@@ -154,7 +179,21 @@ function HazardList({ hazards, explorer }: { hazards: Hazard[]; explorer: string
   );
 }
 
-/** The address with the characters that differ from its pair highlighted. */
+const VERDICT: Record<Hazard['verdict'], string> = {
+  planted: 'planted: you never signed anything to one side',
+  'paid-both': 'you may have paid a look-alike',
+  unclear: 'held back',
+};
+
+/**
+ * The address, truncated, with enough of each end to show what the pair shares: the shared characters plus
+ * one, at least four. Characters that differ from the pair are highlighted.
+ */
 function Diff({ a, other }: { a: string; other: string }) {
-  return <code>{[...a].map((ch, i) => (ch.toLowerCase() === other[i]?.toLowerCase() ? ch : <mark key={i}>{ch}</mark>))}</code>;
+  const x = a.slice(2), y = other.slice(2);
+  let p = 0; while (p < 40 && x[p]?.toLowerCase() === y[p]?.toLowerCase()) p++;
+  let q = 0; while (q < 40 && x[39 - q]?.toLowerCase() === y[39 - q]?.toLowerCase()) q++;
+  const head = Math.min(20, Math.max(4, p + 1)), tail = Math.min(20, Math.max(4, q + 1));
+  const mark = (s: string, from: number) => [...s].map((ch, i) => (ch.toLowerCase() === y[from + i]?.toLowerCase() ? ch : <mark key={from + i}>{ch}</mark>));
+  return <code>0x{mark(x.slice(0, head), 0)}…{mark(x.slice(40 - tail), 40 - tail)}</code>;
 }

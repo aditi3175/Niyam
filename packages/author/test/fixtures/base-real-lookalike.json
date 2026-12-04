@@ -9,10 +9,10 @@
   "synthetic": false
  },
  "expected": {
-  "includedPayees": [],
-  "weakPayees": [
+  "includedPayees": [
    "0x25b9d186a368db5867c50b56f43b2f08cd3a016d"
   ],
+  "weakPayees": [],
   "includedTargets": [
    "0x41fefbc838965b40ff77bc638b2b0858360f62d6:0xb19ec481",
    "0x420f2a665bc53efaab42f0144b5beb51ddeaa211:0xb19ec481"
