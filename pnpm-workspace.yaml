@@ -1,0 +1,22 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+
+# Single source of version pins. Every package refers to these with "catalog:".
+# @bloxchain/* are exact pins (ARCHITECTURE §3.2): the prize requires "the latest public"
+# packages, and `pnpm freshness` fails if npm `latest` moves away from these.
+catalog:
+  "@bloxchain/sdk": 2.0.2
+  "@bloxchain/contracts": 2.0.0
+  viem: 2.58.8
+  next: 16.5.0
+  react: 19.3.1
+  react-dom: 19.3.1
+  typescript: ~5.9.3
+  tsx: 4.23.15
+  "@types/node": ^22.0.0
+  "@types/react": 19.3.3
+  "@types/react-dom": 19.3.0
+
+onlyBuiltDependencies:
+  - esbuild

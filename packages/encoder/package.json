@@ -1,0 +1,13 @@
+{
+  "name": "@niyam/encoder",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Renders a rulebook as a Bloxchain guard config batch plus role config. Holds no key.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": { "@bloxchain/contracts": "catalog:", "@bloxchain/sdk": "catalog:", "@niyam/author": "workspace:*", "@niyam/config": "workspace:*", "viem": "catalog:" },
+  "devDependencies": { "typescript": "catalog:" }
+}

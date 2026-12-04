@@ -1,0 +1,13 @@
+{
+  "name": "@niyam/reader",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pulls a subject address's history: transfers, approvals, contract calls, counterparties. Holds no key.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": { "@niyam/config": "workspace:*", "viem": "catalog:" },
+  "devDependencies": { "typescript": "catalog:" }
+}

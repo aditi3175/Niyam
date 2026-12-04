@@ -1,0 +1,53 @@
+:root {
+  --bg: #fbfaf7;
+  --fg: #1c1b19;
+  --muted: #6b675f;
+  --line: #dedad2;
+  --accent: #8a3b12;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #151412; --fg: #ece9e2; --muted: #9c978c; --line: #34312c; --accent: #e08a5a; }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 44rem; margin: 0 auto; padding: 4rem 1.25rem; }
+h1 { font-size: 2.25rem; margin: 0 0 0.75rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.05rem; font-weight: 600; margin: 0.25rem 0 1rem; overflow-wrap: anywhere; }
+.mark { color: var(--accent); font-size: 1.25rem; margin: 0; }
+.lede { font-size: 1.1rem; margin: 0 0 0.5rem; }
+.muted { color: var(--muted); }
+.scan { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 2rem; }
+.scan input {
+  flex: 1 1 20rem; min-width: 0; padding: 0.7rem 0.8rem;
+  font: 0.95rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit;
+}
+.scan select, .scan button {
+  padding: 0.7rem 0.9rem; border-radius: 6px; font: inherit;
+  border: 1px solid var(--line); background: transparent; color: inherit;
+}
+.scan button { background: var(--fg); color: var(--bg); border-color: var(--fg); cursor: pointer; }
+.scan input:focus-visible, .scan select:focus-visible, .scan button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.error { color: #b42318; margin: 0.5rem 0 0; }
+.result { margin-top: 2rem; border: 1px solid var(--line); border-radius: 8px; padding: 1.25rem; }
+.result ul { list-style: none; margin: 0; padding: 0; }
+.result li { padding: 0.75rem 0; border-top: 1px solid var(--line); }
+.pending { font-size: 0.85rem; color: var(--muted); font-style: italic; margin-top: 0.15rem; }
+.placeholder-tag {
+  display: inline-block; margin: 0 0 0.5rem; font-size: 0.75rem; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--accent);
+}
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+footer { margin-top: 4rem; font-size: 0.9rem; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}

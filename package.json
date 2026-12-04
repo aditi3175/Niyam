@@ -1,0 +1,29 @@
+{
+  "name": "niyam",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Niyam: an agent that writes your account's rulebook from your own history, enforced by Bloxchain governed accounts.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "freshness": "tsx scripts/freshness.ts",
+    "dev": "pnpm --filter @niyam/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck"
+  },
+  "dependencies": {
+    "@bloxchain/contracts": "catalog:",
+    "@bloxchain/sdk": "catalog:",
+    "@niyam/config": "workspace:*",
+    "viem": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}
