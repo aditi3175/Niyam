@@ -10,16 +10,12 @@ pay, the contracts you actually call, the approvals you forgot, the look-alike p
 history — then hands it to you as a reviewable diff. You mint two governed Bloxchain accounts, a
 time-locked Vault with a guardian and a fast Spend account with a float, and from then on the agent stands
 watch and judges every outgoing request. It can propose and it can refuse. It can never move your money.
-And a payment to an address outside your own rulebook does not get a warning — it reverts, on-chain, with a
-valid signature, every time.
-
-**Scope, stated up front** ([docs/ENFORCEMENT_FINDINGS.md](docs/ENFORCEMENT_FINDINGS.md)): the on-chain
-recipient refusal covers **native ETH to EOA payees**, paid through a selector Niyam registers on the account
-(`niyamPay()`), with each payee whitelisted as a target under it. **ERC-20 recipients are not enforced** by
-the Bloxchain guard — in the sponsor's words, *"`transfer(address,uint256)` whitelisted to a token means any
-amount of that token, to any recipient the call names."* There is **no on-chain amount cap**: the Spend
-float is the ceiling. **Rulebook changes are not time-locked** on either account; they need the owner's
-signature *and* a broadcaster submission, so the broadcaster must be a separate key or device.
+And a native-ETH payment from a Niyam account to an address outside your rulebook does not get a warning — it
+reverts on-chain with `TargetNotWhitelisted`, even with a valid owner signature
+([proven on Base Sepolia](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532)). **Tokens are not
+covered:** the Bloxchain guard does not enforce ERC-20 recipients — in the sponsor's words, recipient
+allowlists are *"not part of the guard today"*. Other limits (no on-chain cap, rule changes take effect
+immediately with two keys, EOA payees only) are under [Known limits](#architecture).
 
 ## Honest prior art
 

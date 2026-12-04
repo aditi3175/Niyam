@@ -53,13 +53,14 @@ address with ETH attached hits the empty whitelists of their execution selectors
 The mint rules out mainnet for consumer onboarding, so in effect it picks the chain for the developer. That
 should be visible where the developer picks a network. (The catalog records 16,269,478 gas observed.)
 
-### 5. `TECHNICAL_OVERVIEW.md` §4.3 is wrong for native transfers · 2026-12-04
+### 5. `TECHNICAL_OVERVIEW.md` §4.3 omits the native-transfer exception, and the docs still describe v1.0.0 recipient whitelists · 2026-12-04
 
 It states the whitelist rule with no exception. In 2.0.0, `_validateTargetWhitelist` returns early for
 `NATIVE_TRANSFER_SELECTOR` (`EngineBlox.sol:1482-1485`), and `addTargetToWhitelist` under that selector
 reverts `NotSupported` (`:1387-1400`), which fails the whole guard batch. `guard-controller.md:434` notes that
 1.0.0 accounts *did* use a destination whitelist for native transfers. That is a breaking behaviour change, and
-the overview does not mention it. We designed against the overview and had to redesign.
+the overview does not mention it. A reader meets the v1.0.0 behaviour (native destinations whitelisted)
+in the docs and the opposite in the 2.0.0 code. We designed against the overview and had to redesign.
 
 **On-chain (partial):** a native transfer to the look-alike is refused only because no role holds the selector. The
 revert is `NoPermission(broadcaster)` ([3c](https://sepolia.basescan.org/tx/0x602b9b4da0d51633dde6b25c786d7a06c5d05b315fac637ed21f59e3b94217b5)), not `TargetNotWhitelisted`. We did not test that destinations
