@@ -82,3 +82,10 @@ mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: in
 .scope-note { margin: 0.25rem 0 0; font-style: italic; color: #555; }
 .verdict-paid-both { background: #fde2e2; color: #8a1111; }
 .verdict-planted { background: #fff1d6; color: #8a4b00; }
+
+.review { margin-top: 2.5rem; border-top: 3px solid #222; padding-top: 1rem; }
+.not-granted { background: #eef7ee; border: 1px solid #8bc58b; padding: 0.6rem 0.8rem; }
+.batch { border: 1px solid #ccc; padding: 0.5rem 0.9rem; margin: 0.8rem 0; }
+.batch ol li { margin: 0.4rem 0; }
+.hazard-notes { margin: 0.2rem 0 0 1rem; font-size: 0.9rem; }
+.weak li { margin: 0.5rem 0; }

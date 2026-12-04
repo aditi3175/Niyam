@@ -1,23 +1,15 @@
-import { toFunctionSelector } from 'viem';
+export {
+  NIYAM_PAY_SIGNATURE, NIYAM_PAY_SELECTOR, NIYAM_PAY_OPERATION, ROLES, GRANTS, SUPPORTED_ACTIONS, FORBIDDEN_SELECTORS, SYSTEM_SELECTORS,
+  TX_ACTION_NAMES, GAS, short,
+} from './constants';
+export { KNOWN_SIGNATURES, signatureOf, nameOf } from './signatures';
+export { encodeRulebook, operationNameOf, encodeActions, EncodeRefused, type Encoded, type EncodedBatch, type AccountState, type NotEncodable } from './encode';
+export { reviewBatches, type Review, type ReviewBatch, type ReviewItem } from './review';
 
-/**
- * Niyam's payee pseudo-selector (docs/ENFORCEMENT_FINDINGS.md, option a′).
- * Native ETH is paid through this registered selector, with each approved payee EOA
- * whitelisted as a target under it, so a look-alike reverts
- * `TargetNotWhitelisted(lookalike, niyamPay)`. NATIVE_TRANSFER_SELECTOR is never granted:
- * its destinations are open by design in 2.0.0.
- */
-export const NIYAM_PAY_SIGNATURE = 'niyamPay()' as const;
-export const NIYAM_PAY_SELECTOR = toFunctionSelector(NIYAM_PAY_SIGNATURE);
+/** The line the review screen must show, verbatim, whenever it offers batches. */
+export const NOT_GRANTED_LINE =
+  'Not granted to any role: native ETH transfer, token transfer/transferFrom/approve. This is what makes the whitelist unbypassable.';
 
-/** Selectors no role may ever hold on a Niyam account (ENFORCEMENT_FINDINGS Q1 corollary, Q2 step 5). */
-export const FORBIDDEN_SELECTORS = {
-  NATIVE_TRANSFER: '0xd8cb519d',
-  ERC20_TRANSFER: '0xa9059cbb',
-  ERC20_APPROVE: '0x095ea7b3',
-} as const;
-
-/** Day 2 (ARCHITECTURE §12): rulebook → guard config batch + role batch, with a round-trip test. */
-export function encodeRulebook(): never {
-  throw new Error('encoder: not implemented yet (Day 2)');
-}
+/** Shown beside every target grant: what the whitelist does not check about a call it allows. */
+export const TARGET_CAVEAT =
+  'A call to an allowed contract can carry ETH from the account. The whitelist checks the contract and the function, not what the contract does next: a router can send swap output to any recipient named inside the call.';

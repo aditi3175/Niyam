@@ -15,7 +15,8 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "@niyam/reader": "workspace:*",
-    "@niyam/author": "workspace:*"
+    "@niyam/author": "workspace:*",
+    "@niyam/encoder": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

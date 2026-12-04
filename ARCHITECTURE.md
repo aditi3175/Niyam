@@ -243,6 +243,9 @@ Three beats, in this order ([§7.5](#75-the-judge)):
    **allowed**, time-locked (not yet run on-chain).
 
 All three beats use native ETH. The video must not imply that tokens are covered.
+Every address on screen is shown truncated (`0x1234…abcd`), whether ours or a surveyed third party's. The
+scan page already shortens every address, including those inside generated sentences; the survey files
+committed under `docs/survey/` are truncated too.
 
 ### 2.6 Why Niyam is an agent and not a settings page
 

@@ -15,8 +15,9 @@
     "dev": "pnpm --filter @niyam/web dev",
     "build": "pnpm -r build",
     "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
-    "test": "tsx --test \"packages/*/test/*.test.ts\"",
-    "record-fixture": "tsx scripts/record-fixture.ts"
+    "test": "tsx --test \"packages/*/test/*.test.ts\" && tsx --tsconfig apps/web/tsconfig.test.json --test \"apps/web/test/*.test.tsx\"",
+    "record-fixture": "tsx scripts/record-fixture.ts",
+    "survey": "tsx scripts/poisoning-survey.ts"
   },
   "dependencies": {
     "@bloxchain/contracts": "catalog:",

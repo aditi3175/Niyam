@@ -87,6 +87,9 @@ importers:
       '@niyam/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@niyam/encoder':
+        specifier: workspace:*
+        version: link:../../packages/encoder
       '@niyam/reader':
         specifier: workspace:*
         version: link:../../packages/reader
@@ -162,6 +165,9 @@ importers:
         specifier: 'catalog:'
         version: 2.58.8(typescript@5.9.3)(zod@4.6.7)
     devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.7
       typescript:
         specifier: 'catalog:'
         version: 5.9.3

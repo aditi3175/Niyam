@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import type { Rulebook } from '@niyam/author';
 import { RulebookView } from './rulebook-view';
+import { ReviewScreen } from './review-screen';
 
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 
@@ -55,6 +56,7 @@ export function ScanForm({ networks }: { networks: Net[] }) {
         </div>
       )}
       {result && <RulebookView rb={result} explorer={net.explorer} cache={result.cache} />}
+      {result && <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} />}
     </section>
   );
 }

@@ -10,3 +10,7 @@ next-env.d.ts
 
 # Written by `next dev` on every run (Next 16 agent rules); not project source.
 apps/web/AGENTS.md
+
+# Survey files with full third-party addresses: local only. The committed .json and .md are truncated.
+docs/survey/*.full.json
+docs/survey/*.progress.jsonl
