@@ -26,7 +26,7 @@ const eth = (): Eip1193 | undefined => (globalThis as { ethereum?: Eip1193 }).et
 type Acct = 'vault' | 'spend';
 interface State { address?: Address; mintHash?: string; signed?: boolean; audit?: { ok: boolean; notes: string[] } }
 
-type Saved = { owner?: Address; roles: { vaultBroadcaster: string; spendBroadcaster: string; guardian: string }; acct: Record<Acct, State> };
+type Saved = { owner?: Address; off?: boolean; roles: { vaultBroadcaster: string; spendBroadcaster: string; guardian: string }; acct: Record<Acct, State> };
 
 /** `remember`: keep the progress (keys named, accounts minted, packages signed) across a reload in this tab, under this key. */
 /** `layout`: 'stepper' renders steps ② Mint and ③ Approve & read back of the /provision stepper (same controls, same order). */
@@ -48,13 +48,15 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
   const [acctOwner, setAcctOwner] = useState<Address | undefined>(saved?.owner);
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
+  // the owner chose Disconnect: don't reconnect silently after a reload
+  const [off, setOff] = useState(!!saved?.off);
 
-  useEffect(() => { if (remember) kept.set(`prov:${network}:${remember}`, { owner: owner ?? acctOwner, roles, acct } satisfies Saved); }, [remember, network, owner, acctOwner, roles, acct]);
+  useEffect(() => { if (remember) kept.set(`prov:${network}:${remember}`, { owner: owner ?? acctOwner, off, roles, acct } satisfies Saved); }, [remember, network, owner, acctOwner, off, roles, acct]);
 
   // After a reload: if the wallet still has this site connected (no prompt), on the right network, as the same owner, carry on.
   useEffect(() => {
     const p = eth();
-    if (!p || !saved?.owner) return;
+    if (!p || !saved?.owner || saved.off) return;
     void (async () => {
       try {
         const [a] = (await p.request({ method: 'eth_accounts' })) as string[];
@@ -84,9 +86,21 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
     const who = getAddress(a!);
     if (acctOwner && acctOwner !== who) setAcct({ vault: {}, spend: {} });
     setAcctOwner(who);
+    setOff(false);
     setOwner(who);
     setWallet(createWalletClient({ chain, transport: custom(p), account: who }));
   });
+
+  /** Forget the wallet here, and ask it to drop this site's access where it supports that (EIP-2255). */
+  const disconnect = async () => {
+    setError(undefined);
+    try { await eth()?.request({ method: 'wallet_revokePermissions', params: [{ eth_accounts: {} }] }); } catch { /* not supported: forgetting it here is enough */ }
+    setOwner(undefined); setWallet(undefined); setOff(true);
+  };
+  const ownerLine = owner ? (
+    <p className="owner-line">Owner: <code title={owner}>{short(owner)}</code>{' '}
+      <button type="button" className="linkish" onClick={() => void disconnect()} disabled={!!busy}>Disconnect</button></p>
+  ) : null;
 
   const mint = (k: Acct) => run(`Mint ${k === 'vault' ? 'Vault' : 'Spend'}`, async () => {
     const broadcaster = getAddress(k === 'vault' ? roles.vaultBroadcaster : roles.spendBroadcaster);
@@ -153,10 +167,10 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
     <div>
             {(['vault', 'spend'] as const).map((k) => (
               <div key={k} className="prov-sign">
-                <button type="button" className="primary" onClick={() => sign(k)} disabled={!!busy || !acct[k].address || acct[k].signed}>
+                <button type="button" className="primary" onClick={() => sign(k)} disabled={!!busy || !owner || !acct[k].address || acct[k].signed}>
                   {acct[k].signed ? `${k === 'vault' ? 'Vault' : 'Spend'} package downloaded` : `Sign ${enc[k]?.batches.length ?? 0} ${k === 'vault' ? 'Vault' : 'Spend'} batch(es)`}
                 </button>
-                {why(!acct[k].address && `Mint the ${name(k)} first.`)}
+                {why(!acct[k].signed && (!acct[k].address ? `Mint the ${name(k)} first.` : !owner && 'Connect the owner wallet first.'))}
                 {acct[k].signed ? <p className="muted small">The {k === 'vault' ? 'Vault' : 'Spend'} broadcaster submits it within one hour, in order: <code>pnpm submit-signed -- --file niyam-{k}-signed-….json</code></p> : null}
               </div>
             ))}
@@ -166,8 +180,8 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
           <div>
             {(['vault', 'spend'] as const).map((k) => (
               <div key={k}>
-                <button type="button" onClick={() => readBack(k)} disabled={!!busy || !acct[k].signed}>Read back {k === 'vault' ? 'Vault' : 'Spend'}</button>
-                {why(!acct[k].signed && `Sign the ${name(k)} batches first.`)}
+                <button type="button" onClick={() => readBack(k)} disabled={!!busy || !owner || !acct[k].signed}>Read back {k === 'vault' ? 'Vault' : 'Spend'}</button>
+                {why(!acct[k].signed ? `Sign the ${name(k)} batches first.` : !owner && 'Connect the owner wallet first.')}
                 {acct[k].audit ? (acct[k].audit!.ok
                   ? <p className="ok">Protected: the whitelist matches what you signed and no role holds native transfer, transfer, transferFrom or approve.</p>
                   : <div className="error-box" role="alert"><p><strong>Not protected yet.</strong> {acct[k].audit!.notes.join(' · ')}</p></div>) : null}
@@ -199,11 +213,12 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
     return (
       <>
         <ProvStep n={2} title="Mint" state={mintState}
-          line={minted ? <>Vault <code>{short(acct.vault.address!)}</code> · Spend <code>{short(acct.spend.address!)}</code></> : 'Connect your wallet, name the other keys, mint both accounts'}>
+          line={minted ? <>Vault <code>{short(acct.vault.address!)}</code> · Spend <code>{short(acct.spend.address!)}</code></>
+            : owner ? <>Wallet connected: <code>{short(owner)}</code> · name the other keys, mint both accounts</> : 'Connect your wallet, name the other keys, mint both accounts'}>
           {intro}
           {!ready ? <p className="warn">Nothing to provision yet: the review must offer batches for both accounts.</p> : null}
           {sub('Connect the owner wallet', done[0]!, owner
-            ? <p>Owner: <code title={owner}>{short(owner)}</code></p>
+            ? ownerLine
             : <><button type="button" className="primary" onClick={connect} disabled={!!busy || !ready}>Connect wallet</button>{why(!ready && 'The review must offer batches for both accounts first.')}</>)}
           {sub('Name the other keys', done[1]!, rolesForm)}
           {(['vault', 'spend'] as const).map((k) => sub(`Mint ${name(k)}`, !!acct[k].address, mintBody(k)))}
@@ -229,7 +244,7 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
       {!ready ? <p className="warn">Nothing to provision yet: the review must offer batches for both accounts.</p> : null}
       <ol className="prov-steps">
         {step(1, 'Connect the owner wallet', owner
-          ? <p>Owner: <code title={owner}>{short(owner)}</code></p>
+          ? ownerLine
           : <button type="button" className="primary" onClick={connect} disabled={!!busy || !ready}>Connect wallet</button>)}
         {step(2, 'Name the other keys', rolesForm)}
         {(['vault', 'spend'] as const).map((k, i) => mintStep(k, 3 + i))}

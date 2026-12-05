@@ -8,6 +8,7 @@ import { ReviewScreen, type ReviewChoice } from './review-screen';
 import { ProvisionFlow } from './provision-flow';
 import { ProvStep, ProvChart, statesOf } from './prov-step';
 import { appsLine } from './counts';
+import { kept } from './format';
 import { ResultSummary, plantedOf } from './result-summary';
 import examplesJson from './examples.json';
 
@@ -106,6 +107,9 @@ export function ScanErrorBox({ error, onRetry }: { error: ScanError; onRetry?: (
   );
 }
 
+/** What the owner would sign, as one string: equal strings, equal batches. */
+const fingerprint = (c: ReviewChoice) => JSON.stringify([c.vault?.approved ?? null, c.vault?.batches.length ?? 0, c.spend?.approved ?? null, c.spend?.batches.length ?? 0]);
+
 /** True once per document: it was loaded by a reload of the URL now in the address bar. */
 let reloadSeen = false;
 function reloadedHere(): boolean {
@@ -138,9 +142,18 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
   const [error, setError] = useState<ScanError | null>(null);
   const [choice, setChoice] = useState<ReviewChoice | null>(null);
   // /provision: Review is done only when the owner says so; mint and approve report what actually happened
-  const [reviewed, setReviewed] = useState(false);
+  // "Looks right" is remembered (this tab) for exactly the choices it confirmed: a reload keeps it, any change undoes it
+  const reviewKey = result ? `prov-reviewed:${result.network}:${result.subject}:${result.tipBlock}` : null;
+  const [reviewedFor, setReviewedFor] = useState<string | null>(null);
   const [progress, setProgress] = useState({ minted: false, approved: false });
-  useEffect(() => { setReviewed(false); setProgress({ minted: false, approved: false }); }, [result]);
+  useEffect(() => { setReviewedFor(reviewKey ? kept.get<string>(reviewKey) ?? null : null); setProgress({ minted: false, approved: false }); }, [reviewKey]);
+  const reviewed = !!choice && reviewedFor !== null && reviewedFor === fingerprint(choice);
+  const confirmReview = () => {
+    if (!choice || !reviewKey) return;
+    const f = fingerprint(choice);
+    setReviewedFor(f);
+    kept.set(reviewKey, f);
+  };
   const inflight = useRef<AbortController | null>(null);
   const resultRef = useRef<HTMLDivElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -308,9 +321,9 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
             <ProvChart states={states} />
             <ol className="pstepper">
               <ProvStep n={1} title="Review" state={states[0]!} line={reviewed ? 'You checked both accounts and what the owner signs' : 'Check both accounts, then confirm'}>
-                <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={(c) => { setChoice(c); setReviewed(false); }} remember={`${result.network}:${result.subject}:${result.tipBlock}`} layout="provision" />
+                <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} remember={`${result.network}:${result.subject}:${result.tipBlock}`} layout="provision" />
                 <div className="review-ok">
-                  <button type="button" className="primary" onClick={() => setReviewed(true)} disabled={reviewed || !choice?.offerable}>{reviewed ? 'Reviewed' : 'Looks right'}</button>
+                  <button type="button" className="primary" onClick={confirmReview} disabled={reviewed || !choice?.offerable}>{reviewed ? 'Reviewed' : 'Looks right'}</button>
                   {!choice?.offerable ? <p className="why">Nothing to sign yet: the review must offer batches for both accounts.</p>
                     : reviewed ? <p className="why">Changing a tick asks you to review again.</p> : null}
                 </div>
