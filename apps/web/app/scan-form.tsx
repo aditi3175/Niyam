@@ -1,10 +1,88 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { ADDRESS_RE, EXAMPLES, EXAMPLES_HINT, exampleFor, scanPath, type Net, type ScanError } from './scan-data';
-import { short } from './format';
+import type { Rulebook } from '@niyam/author';
+import { RulebookView } from './rulebook-view';
+import { ReviewScreen, type ReviewChoice } from './review-screen';
+import { ProvisionFlow } from './provision-flow';
+import { ResultSummary, plantedOf } from './result-summary';
+import examplesJson from './examples.json';
+
+const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+/** A little over /api/scan's maxDuration (60 s), so the server's own timeout normally answers first. */
+/** The server answers within 285 s (maxDuration 300); the page waits a little longer than that. */
+/** What each streamed step of a live scan is doing, in plain words. */
+export const PHASE_TEXT: Record<string, string> = {
+  fingerprint: 'Checking for new activity…', transfers: 'Reading payments…', missing: 'Finding missed transactions…',
+  counterparties: 'Checking who you paid…', calls: 'Checking apps you used…', approvals: 'Checking token approvals…',
+  rules: 'Writing your rules…', cached: 'No new activity: using the saved scan…',
+};
+export const SCAN_TIMEOUT_MS = 300_000;
+export const TIMEOUT_MESSAGE = 'The live scan took too long and was stopped. Large histories can exceed the time this server allows.';
+export const EXAMPLES_HINT = 'Try one of the pre-scanned examples above: they load instantly, with no live call.';
+
+type Net = { key: string; name: string; explorer: string };
+type ScanResult = Rulebook & { cache?: { hit: boolean; coveredBlock: number; checkedBlock: number } };
+export type ScanError = { error: string; gaps?: { source: string; fromBlock: number; toBlock: number; reason: string }[]; coverageError?: boolean; hint?: boolean };
+export type Example = { id: string; label: string; blurb: string; recordedAt: string; tipBlock: number; rulebook: Rulebook };
+export type ScanOutcome = { ok: true; result: ScanResult } | { ok: false; error: ScanError };
+
+/** Pre-scanned results, committed (scripts/build-examples.ts). Loading one makes no request. */
+export const EXAMPLES = examplesJson as unknown as Example[];
+
+const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+export const exampleStamp = (x: Example) => `pre-scanned on ${x.recordedAt.slice(0, 10)}, Base block ${x.tipBlock.toLocaleString('en-US')}`;
+
+/**
+ * One live scan. Never throws, never returns raw output: every failure (timeout, HTML error page, network) becomes
+ * a plain message. `signal` lets the page drop a scan it no longer wants.
+ */
+export async function runScan(address: string, network: string, opts: { fetch?: typeof fetch; timeoutMs?: number; signal?: AbortSignal; onPhase?: (phase: string) => void } = {}): Promise<ScanOutcome> {
+  const doFetch = opts.fetch ?? fetch;
+  const ctl = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; ctl.abort(); }, opts.timeoutMs ?? SCAN_TIMEOUT_MS);
+  opts.signal?.addEventListener('abort', () => ctl.abort(), { once: true });
+  try {
+    const res = await doFetch('/api/scan', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/x-ndjson, application/json' }, body: JSON.stringify({ address, network }), signal: ctl.signal });
+    let json: unknown, status = res.status;
+    if (/ndjson/.test(res.headers.get('content-type') ?? '') && res.body) {
+      // One JSON object per line: phases as the scan runs, then the result or the error.
+      const reader = res.body.getReader(), dec = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        buf += dec.decode(value, { stream: !done });
+        let nl: number;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+          if (!line) continue;
+          const ev = JSON.parse(line) as { phase?: string; result?: unknown; error?: string; status?: number };
+          if (ev.phase) opts.onPhase?.(ev.phase);
+          else if (ev.result) json = ev.result;
+          else if (typeof ev.error === 'string') { const { status: st, ...rest } = ev; json = rest; status = st ?? 502; }
+        }
+        if (done) break;
+      }
+    } else {
+      try { json = JSON.parse(await res.text()); } catch { json = undefined; }
+    }
+    if (status < 400 && json && typeof json === 'object' && 'subject' in json) return { ok: true, result: json as ScanResult };
+    if (json && typeof json === 'object' && typeof (json as ScanError).error === 'string') {
+      const e = json as ScanError;
+      return { ok: false, error: { ...e, hint: status !== 400 } };
+    }
+    // Not our JSON: the platform answered instead (e.g. a 504 HTML page when the function hits its time limit).
+    if (status === 504 || status === 408) return { ok: false, error: { error: TIMEOUT_MESSAGE, hint: true } };
+    return { ok: false, error: { error: `The scan service returned an unexpected response (HTTP ${status}).`, hint: true } };
+  } catch {
+    if (timedOut) return { ok: false, error: { error: TIMEOUT_MESSAGE, hint: true } };
+    return { ok: false, error: { error: 'Could not reach the scan service.', hint: true } };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export function ScanErrorBox({ error, onRetry }: { error: ScanError; onRetry?: () => void }) {
   return (
@@ -17,64 +95,199 @@ export function ScanErrorBox({ error, onRetry }: { error: ScanError; onRetry?: (
   );
 }
 
-/** The address box and the example chips. Both go to the scan's own page; nothing is scanned here. */
-export function ScanBox({ networks, autoFocusId }: { networks: Net[]; autoFocusId?: string }) {
-  const router = useRouter();
-  const [address, setAddress] = useState('');
+/**
+ * The scan, the rulebook and the review. With `provision`, the provisioning flow follows the review (/provision);
+ * otherwise the review ends with a link there carrying the same address or example.
+ */
+export function ScanForm({ networks, provision = false, initialAddress = '', initialExample, hero, heroArt, afterHero }: {
+  networks: Net[]; provision?: boolean; initialAddress?: string; initialExample?: string;
+  /** Home only: the form sits in the hero's right column, under this copy, beside the नियम wordmark. */
+  hero?: ReactNode;
+  /** Home only: the picture under the wordmark. */
+  heroArt?: ReactNode;
+  /** Home only: rendered between the hero and the result (the proven cards). */
+  afterHero?: ReactNode;
+}) {
+  const first = initialExample ? EXAMPLES.find((x) => x.id === initialExample) ?? null : null;
+  const [address, setAddress] = useState(ADDRESS_RE.test(initialAddress) ? initialAddress : '');
   const [network, setNetwork] = useState(networks[0]?.key ?? 'base');
-  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [phase, setPhase] = useState('');
+  const [result, setResult] = useState<ScanResult | null>(first?.rulebook ?? null);
+  const [example, setExample] = useState<Example | null>(first);
+  const [error, setError] = useState<ScanError | null>(null);
+  const [choice, setChoice] = useState<ReviewChoice | null>(null);
+  const inflight = useRef<AbortController | null>(null);
+  const resultRef = useRef<HTMLDivElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const shown = result ? `${result.subject}:${result.tipBlock}` : error ? 'error' : '';
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    const a = address.trim();
-    if (!ADDRESS_RE.test(a)) { setError('Enter a 0x-prefixed, 40-hex-character address.'); return; }
-    // Typing an address asks for a live result, even when it is one of the examples.
-    router.push(scanPath(network, a, !!exampleFor(network, a)));
+  // On the home page the result renders right under the hero: bring it into view when one arrives.
+  useEffect(() => {
+    if (!hero || !shown) return;
+    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    resultRef.current?.scrollIntoView?.({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+  }, [hero, shown]);
+
+  useEffect(() => {
+    if (!busy) return;
+    const t0 = Date.now();
+    setElapsed(0);
+    const id = setInterval(() => setElapsed(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [busy]);
+
+  /** What is on screen goes in the address bar (replacing, not adding history), so a reload or a shared link shows it again. */
+  function keepInUrl(q: Record<string, string>) {
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}?${new URLSearchParams(q)}`);
   }
 
-  return (
-    <div className="scan-box">
-      <form onSubmit={onSubmit} className="scan">
-        <label htmlFor={autoFocusId ?? 'address'} className="sr-only">Address</label>
-        <input id={autoFocusId ?? 'address'} name="address" placeholder="Paste a Base address (0x…)" value={address} onChange={(e) => { setAddress(e.target.value); setError(''); }}
-          autoComplete="off" spellCheck={false} aria-invalid={error ? true : undefined} aria-describedby={error ? 'scan-error' : undefined} />
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    await scan(address);
+  }
+
+  /** One live scan at a time: a second request while one runs is dropped. */
+  async function scan(raw: string, on: string = network) {
+    if (inflight.current) return;
+    const a = raw.trim();
+    if (!ADDRESS_RE.test(a)) { setError({ error: 'Enter a 0x-prefixed, 40-hex-character address.' }); setResult(null); setExample(null); return; }
+    const ctl = new AbortController();
+    inflight.current = ctl;
+    setBusy(true); setError(null); setResult(null); setExample(null);
+    keepInUrl({ address: a, network: on });
+    setPhase('');
+    const out = await runScan(a, on, { signal: ctl.signal, onPhase: setPhase });
+    if (inflight.current !== ctl) return; // dropped: an example was opened meanwhile
+    inflight.current = null;
+    setBusy(false);
+    if (out.ok) setResult(out.result); else setError(out.error);
+  }
+
+  // Back to what the address bar says after a reload or from a shared link: ?example= opens it, ?address= scans it again.
+  // Read in the browser, so both pages stay statically served (/provision's server already passes ?example= in).
+  useEffect(() => {
+    if (first) return;
+    const q = new URLSearchParams(window.location.search);
+    const x = EXAMPLES.find((e) => e.id === q.get('example'));
+    if (x) return showExample(x);
+    const a = q.get('address') ?? initialAddress;
+    const on = networks.some((n) => n.key === q.get('network')) ? q.get('network')! : network;
+    if (ADDRESS_RE.test(a)) { setAddress(a); setNetwork(on); void scan(a, on); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function showExample(x: Example) {
+    inflight.current?.abort();
+    inflight.current = null;
+    setBusy(false); setError(null);
+    setExample(x); setResult(x.rulebook);
+    // /provision reads ?example= on load: keep it in the address bar so a reload or a shared link shows the same rulebook
+    keepInUrl({ example: x.id });
+  }
+
+  const net = networks.find((n) => n.key === (result?.network ?? network)) ?? networks[0]!;
+  const scanNet = networks.find((n) => n.key === network)?.name ?? 'Base';
+
+  const chips = (
+    <div className="chips">
+      {EXAMPLES.map((x) => (
+        <button key={x.id} type="button" className="example" data-example={x.id} onClick={() => showExample(x)} aria-pressed={example?.id === x.id} data-tip={x.blurb}>
+          <strong>{x.label}</strong> <code>{short(x.rulebook.subject)}</code>
+        </button>
+      ))}
+    </div>
+  );
+
+  // /provision takes no address of its own: pasting one happens on the landing page.
+  const subject = result?.subject ?? (ADDRESS_RE.test(initialAddress) ? initialAddress : '');
+  const provisionEntry = subject ? (
+    <div className="examples prov-entry" data-prov-entry="loaded" aria-label="Pre-scanned examples">
+      <p>Rulebook for <code title={subject}>{short(subject)}</code> · <Link href="/">scan a different address</Link>, or switch example:</p>
+      {chips}
+    </div>
+  ) : (
+    <div className="examples prov-entry" data-prov-entry="empty" aria-label="Pre-scanned examples">
+      <p>Start with a scan, or pick an example:</p>
+      {chips}
+    </div>
+  );
+
+  const controls = provision ? provisionEntry : (
+    <>
+      <form ref={formRef} onSubmit={onSubmit} className="scan">
+        <label htmlFor="address" className="sr-only">Address</label>
+        <input id="address" name="address" placeholder="0x… paste an address" value={address} onChange={(e) => setAddress(e.target.value)}
+          autoComplete="off" spellCheck={false} aria-invalid={error && !result ? true : undefined} aria-describedby={error ? 'scan-error' : undefined} />
         <label htmlFor="network" className="sr-only">Network</label>
-        <select id="network" value={network} onChange={(e) => setNetwork(e.target.value)}>
+        <select id="network" value={network} onChange={(e) => setNetwork(e.target.value)} disabled={busy}>
           {networks.map((n) => <option key={n.key} value={n.key}>{n.name}</option>)}
         </select>
-        <button type="submit">Scan</button>
+        <button type="submit" disabled={busy} aria-disabled={busy}>{busy ? 'Reading…' : hero ? 'Write my niyam' : 'Read the rulebook'}</button>
       </form>
-      {error ? <p id="scan-error" role="alert" className="field-error">{error}</p> : null}
-      <ExampleChips />
-    </div>
-  );
-}
 
-/** The three pre-scanned examples, each a link to its own result page. */
-export function ExampleChips({ current, label = 'Or open an example:' }: { current?: string; label?: string }) {
-  return (
-    <div className="examples" aria-label="Pre-scanned examples">
-      <p className="small">{label}</p>
-      <div className="chips">
-        {EXAMPLES.map((x) => (
-          <Link key={x.id} href={scanPath('base', x.rulebook.subject)} className="example" data-example={x.id} data-tip={x.blurb} title={x.blurb}
-            aria-current={current?.toLowerCase() === x.rulebook.subject.toLowerCase() ? 'page' : undefined}>
-            <strong>{x.label}</strong> <code>{short(x.rulebook.subject)}</code>
-          </Link>
-        ))}
+      <div className="examples" aria-label="Pre-scanned examples">
+        <p className="muted small">No address handy? Try a pre-scanned one, it loads instantly:</p>
+        {chips}
       </div>
-    </div>
+    </>
   );
-}
 
-/** The closing call to action: back up to the address box, ready to paste. */
-export function FocusScan() {
+  const fullRulebook = result ? (
+    <details className="more" data-more="rulebook" open={!!result.blocked.length}>
+      <summary><strong>Full rulebook</strong><span>payees, contracts, other look-alikes, risks, coverage</span></summary>
+      <RulebookView rb={result} explorer={net.explorer} cache={result.cache} shownAbove={plantedOf(result)} />
+    </details>
+  ) : null;
+
   return (
-    <button type="button" className="btn primary" onClick={() => {
-      const i = document.getElementById('address') as HTMLInputElement | null;
-      const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      i?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
-      i?.focus({ preventScroll: true });
-    }}>Scan an address</button>
+    <section>
+      {hero ? (
+        <header className="hero">
+          <div className="hero-art">
+            <p className="wordmark" lang="hi" aria-hidden="true">नियम</p>
+            {heroArt}
+          </div>
+          <div className="hero-copy">{hero}<div data-reveal style={{ ['--d' as string]: 3 }}>{controls}</div></div>
+        </header>
+      ) : controls}
+
+      <div ref={resultRef} className="result-anchor">
+        {busy && <p className="muted" aria-live="polite" data-progress>{PHASE_TEXT[phase] ?? `Reading full history from ${scanNet}…`} {elapsed}s · large histories can take a few minutes.</p>}
+        {error && <ScanErrorBox error={error} onRetry={() => (formRef.current ? formRef.current.requestSubmit() : void scan(subject))} />}
+        {example && <p className="notice small" data-example-stamp>Example, not a live scan: {exampleStamp(example)}.</p>}
+        {result && provision ? (
+          // /provision: what was read on the left, minting it on the right, side by side. The review stays open: it is what gets signed.
+          <div className="prov-split">
+            <div className="prov-split-read">
+              <ResultSummary rb={result} explorer={net.explorer} />
+              {fullRulebook}
+              <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} remember={`${result.network}:${result.subject}:${result.tipBlock}`} />
+            </div>
+            <div className="prov-split-mint">
+              {choice ? <ProvisionFlow key={result.subject} choice={choice} network="base-sepolia" remember={result.subject} /> : null}
+            </div>
+          </div>
+        ) : null}
+        {result && !provision ? (
+          // the answer first; the detail folded, for anyone who wants to check it
+          <>
+            <ResultSummary rb={result} explorer={net.explorer} />
+            {fullRulebook}
+            <details className="more" data-more="review">
+              <summary><strong>What the owner would sign</strong><span>every batch, decoded line by line</span></summary>
+              <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} remember={`${result.network}:${result.subject}:${result.tipBlock}`} />
+            </details>
+          </>
+        ) : null}
+        {result && !provision ? (
+          <div className="next-step">
+            <p>Want these rules on your own accounts?</p>
+            <Link className="btn primary" href={example ? `/provision?example=${example.id}` : `/provision?address=${result.subject}&network=${result.network}`}>Provision them from this rulebook →</Link>
+          </div>
+        ) : null}
+      </div>
+      {afterHero}
+    </section>
   );
 }

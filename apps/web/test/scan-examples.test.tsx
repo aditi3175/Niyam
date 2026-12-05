@@ -9,8 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ExampleChips, ScanErrorBox } from '../app/scan-form';
-import { runScan, EXAMPLES, exampleStamp, TIMEOUT_MESSAGE, EXAMPLES_HINT } from '../app/scan-data';
+import { ScanForm, ScanErrorBox, runScan, EXAMPLES, exampleStamp, TIMEOUT_MESSAGE, EXAMPLES_HINT } from '../app/scan-form';
 import { RulebookView } from '../app/rulebook-view';
 import { ReviewScreen } from '../app/review-screen';
 
@@ -28,8 +27,8 @@ function noNetwork<T>(fn: () => T): T {
 }
 
 test('the example buttons render with no network, with truncated addresses', () => {
-  const html = noNetwork(() => renderToStaticMarkup(<ExampleChips />));
-  const buttons = [...html.matchAll(/<a[^>]*data-example="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
+  const html = noNetwork(() => renderToStaticMarkup(<ScanForm networks={NETS} />));
+  const buttons = [...html.matchAll(/<button[^>]*data-example="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g)];
   assert.ok(buttons.length >= 2 && buttons.length <= 3, `2–3 example buttons (got ${buttons.length})`);
   assert.ok(buttons.some(([, , inner]) => inner!.includes('0x468B…9195')), 'the real poisoning case 0x468B…9195 is offered');
   for (const [, , inner] of buttons) assert.ok(!FULL_ADDR.test(inner!), 'no full address on a button');
