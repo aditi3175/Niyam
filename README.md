@@ -2,6 +2,8 @@
 
 > **नियम** *niyam* — the rule.
 
+**Live:** https://niyam-lake.vercel.app — scan any Base address, see the on-chain proof at [/proof](https://niyam-lake.vercel.app/proof), mint your own accounts at [/provision](https://niyam-lake.vercel.app/provision).
+
 Every serious account control — a recipient allowlist, a cooling-off period, a second key — already exists, free,
 in products people already use. Almost nobody switches them on, because switching them on means reconstructing your
 own financial history by hand in a settings tab. Niyam is **an authoring agent that reads your history and proposes a
@@ -214,6 +216,7 @@ on-chain cap; config changes are immediate with two keys; look-alike detection i
 
 ## Submission
 
+- Live site: https://niyam-lake.vercel.app (deployed from `main` on Vercel; see [Deploy](#deploy-vercel)).
 - [`FEEDBACK.md`](FEEDBACK.md): findings from building on Bloxchain.
 - Bloxchain Builder Feedback Form: **not yet submitted**.
 - Demo video: script in [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md), runbook in
