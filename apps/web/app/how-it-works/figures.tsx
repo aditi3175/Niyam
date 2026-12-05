@@ -78,3 +78,30 @@ export function KeepsFig() {
 export function refusedStepId(): string | undefined {
   return PROOF.groups.find((g) => g.id === 'refused')?.rows.find((r) => /TargetNotWhitelisted/.test(r.actual))?.id;
 }
+
+const STEPS = [
+  { t: 'Scan', s: 'paste any address', need: 'no wallet · read-only', icon: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l5 5" /></> },
+  { t: 'Review', s: 'see the rules it proposes', need: 'nothing signed yet', icon: <><path d="M6 7h12M6 12h12M6 17h8" /></> },
+  { t: 'Mint', s: 'Vault and Spend accounts', need: 'your wallet · Base Sepolia', icon: <><rect x="4" y="7" width="16" height="13" rx="2.5" /><path d="M12 10.5v6M9 13.5h6M8 7V5.5a4 4 0 0 1 8 0V7" /></> },
+  { t: 'Approve & read back', s: 'put the rules on-chain, then check', need: 'owner signs · broadcaster submits', icon: <path d="M5 12.5l4.5 4.5L19 7.5" /> },
+];
+
+/** C: what the visitor does, and what each step needs from them (the same steps as /provision, plus the scan). */
+export function StepsFig() {
+  return (
+    <Fig id="steps"
+      label={STEPS.map((s, i) => `${i + 1}. ${s.t}: ${s.s}; ${s.need}.`).join(' ')}
+      caption="Only minting and approving use your wallet. Niyam holds no key at any step.">
+      <div className="hiw-steps-wrap"><ol className="pflow hiw-steps">
+        {STEPS.map((s) => (
+          <li key={s.t} className="pc">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{s.icon}</svg>
+            <span className="pc-t">{s.t}</span>
+            <span className="pc-s">{s.s}</span>
+            <span className="pc-need">{s.need}</span>
+          </li>
+        ))}
+      </ol></div>
+    </Fig>
+  );
+}

@@ -54,18 +54,18 @@ test('sidebar: no Scan link; one home link holds the wordmark and the large न�
 
 const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
-test('How it works: exactly two diagrams, each one labelled image; नियम is HTML text; scope line and buttons', async () => {
+test('How it works: three diagrams, each one labelled image; नियम is HTML text; scope line and buttons', async () => {
   const { default: HowItWorks } = await import('../app/how-it-works/page');
   const html = renderToStaticMarkup(<HowItWorks />);
-  assert.deepEqual((html.match(/data-hiw="[a-z]+"/g) ?? []).map((f) => f.slice(10, -1)), ['history', 'keeps']);
-  assert.equal((html.match(/<figure/g) ?? []).length, 2, 'exactly two figures');
-  assert.equal((html.match(/<div class="hiw-draw" role="img" aria-label="[^"]+"/g) ?? []).length, 2);
+  assert.deepEqual((html.match(/data-hiw="[a-z]+"/g) ?? []).map((f) => f.slice(10, -1)), ['history', 'keeps', 'steps']);
+  assert.equal((html.match(/<figure/g) ?? []).length, 3, 'three figures');
+  assert.equal((html.match(/<div class="hiw-draw" role="img" aria-label="[^"]+"/g) ?? []).length, 3);
   assert.ok(!/<text[^>]*>[^<]*नियम/.test(html), 'no Devanagari in SVG text');
   assert.match(html, /<span lang="sa">नियम<\/span>/);
   const t = text(html);
   for (const s of ['in your rulebook', 'never proposed', 'only if you tick them', 'Read-only: no wallet, no signing.',
     'refused even with the owner’s signature', 'waits one day', 'no wait', 'owner + broadcaster, not time-locked', 'no key',
-    'ETH only — ERC-20 isn’t enforced, it’s shown as a risk. Scans read Base mainnet; enforcement is on Base Sepolia.']) assert.ok(t.includes(s), s);
+    'no wallet · read-only', 'your wallet · Base Sepolia', 'owner signs · broadcaster submits', 'Niyam holds no key at any step.', 'ETH only — ERC-20 isn’t enforced, it’s shown as a risk. Scans read Base mainnet; enforcement is on Base Sepolia.']) assert.ok(t.includes(s), s);
   assert.match(html, /href="\/proof#3b"/, 'the refused row links its proof step');
   assert.match(html, />Scan an address</);
   assert.match(html, />See the proof</);

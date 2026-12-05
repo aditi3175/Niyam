@@ -1132,3 +1132,25 @@ button:active:not(:disabled), .btn:active { transform: translateY(1px); }
   .motion .hiw-arrow, .motion .pc + .pc::before { background: repeating-linear-gradient(180deg, var(--faint) 0 6px, transparent 6px 10px); background-size: 2px 20px; animation-name: dash-y; }
   .motion .pc + .pc::before { width: 2px; height: 1.4rem; top: -1.4rem; border-left-color: transparent; }
 }
+.hiw-steps-wrap { container-type: inline-size; }
+.hiw-steps { margin: 0; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
+.hiw-steps .pc { align-content: start; align-items: start; padding: 0.85rem 0.9rem; }
+.hiw-steps .pc svg { grid-row: span 3; stroke: var(--accent); }
+.pc-need { grid-column: 2; margin-top: 0.35rem; font-size: 0.82rem; font-weight: 600; color: var(--accent); }
+/* one column: connectors run down */
+.hiw-steps .pc + .pc::before { left: 1.85rem; width: 2px; top: -1.4rem; height: 1.4rem; border: 0; }
+.hiw-steps .pc + .pc::after { left: calc(1.85rem - 4px); top: -0.55rem; border: 5px solid transparent; border-top: 7px solid var(--line); border-bottom: 0; }
+.motion .hiw-steps .pc + .pc::before { background: repeating-linear-gradient(180deg, var(--faint) 0 6px, transparent 6px 10px); background-size: 2px 20px; animation: dash-y 0.9s linear infinite; }
+.hiw-steps .pc + .pc::before { background: var(--line); }
+/* two columns, then four: connectors run across; a new row has none */
+@container (min-width: 34rem) {
+  .hiw-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem 1.6rem; }
+  .hiw-steps .pc + .pc::before { left: -1.6rem; width: 1.6rem; top: calc(50% - 1px); height: 2px; }
+  .hiw-steps .pc + .pc::after { left: -0.55rem; top: calc(50% - 5px); border: 5px solid transparent; border-left: 7px solid var(--line); border-right: 0; }
+  .motion .hiw-steps .pc + .pc::before { background: repeating-linear-gradient(90deg, var(--faint) 0 6px, transparent 6px 10px); background-size: 20px 2px; animation-name: dash-x; }
+  .hiw-steps .pc:nth-child(3)::before, .hiw-steps .pc:nth-child(3)::after { display: none; }
+}
+@container (min-width: 60rem) {
+  .hiw-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .hiw-steps .pc:nth-child(3)::before, .hiw-steps .pc:nth-child(3)::after { display: block; }
+}
