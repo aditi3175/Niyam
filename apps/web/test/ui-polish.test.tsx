@@ -31,23 +31,24 @@ test('proof-data.json is exactly what the committed evidence produces (nothing h
   execFileSync(process.execPath, [join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'scripts/build-proof-data.ts', '--check'], { cwd: ROOT, stdio: 'pipe' });
 });
 
-test('the home strip shows three results with Basescan links from the evidence, addresses truncated', () => {
+test('the home strip is three connected tiles from the evidence: paid, refused, locked; no error codes', () => {
   const html = renderToStaticMarkup(<ProvenStrip />);
   assert.equal((html.match(/data-proven=/g) ?? []).length, 3);
   assert.ok(html.includes(PROOF.hero.allowed.link) && html.includes(PROOF.hero.refused.link), 'links come from the evidence');
-  assert.match(text(html), /TargetNotWhitelisted\(0xC865…fD40 \(look-alike\), 0x846cbbd7 \(niyamPay\)\)/);
-  assert.match(html, /href="\/proof#rules"/);
-  const refused = html.match(/<article class="card bad"[\s\S]*?<\/article>/)![0];
-  assert.match(text(refused), /Valid owner signature\. Refused anyway\./);
-  assert.ok(!/BROADCASTER submits/.test(refused));
-  const pair = [...refused.matchAll(/<code class="addr-diff" title="(0x[0-9a-fA-F]{40})">([\s\S]*?)<\/code>/g)];
-  assert.deepEqual(pair.map((m) => m[1]), [PROOF.proofAccount.payee, PROOF.proofAccount.lookalike], 'payee above look-alike, from the evidence');
+  const t = text(html);
+  for (const w of ['PAID', 'REFUSED', 'LOCKED']) assert.match(t, new RegExp(w));
+  const n = PROOF.hero.rules.result.match(/(\d+) of (\d+)/)!;
+  assert.ok(t.includes(`(${n[1]} of ${n[2]} refused)`), 'the one-key count comes from the evidence');
+  assert.match(html, /href="\/proof#keys"/);
+  assert.ok(t.includes(`All ${PROOF.run.steps} steps`));
+  assert.doesNotMatch(t, /TargetNotWhitelisted|record COMPLETED|NoPermission/, 'no error codes or record lines on home');
+  const pair = [...html.matchAll(/<code class="pv-addr" title="(0x[0-9a-fA-F]{40})">([\s\S]*?)<\/code>/g)];
+  assert.deepEqual(pair.map((m) => m[1]), [PROOF.proofAccount.payee, PROOF.proofAccount.lookalike]);
   for (const [, a, inner] of pair) {
     assert.equal(inner!.replace(/<[^>]+>/g, ''), `${a!.slice(0, 6)}…${a!.slice(-4)}`, 'truncated');
-    assert.deepEqual([...inner!.matchAll(/<span class="differ">([^<]*)<\/span>/g)].map((m) => m[1]), [a!.slice(-1)], 'only the differing last character is dimmed');
-    assert.deepEqual([...inner!.matchAll(/<mark class="same">([^<]*)<\/mark>/g)].map((m) => m[1]), [a!.slice(0, 6), a!.slice(-4, -1)], 'the shared start and end are highlighted');
+    assert.deepEqual([...inner!.matchAll(/<mark class="pv-diff">([^<]*)<\/mark>/g)].map((m) => m[1]), [a!.slice(-1)], 'only the differing character is marked');
   }
-  assert.equal(text(html).match(FULL), null, 'no full address on the strip');
+  assert.equal(t.match(FULL), null, 'no full address on the strip');
 });
 
 test('/proof lists every group with every row, links and live-clock slots; addresses truncated', () => {

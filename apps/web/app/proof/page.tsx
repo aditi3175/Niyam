@@ -117,7 +117,7 @@ export default function ProofPage() {
         <Fortress groups={head} />
       </section>
 
-      <section id="who" className="fig" aria-labelledby="who-h">
+      <section id="keys" className="fig" aria-labelledby="who-h">
         <div className="fig-head"><h2 id="who-h"><span className="sec-n" aria-hidden>२</span>Who holds which key</h2><p>Every key alone is refused. Two keys together open it. Watch it try.</p></div>
         <KeyMap actors={actors} />
         <details className="fine"><summary>The full roles table</summary>
@@ -142,7 +142,7 @@ export default function ProofPage() {
         ))}</ul>
       </section>
 
-      <section className="fig" aria-labelledby="steps-h">
+      <section id="steps" className="fig" aria-labelledby="steps-h">
         <div className="fig-head"><h2 id="steps-h"><span className="sec-n" aria-hidden>४</span>Every step</h2><p>Each step with its transaction. Open Details for what was tried, by whom.</p></div>
         <div className="step-groups">
           {[...head, ...(other ? [other] : [])].map((g) => (
