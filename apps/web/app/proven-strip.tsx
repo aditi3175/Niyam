@@ -36,6 +36,7 @@ export function ProvenStrip() {
           <Link href={rules.link}>All {PROOF.run.steps} proof steps →</Link>
         </article>
       </div>
+      <p className="more-link"><Link href="/how-it-works">How it works →</Link></p>
     </section>
   );
 }

@@ -225,6 +225,7 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
         </select>
         <button type="submit" disabled={busy} aria-disabled={busy}>{busy ? 'Reading…' : hero ? 'Write my niyam' : 'Read the rulebook'}</button>
       </form>
+      {hero ? <p className="readonly" data-readonly="">Read-only · no wallet · no signing</p> : null}
 
       <div className="examples" aria-label="Pre-scanned examples">
         <p className="muted small">No address handy? Try a pre-scanned one, it loads instantly:</p>

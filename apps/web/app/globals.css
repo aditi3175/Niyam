@@ -744,3 +744,17 @@ button:active:not(:disabled) { transform: scale(0.97); }
   .motion .stats li { opacity: 1; transform: none; }
 }
 .prov-split-read > :first-child, .prov-split-mint > :first-child { margin-top: 0; }
+
+/* ── add-on 2026-12-05: small additions on the current look ─────────────────────────────────── */
+.readonly { margin: 0.55rem 0 0 0.3rem; font-size: 0.82rem; color: var(--muted); }
+.scope-line { margin: 2.5rem 0 0; font-size: 0.9rem; text-align: center; }
+.scope-line a { color: var(--muted); text-decoration-color: var(--accent); text-underline-offset: 4px; }
+.scope-line a:hover { color: var(--fg); }
+.more-link { margin: 1rem 0 0; font-size: 0.92rem; }
+.more-link a { color: var(--accent); }
+.site-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1.4rem; font-size: 0.88rem; }
+.site-foot a { color: var(--muted); }
+.site-foot a:hover { color: var(--fg); }
+.site-head .lbl-short { display: none; }
+@media (max-width: 22.4rem) { .site-head .lbl-full { display: none; } .site-head .lbl-short { display: inline; } }
+@media (max-width: 22.4rem) { .site-head nav { gap: 0.6rem; padding-left: 0.75rem; padding-right: 0.75rem; } .site-head a.nav { font-size: 0.84rem; } }

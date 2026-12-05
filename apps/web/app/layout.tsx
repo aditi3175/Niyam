@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono, Noto_Sans_Devanagari, Yatra_One } from 'next/font/google';
 import './globals.css';
-import { Nav } from './nav';
+import { Nav, GITHUB_URL } from './nav';
+import { PROOF } from './proof-data';
 import { Motion } from './motion';
 
 const sans = Instrument_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -28,7 +29,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <Nav />
         {children}
-        <footer className="site-foot">Native ETH payments only · Niyam can propose, never move value</footer>
+        <footer className="site-foot">
+          <a href={GITHUB_URL} target="_blank" rel="noreferrer">GitHub</a>
+          <a href={`${GITHUB_URL}#readme`} target="_blank" rel="noreferrer">Docs</a>
+          <a href="/how-it-works#covers">Scope</a>
+          <span>Network: Base Sepolia · <a href={PROOF.accounts.vault.link} target="_blank" rel="noreferrer">Vault ↗</a> · <a href={PROOF.accounts.spend.link} target="_blank" rel="noreferrer">Spend ↗</a></span>
+        </footer>
         <Motion />
       </body>
     </html>
