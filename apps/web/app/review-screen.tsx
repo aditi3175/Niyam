@@ -7,7 +7,7 @@ import {
   type Encoded, type Review, type ReviewItem, type Profile,
 } from '@niyam/encoder';
 import { AddrDiff, closest } from './addr-diff';
-import { clean } from './format';
+import { kept, clean } from './format';
 
 const day = (s: number) => (s ? new Date(s * 1000).toISOString().slice(0, 10) : '—');
 const lc = (s: string) => s.toLowerCase();
@@ -42,13 +42,25 @@ function Text({ s, partners }: { s: string; partners: Partners }) {
 
 export interface ReviewChoice { vault?: Encoded; spend?: Encoded; vaultReview?: Review; spendReview?: Review; offerable: boolean }
 
-export function ReviewScreen({ rb, explorer, initialTicked = [], initialVaultPayees, onChange }: {
+export function ReviewScreen({ rb, explorer, initialTicked = [], initialVaultPayees, onChange, remember }: {
   rb: Rulebook; explorer: string; initialTicked?: string[]; initialVaultPayees?: string[]; onChange?: (c: ReviewChoice) => void;
+  /** Keep the ticks across a reload in this tab, under this key: they decide what is signed. */
+  remember?: string;
 }) {
   const [ticked, setTicked] = useState<string[]>(initialTicked);
   const proposed = rb.payees.filter((p) => p.included);
   // The Vault's set is narrow by default: the most-paid proposed payee only.
   const [vaultPayees, setVaultPayees] = useState<string[]>(initialVaultPayees ?? (proposed[0] ? [proposed[0].id] : []));
+  // restored after mount (the server render has the defaults), then saved on every change; only ids this rulebook has
+  const [restored, setRestored] = useState(!remember);
+  useEffect(() => {
+    if (!remember) return;
+    const s = kept.get<{ ticked: string[]; vaultPayees: string[] }>(`review:${remember}`);
+    const known = new Set([...rb.payees, ...rb.targets].map((r) => r.id));
+    if (s) { setTicked(s.ticked.filter((id) => known.has(id))); setVaultPayees(s.vaultPayees.filter((id) => known.has(id))); }
+    setRestored(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (remember && restored) kept.set(`review:${remember}`, { ticked, vaultPayees }); }, [remember, restored, ticked, vaultPayees]);
   const partners = useMemo(() => partnersOf(rb), [rb]);
   const build = (profile: Profile) => {
     try {

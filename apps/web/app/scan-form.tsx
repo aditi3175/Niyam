@@ -111,29 +111,42 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
     return () => clearInterval(id);
   }, [busy]);
 
+  /** What is on screen goes in the address bar (replacing, not adding history), so a reload or a shared link shows it again. */
+  function keepInUrl(q: Record<string, string>) {
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}?${new URLSearchParams(q)}`);
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     await scan(address);
   }
 
   /** One live scan at a time: a second request while one runs is dropped. */
-  async function scan(raw: string) {
+  async function scan(raw: string, on: string = network) {
     if (inflight.current) return;
     const a = raw.trim();
     if (!ADDRESS_RE.test(a)) { setError({ error: 'Enter a 0x-prefixed, 40-hex-character address.' }); setResult(null); setExample(null); return; }
     const ctl = new AbortController();
     inflight.current = ctl;
     setBusy(true); setError(null); setResult(null); setExample(null);
-    const out = await runScan(a, network, { signal: ctl.signal });
+    keepInUrl({ address: a, network: on });
+    const out = await runScan(a, on, { signal: ctl.signal });
     if (inflight.current !== ctl) return; // dropped: an example was opened meanwhile
     inflight.current = null;
     setBusy(false);
     if (out.ok) setResult(out.result); else setError(out.error);
   }
 
-  // /provision arriving from a live scan (?address=): read it straight away, there is no box to submit.
+  // Back to what the address bar says after a reload or from a shared link: ?example= opens it, ?address= scans it again.
+  // Read in the browser, so both pages stay statically served (/provision's server already passes ?example= in).
   useEffect(() => {
-    if (provision && !first && ADDRESS_RE.test(initialAddress)) void scan(initialAddress);
+    if (first) return;
+    const q = new URLSearchParams(window.location.search);
+    const x = EXAMPLES.find((e) => e.id === q.get('example'));
+    if (x) return showExample(x);
+    const a = q.get('address') ?? initialAddress;
+    const on = networks.some((n) => n.key === q.get('network')) ? q.get('network')! : network;
+    if (ADDRESS_RE.test(a)) { setAddress(a); setNetwork(on); void scan(a, on); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function showExample(x: Example) {
@@ -141,6 +154,8 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
     inflight.current = null;
     setBusy(false); setError(null);
     setExample(x); setResult(x.rulebook);
+    // /provision reads ?example= on load: keep it in the address bar so a reload or a shared link shows the same rulebook
+    keepInUrl({ example: x.id });
   }
 
   const net = networks.find((n) => n.key === (result?.network ?? network)) ?? networks[0]!;
@@ -159,9 +174,10 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
   // /provision takes no address of its own: pasting one happens on the landing page.
   const subject = result?.subject ?? (ADDRESS_RE.test(initialAddress) ? initialAddress : '');
   const provisionEntry = subject ? (
-    <p className="prov-entry" data-prov-entry="loaded">
-      Rulebook for <code title={subject}>{short(subject)}</code> · <Link href="/">scan a different address</Link>
-    </p>
+    <div className="examples prov-entry" data-prov-entry="loaded" aria-label="Pre-scanned examples">
+      <p>Rulebook for <code title={subject}>{short(subject)}</code> · <Link href="/">scan a different address</Link>, or switch example:</p>
+      {chips}
+    </div>
   ) : (
     <div className="examples prov-entry" data-prov-entry="empty" aria-label="Pre-scanned examples">
       <p>Start with a scan, or pick an example:</p>
@@ -218,10 +234,10 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
             <div className="prov-split-read">
               <ResultSummary rb={result} explorer={net.explorer} />
               {fullRulebook}
-              <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} />
+              <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} remember={`${result.network}:${result.subject}:${result.tipBlock}`} />
             </div>
             <div className="prov-split-mint">
-              {choice ? <ProvisionFlow key={result.subject} choice={choice} network="base-sepolia" /> : null}
+              {choice ? <ProvisionFlow key={result.subject} choice={choice} network="base-sepolia" remember={result.subject} /> : null}
             </div>
           </div>
         ) : null}
@@ -232,14 +248,14 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
             {fullRulebook}
             <details className="more" data-more="review">
               <summary><strong>What the owner would sign</strong><span>every batch, decoded line by line</span></summary>
-              <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} />
+              <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} remember={`${result.network}:${result.subject}:${result.tipBlock}`} />
             </details>
           </>
         ) : null}
         {result && !provision ? (
           <div className="next-step">
             <p>Want these rules on your own accounts?</p>
-            <Link className="btn primary" href={example ? `/provision?example=${example.id}` : `/provision?address=${result.subject}`}>Provision them from this rulebook →</Link>
+            <Link className="btn primary" href={example ? `/provision?example=${example.id}` : `/provision?address=${result.subject}&network=${result.network}`}>Provision them from this rulebook →</Link>
           </div>
         ) : null}
       </div>

@@ -8,14 +8,14 @@
  * The page holds no key. The owner's wallet sends the two mints and signs typed data; nothing else leaves the
  * browser except the signed packages the owner downloads. Same code as scripts/provision.ts (@niyam/chain).
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPublicClient, createWalletClient, custom, http, getAddress, isAddress, type Address, type Chain, type WalletClient } from 'viem';
 import { base, baseSepolia } from 'viem/chains';
 import { NETWORKS, rpcUrl, VAULT_MIN_TIMELOCK_SEC, type NetworkKey } from '@niyam/config';
 import { mintAccount, signPackage, packageToJson, auditPermissions, readRoles, walletSigner, NIYAM_PAY_SELECTOR, type Ctx } from '@niyam/chain';
 import type { Encoded } from '@niyam/encoder';
 import type { ReviewChoice } from './review-screen';
-import { short } from './format';
+import { short, kept } from './format';
 
 /** Signatures in a package stay valid this long: the broadcaster must submit within it. */
 const PACKAGE_TTL_SEC = 3_600n;
@@ -25,16 +25,41 @@ const eth = (): Eip1193 | undefined => (globalThis as { ethereum?: Eip1193 }).et
 type Acct = 'vault' | 'spend';
 interface State { address?: Address; mintHash?: string; signed?: boolean; audit?: { ok: boolean; notes: string[] } }
 
-export function ProvisionFlow({ choice, network }: { choice: ReviewChoice; network: string }) {
+type Saved = { owner?: Address; roles: { vaultBroadcaster: string; spendBroadcaster: string; guardian: string }; acct: Record<Acct, State> };
+
+/** `remember`: keep the progress (keys named, accounts minted, packages signed) across a reload in this tab, under this key. */
+export function ProvisionFlow({ choice, network, remember }: { choice: ReviewChoice; network: string; remember?: string }) {
+  // Rendered in the browser only (after the review reports its choice), so reading this tab's storage here is safe.
+  const [saved] = useState(() => (remember ? kept.get<Saved>(`prov:${network}:${remember}`) : undefined));
   const net = NETWORKS[network as NetworkKey];
   const chain: Chain = network === 'base' ? base : baseSepolia;
   const pub = useMemo(() => createPublicClient({ chain, transport: http(rpcUrl(net)) }), [network]); // eslint-disable-line react-hooks/exhaustive-deps
   const [owner, setOwner] = useState<Address>();
   const [wallet, setWallet] = useState<WalletClient>();
-  const [roles, setRoles] = useState({ vaultBroadcaster: '', spendBroadcaster: '', guardian: '' });
-  const [acct, setAcct] = useState<Record<Acct, State>>({ vault: {}, spend: {} });
+  const [roles, setRoles] = useState(saved?.roles ?? { vaultBroadcaster: '', spendBroadcaster: '', guardian: '' });
+  const [acct, setAcct] = useState<Record<Acct, State>>(saved?.acct ?? { vault: {}, spend: {} });
+  // whose accounts the saved progress is: a different wallet connecting starts the mint steps over
+  const [acctOwner, setAcctOwner] = useState<Address | undefined>(saved?.owner);
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
+
+  useEffect(() => { if (remember) kept.set(`prov:${network}:${remember}`, { owner: owner ?? acctOwner, roles, acct } satisfies Saved); }, [remember, network, owner, acctOwner, roles, acct]);
+
+  // After a reload: if the wallet still has this site connected (no prompt), on the right network, as the same owner, carry on.
+  useEffect(() => {
+    const p = eth();
+    if (!p || !saved?.owner) return;
+    void (async () => {
+      try {
+        const [a] = (await p.request({ method: 'eth_accounts' })) as string[];
+        const id = Number(await p.request({ method: 'eth_chainId' }));
+        if (a && id === net.chainId && getAddress(a) === saved.owner) {
+          setOwner(saved.owner);
+          setWallet(createWalletClient({ chain, transport: custom(p), account: saved.owner }));
+        }
+      } catch { /* not connected: the Connect button stays */ }
+    })();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const problems = rolesProblems(owner, roles);
   const enc: Record<Acct, Encoded | undefined> = { vault: choice.vault, spend: choice.spend };
@@ -50,8 +75,11 @@ export function ProvisionFlow({ choice, network }: { choice: ReviewChoice; netwo
     const [a] = (await p.request({ method: 'eth_requestAccounts' })) as string[];
     const id = Number(await p.request({ method: 'eth_chainId' }));
     if (id !== net.chainId) await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: `0x${net.chainId.toString(16)}` }] });
-    setOwner(getAddress(a!));
-    setWallet(createWalletClient({ chain, transport: custom(p), account: getAddress(a!) }));
+    const who = getAddress(a!);
+    if (acctOwner && acctOwner !== who) setAcct({ vault: {}, spend: {} });
+    setAcctOwner(who);
+    setOwner(who);
+    setWallet(createWalletClient({ chain, transport: custom(p), account: who }));
   });
 
   const mint = (k: Acct) => run(`Mint ${k === 'vault' ? 'Vault' : 'Spend'}`, async () => {
