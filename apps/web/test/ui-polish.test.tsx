@@ -18,6 +18,7 @@ import { RulebookView } from '../app/rulebook-view';
 import { ReviewScreen } from '../app/review-screen';
 import { ProvisionFlow } from '../app/provision-flow';
 import { EXAMPLES } from '../app/scan-form';
+import { appsLine } from '../app/counts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -144,4 +145,21 @@ test('provisioning steps are numbered once (by the list), with themed buttons', 
   assert.match(html, /<ol class="prov-steps">/);
   assert.ok(!/<h4>\s*\d+\.\s/.test(html), 'no hand-written number inside a step heading');
   assert.match(html, /<button type="button" class="primary"[^>]*>Connect wallet<\/button>/);
+});
+
+test('home and /provision count apps the same way, from the scan', () => {
+  for (const { rulebook: ex } of EXAMPLES) {
+    const proposed = ex.targets.filter((t) => t.included).length;
+    const once = ex.targets.filter((t) => t.evidence.occurrences === 1).length;
+    assert.equal(proposed + once, ex.targets.length, 'every app is either proposed or called once');
+    assert.match(appsLine(ex), new RegExp(`^${proposed} apps?`));
+  }
+});
+
+test('home stats render their final numbers at once (no count-up), and the guard is named on Base Sepolia', () => {
+  const src = (f: string) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'app', f), 'utf8');
+  assert.doesNotMatch(src('motion.tsx') + src('page.tsx'), /CountUp/);
+  assert.match(src('page.tsx'), /guard on Base Sepolia/);
+  assert.match(src('opengraph-image.tsx'), /guard on Base Sepolia/);
+  assert.match(src('layout.tsx'), /Niyam — pay only who you’ve paid before/);
 });

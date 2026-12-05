@@ -1,5 +1,6 @@
 import type { Rulebook } from '@niyam/author';
 import { short } from './format';
+import { SvgStage } from './deva-overlay';
 
 type Kind = 'ok' | 'tick' | 'bad' | 'held';
 type Lane = { kind: Kind; label: string; addr: string; title?: string };
@@ -35,6 +36,7 @@ export function RulebookDiagram({ rb }: { rb: Rulebook }) {
   const path = (ly: number) => `M${you + 34} ${cy} L${shield - 32} ${cy} C ${shield + 40} ${cy}, ${shield + 50} ${ly}, ${dest - 86} ${ly} L ${dest - 6} ${ly}`;
   return (
     <figure className="rbd" aria-label="What this rulebook allows and refuses">
+      <SvgStage w={720} h={H} className="rbd-stage" word={{ x: shield, y: cy + 2, size: 22 }}>
       <svg viewBox={`0 0 720 ${H}`} role="img" aria-labelledby="rbd-t">
         <title id="rbd-t">{lanes.map((l) => `${l.label}: ${l.addr} (${l.kind === 'ok' ? 'allowed' : l.kind === 'tick' ? 'only if ticked' : l.kind === 'bad' ? 'refused' : 'left out'})`).join('; ')}</title>
         {lanes.map((l, i) => <path key={i} d={path(y(i))} className={`lane ${l.kind}`} />)}
@@ -51,7 +53,6 @@ export function RulebookDiagram({ rb }: { rb: Rulebook }) {
         </g>
         <g className="node shield" transform={`translate(${shield - 250} ${cy - 160})`}>
           <path d="M250 112 L290 126 V160 C290 188 272 204 250 212 C228 204 210 188 210 160 V126 Z" />
-          <text x="250" y="170" className="deva">नियम</text>
         </g>
         {lanes.map((l, i) => (
           <g key={`d${i}`} className={`dest ${l.kind}`}>
@@ -63,6 +64,7 @@ export function RulebookDiagram({ rb }: { rb: Rulebook }) {
           </g>
         ))}
       </svg>
+      </SvgStage>
       <ul className="rbd-list">
         {lanes.map((l, i) => (
           <li key={i} className={`s-${l.kind}`} title={l.title}>

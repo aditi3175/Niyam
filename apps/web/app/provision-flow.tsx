@@ -125,7 +125,7 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list' }: { 
   const rolesForm = (
     <div className="roles-form">
       {(['vaultBroadcaster', 'spendBroadcaster', 'guardian'] as const).map((f) => (
-        <label key={f}>{{ vaultBroadcaster: 'Vault broadcaster (a person, on a second device)', spendBroadcaster: 'Spend broadcaster (your own relayer key)', guardian: 'Guardian (recovery)' }[f]}
+        <label key={f}>{{ vaultBroadcaster: 'Vault broadcaster (a person, on a second device)', spendBroadcaster: 'Spend broadcaster (your own key, on your own machine)', guardian: 'Guardian (recovery)' }[f]}
           <input type="text" value={roles[f]} onChange={(e) => setRoles((r) => ({ ...r, [f]: e.target.value.trim() }))} placeholder="0x…" spellCheck={false} autoComplete="off" disabled={!!acct.vault.address} />
         </label>
       ))}

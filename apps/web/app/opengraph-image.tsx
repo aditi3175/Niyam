@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 
-export const alt = 'Niyam: rules your account keeps, even when you don’t. Enforced on-chain by a Bloxchain guard.';
+export const alt = 'Niyam: pay only who you’ve paid before. Enforced on-chain by a Bloxchain guard on Base Sepolia.';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -16,10 +16,10 @@ export default function Image() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div style={{ fontSize: 40, color: '#F3CDB0', fontWeight: 700 }}>Niyam</div>
           <div style={{ fontSize: 68, fontWeight: 800, lineHeight: 1.05, display: 'flex', flexDirection: 'column' }}>
-            <span>Rules your account keeps,</span>
-            <span style={{ color: '#F3CDB0' }}>even when you don’t.</span>
+            <span>Pay only who</span>
+            <span style={{ color: '#F3CDB0' }}>you’ve paid before.</span>
           </div>
-          <div style={{ fontSize: 28, color: '#F3CDB0' }}>Enforced on-chain by a Bloxchain guard on Base</div>
+          <div style={{ fontSize: 28, color: '#F3CDB0' }}>Enforced on-chain by a Bloxchain guard on Base Sepolia</div>
         </div>
       </div>
     ),

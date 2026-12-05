@@ -160,7 +160,8 @@ input[type='checkbox'] { accent-color: var(--accent); width: 1.05rem; height: 1.
 /* ── result: the answer first, the detail folded ── */
 /* rulebook diagram: the landing picture, drawn from this scan */
 .rbd { margin: 0.4rem 0 0; }
-.rbd svg { width: 100%; max-width: 46rem; height: auto; display: block; margin: 0 auto; overflow: visible; }
+.rbd svg { width: 100%; height: auto; display: block; overflow: visible; }
+.rbd-stage { max-width: 46rem; margin: 0 auto; }
 .rbd .lane { fill: none; stroke-width: 2; }
 .rbd .lane.ok { stroke: var(--ok); opacity: 0.7; }
 .rbd .lane.tick { stroke: var(--accent); stroke-dasharray: 7 6; opacity: 0.8; }
@@ -193,7 +194,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 1.05rem; height: 1.
 .rbd-list b { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 .rbd-list code { font-size: 0.9rem; overflow-wrap: anywhere; }
 .rbd-list em { font-style: normal; font-weight: 700; }
-@media (max-width: 47.99rem) { .rbd svg { display: none; } .rbd-list { display: grid; } }
+@media (max-width: 47.99rem) { .rbd-stage { display: none; } .rbd-list { display: grid; } }
 .answer-risk { margin: 1rem 0 0; padding: 0.6rem 0.9rem; border-left: 3px solid var(--accent); font-size: 0.92rem; color: var(--muted); }
 .answer-risk b { color: var(--accent); }
 
@@ -279,12 +280,13 @@ mark.same { background: var(--hl); color: var(--fg); font-weight: 700; border-ra
 .lookalike .label { font-size: 0.85rem; margin: 0 0 0.15rem; }
 .lookalike .label strong { color: var(--fg); }
 .lookalike .label.poison strong { color: var(--bad); }
-.lookalike .addr-row { overflow-x: auto; }
+.lookalike .addr-row { overflow: visible; }
 .lookalike .addr {
-  font-family: var(--mono); white-space: nowrap; display: inline-block; letter-spacing: 0.02em;
-  font-size: clamp(0.6rem, 2.9vw, 1.55rem); line-height: 1.5;
+  /* 42 characters as two aligned lines of 21: both full addresses visible, the matching end included */
+  font-family: var(--mono); white-space: normal; word-break: break-all; overflow-wrap: anywhere; display: inline-block;
+  width: 21.5ch; max-width: 100%; letter-spacing: 0; font-size: clamp(1rem, 4.6vw, 1.45rem); line-height: 1.45;
 }
-.lookalike.low .addr { font-size: clamp(0.66rem, 2.9vw, 1.05rem); }
+.lookalike.low .addr { font-size: clamp(0.95rem, 4.2vw, 1.15rem); }
 .lookalike a.addr { text-decoration: none; }
 .lookalike .caption { margin: 0 0 0.4rem; font-size: 0.9rem; font-weight: 600; color: var(--warnc); }
 .pair-short { font-family: var(--mono); font-size: 0.85rem; margin: 0 0 0.9rem; display: grid; gap: 0.15rem; }
@@ -361,7 +363,6 @@ footer { font-size: 0.85rem; }
   .proof-rows dl { grid-template-columns: 1fr; }
   .proof-rows dt { margin-top: 0.2rem; }
   .lookalike { padding: 0.75rem 0.6rem; }
-  .lookalike .addr { letter-spacing: 0; white-space: normal; word-break: break-all; font-size: 0.95rem; }
   .answer { padding: 1.1rem 1rem; }
   .answer-lines li { grid-template-columns: 2.2rem minmax(0, 1fr); gap: 0.7rem; }
   .answer-lines strong { font-size: 1.6rem; }
@@ -420,7 +421,7 @@ main.home { padding-top: 2.5rem; }
 /* guard diagram: flat strokes */
 .guard { margin: 1.5rem 0 0; padding-top: 1.5rem; border-top: 1px solid var(--line); }
 .guard svg { width: 100%; height: auto; display: block; overflow: visible; }
-.guard svg.guard-narrow { display: none; }
+.guard .guard-narrow { display: none; }
 .guard-narrow .node text { font-size: 14.5px; }
 .guard-narrow .dest .lbl { font-size: 14px; }
 .guard-narrow .dest .addr { font-size: 14.5px; }
@@ -488,7 +489,7 @@ main.wide { max-width: var(--wide); }
 .fig svg { width: 100%; height: auto; display: block; overflow: visible; }
 
 /* fortress */
-.fort svg { max-width: 62rem; margin: 0 auto; }
+.fort-stage { max-width: 62rem; margin: 0 auto; }
 .fort .ring { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 6; }
 .fort .ring.far { opacity: 0.5; }
 .fort .gate-arc { fill: none; stroke-width: 9; stroke-linecap: round; }
@@ -733,11 +734,11 @@ button:active:not(:disabled) { transform: scale(0.97); }
   .stats li:nth-child(n + 3) { border-top: 1px solid var(--line); }
 }
 @media (max-width: 47.99rem) {
-  .guard svg.guard-wide { display: none; }
-  .guard svg.guard-narrow { display: block; max-width: 26rem; }
+  .guard .guard-wide { display: none; }
+  .guard .guard-narrow { display: block; max-width: 26rem; }
 }
 @media (max-width: 40rem) {
-  .fort svg { display: none; }
+  .fort-stage { display: none; }
   .fort-list { display: grid; }
   .fort figcaption { display: none; }
   /* the safes keep their size and scroll inside their own box; the page never scrolls sideways */
@@ -1045,3 +1046,8 @@ details.signs li { overflow-wrap: anywhere; margin-bottom: 0.5rem; }
 .read-end .btn:not(.primary) { border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; background: transparent; text-decoration: none; padding: 0.55rem 1.2rem; }
 @media (max-width: 30rem) { .hiw-two { grid-template-columns: minmax(0, 1fr); } }
 .hiw-row.ok, .hiw-row.bad { color: var(--fg); margin: 0; }
+
+/* नियम over a drawing: HTML text, positioned in the drawing's units (see deva-overlay.tsx) */
+.svg-stage { position: relative; container-type: inline-size; }
+.deva-over { position: absolute; transform: translate(-50%, -50%); font-family: var(--deva); font-weight: 400; line-height: 1; color: var(--accent-ink); white-space: nowrap; pointer-events: none; }
+.answer-apps { margin: 0.8rem 0 0; font-size: 0.92rem; color: var(--muted); }

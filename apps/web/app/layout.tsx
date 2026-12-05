@@ -16,10 +16,10 @@ const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: { default: 'Niyam — your rulebook, from your own history', template: '%s · Niyam' },
+  title: { default: 'Niyam — pay only who you’ve paid before', template: '%s · Niyam' },
   description: DESCRIPTION,
-  openGraph: { type: 'website', siteName: 'Niyam', title: 'Niyam — rules your account keeps, even when you don’t', description: DESCRIPTION },
-  twitter: { card: 'summary_large_image', title: 'Niyam — rules your account keeps, even when you don’t', description: DESCRIPTION },
+  openGraph: { type: 'website', siteName: 'Niyam', title: 'Niyam — pay only who you’ve paid before', description: DESCRIPTION },
+  twitter: { card: 'summary_large_image', title: 'Niyam — pay only who you’ve paid before', description: DESCRIPTION },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

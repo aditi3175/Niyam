@@ -1,6 +1,7 @@
 import type { Hazard, Rulebook } from '@niyam/author';
 import { LookalikeCards } from './rulebook-view';
 import { short } from './format';
+import { appsLine } from './counts';
 import { RulebookDiagram, PayeeChart } from './rulebook-diagram';
 
 /** The planted look-alike pairs: the one thing a first-time reader should see, shown in the summary. */
@@ -19,6 +20,7 @@ export function ResultSummary({ rb, explorer }: { rb: Rulebook; explorer: string
       {rb.blocked.length ? <p className="error-box" role="alert"><strong>History incomplete:</strong> no rules can be written from it. Details are in the full rulebook below.</p> : null}
       <RulebookDiagram rb={rb} />
       {rb.risks.length ? <p className="answer-risk"><b>⚠ {rb.risks.length}</b> token {rb.risks.length === 1 ? 'risk' : 'risks'} to handle yourself: the guard does not enforce token recipients or approvals.</p> : null}
+      {rb.targets.length ? <p className="answer-apps" data-apps="">Apps: {appsLine(rb)} — none is allowed unless you tick it.</p> : null}
       <PayeeChart rb={rb} />
       {shown.length ? <div className="answer-pair"><LookalikeCards hazards={shown} payees={rb.payees} explorer={explorer} /></div> : null}
     </section>

@@ -7,6 +7,7 @@ import { RulebookView } from './rulebook-view';
 import { ReviewScreen, type ReviewChoice } from './review-screen';
 import { ProvisionFlow } from './provision-flow';
 import { ProvStep } from './prov-step';
+import { appsLine } from './counts';
 import { ResultSummary, plantedOf } from './result-summary';
 import examplesJson from './examples.json';
 
@@ -254,7 +255,6 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
   if (provision) {
     const planted = result ? result.hazards.filter((z) => z.verdict === 'planted').length : 0;
     const payees = result ? result.payees.filter((p) => p.included).length : 0;
-    const apps = result ? result.targets.length : 0;
     const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
     return (
       <section className="prov-flow">
@@ -277,7 +277,7 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
             <div className="prov-strip" data-prov-entry="loaded">
               <p>
                 Rulebook for <code title={result.subject}>{short(result.subject)}</code>
-                {' · '}{plural(payees, 'payee')}{' · '}{plural(apps, 'app')} to tick{' · '}{plural(planted, 'look-alike')} refused
+                {' · '}{plural(payees, 'payee')}{' · '}{appsLine(result)}{' · '}{plural(planted, 'look-alike')} refused
               </p>
               <p className="prov-strip-links">
                 <Link href={example ? `/?example=${example.id}` : `/?address=${result.subject}&network=${result.network}`}>See the full result →</Link>

@@ -1,7 +1,6 @@
 import { NETWORKS } from '@niyam/config';
 import { ScanForm } from './scan-form';
 import { ProvenStrip } from './proven-strip';
-import { CountUp } from './motion';
 import { PROOF, REFUSED_ATTEMPTS } from './proof-data';
 import { PairBlock } from './pair-block';
 
@@ -25,13 +24,13 @@ export default function Home() {
           <ul className="stats" aria-label="The proof in numbers">
             {stats.map((s) => (
               <li key={s.label} className={s.hot ? 'hot' : undefined}>
-                <strong><CountUp to={s.n} /></strong>
+                <strong>{s.n}</strong>
                 <span>{s.label}</span>
               </li>
             ))}
           </ul>
           <p className="powered">
-            Enforced on-chain by a <a href="https://bloxchain.app/" target="_blank" rel="noreferrer">Bloxchain</a> BasicAccount guard on Base
+            Enforced on-chain by a <a href="https://bloxchain.app/" target="_blank" rel="noreferrer">Bloxchain</a> BasicAccount guard on Base Sepolia
           </p>
           <ProvenStrip />
           <details className="scope">

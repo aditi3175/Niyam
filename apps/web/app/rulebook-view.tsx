@@ -3,6 +3,7 @@
 import { Fragment } from 'react';
 import type { Hazard, Risk, Rule, Rulebook } from '@niyam/author';
 import { AddrDiff } from './addr-diff';
+import { appsLine } from './counts';
 import { clean } from './format';
 
 /** Same rule as mostlyTokens in @niyam/author (kept here so no server code enters the client bundle). */
@@ -59,7 +60,7 @@ export function RulebookView({ rb, explorer, cache, shownAbove = [] }: { rb: Rul
 
       <ul className="summary" aria-label="Summary" data-summary="">
         <li><strong>{included}</strong>payees proposed</li>
-        <li><strong>{rb.targets.filter((t) => t.included).length}</strong>targets proposed</li>
+        <li data-apps="">{appsLine(rb)}</li>
         <li><strong>{rb.payees.filter((p) => !p.included).length + rb.targets.filter((t) => !t.included).length}</strong>held back</li>
         <li className={planted ? 'hot' : undefined}><strong>{planted}</strong>planted look-alike{planted === 1 ? '' : 's'}</li>
         <li><strong>{rb.risks.length}</strong>risk{rb.risks.length === 1 ? '' : 's'}</li>

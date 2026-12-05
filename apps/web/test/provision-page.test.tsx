@@ -1,3 +1,4 @@
+import { appsLine } from '../app/counts';
 /**
  * /provision: a start card with no scan; with one, a one-line strip and a three-step stepper. The home result
  * (diagram, payments chart, look-alike comparison) is never rendered here, and every decoded batch line is still
@@ -31,7 +32,7 @@ for (const x of EXAMPLES) {
     for (const bad of ['data-answer', 'class="rbd', 'data-lookalike', 'class="pchart', 'class="result"']) assert.ok(!html.includes(bad), `${x.id}: no ${bad}`);
     const strip = text(html.match(/<div class="prov-strip"[\s\S]*?<\/div>/)![0]);
     const n = (k: number, one: string) => `${k} ${k === 1 ? one : `${one}s`}`;
-    assert.match(strip, new RegExp(`${n(rb.payees.filter((p) => p.included).length, 'payee')} · ${n(rb.targets.length, 'app')} to tick · ${n(rb.hazards.filter((z) => z.verdict === 'planted').length, 'look-alike')} refused`));
+    assert.match(strip, new RegExp(`${n(rb.payees.filter((p) => p.included).length, 'payee')} · ${appsLine(rb)} · ${n(rb.hazards.filter((z) => z.verdict === 'planted').length, 'look-alike')} refused`));
     assert.match(strip, /See the full result →/);
     assert.ok(html.includes(`href="/?example=${x.id}"`), 'links the home result');
     assert.match(html, /data-pstep="1"/);

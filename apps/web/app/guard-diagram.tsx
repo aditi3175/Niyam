@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { PROOF } from './proof-data';
 import { short } from './format';
+import { SvgStage } from './deva-overlay';
 
 /** Where things sit. `wide` is the desktop drawing; `narrow` is redrawn for phones so its labels stay ≥ 11px. */
 type Geo = { w: number; you: number; shield: number; dest: number; destW: number; stop: number; youLabel: [number, number, 'middle' | 'start'] };
@@ -39,7 +40,8 @@ function Drawing({ g, id }: { g: Geo; id: string }) {
   const wallX = g.dest - (wide ? 50 : 18);
   const tx = g.dest + (wide ? 20 : 16);
   return (
-    <svg viewBox={`0 0 ${g.w} 320`} role="img" aria-labelledby={`guard-t-${id}`} className={`guard-${id}`}>
+    <SvgStage w={g.w} h={320} className={`guard-stage guard-${id}`} word={{ x: g.shield, y: 160, size: 22 }}>
+    <svg viewBox={`0 0 ${g.w} 320`} role="img" aria-labelledby={`guard-t-${id}`}>
       <title id={`guard-t-${id}`}>Payments leave your account through the Niyam guard. Listed payees pass; a look-alike address is refused on-chain.</title>
 
       {lanes.map((l) => <path key={l.y} d={path(l.y)} className={`lane ${l.kind}`} />)}
@@ -61,7 +63,6 @@ function Drawing({ g, id }: { g: Geo; id: string }) {
       {/* the guard */}
       <g className="node shield" transform={`translate(${g.shield - 250} 0)`}>
         <path d="M250 112 L290 126 V160 C290 188 272 204 250 212 C228 204 210 188 210 160 V126 Z" />
-        <text x="250" y="170" className="deva">नियम</text>
       </g>
 
       {lanes.map((l) => (
@@ -93,5 +94,6 @@ function Drawing({ g, id }: { g: Geo; id: string }) {
         </g>
       ))}
     </svg>
+    </SvgStage>
   );
 }

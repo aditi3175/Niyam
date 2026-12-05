@@ -1,4 +1,5 @@
 import type { ProofGroup, ProofRow } from '../proof-data';
+import { SvgStage } from '../deva-overlay';
 
 /* ── shared: what a step's result means ─────────────────────────────────────────────────────── */
 
@@ -62,13 +63,13 @@ export function Fortress({ groups }: { groups: ProofGroup[] }) {
   let t = 0;
   return (
     <figure className="fort" data-reveal>
+      <SvgStage w={1000} h={590} y0={40} className="fort-stage" word={{ x: cx, y: cy - 8, size: 40 }}>
       <svg viewBox="0 40 1000 590" role="img" aria-labelledby="fort-t">
         <title id="fort-t">Every proof step aimed at the account. Payments to listed payees pass into it; every other attempt stops at the check that refused it.</title>
         <circle cx={cx} cy={cy} r={R} className="ring" />
         <circle cx={cx} cy={cy} r={from - 40} className="ring far" />
         <g className="core">
           <circle cx={cx} cy={cy} r={core} />
-          <text x={cx} y={cy + 6} className="deva">नियम</text>
           <text x={cx} y={cy + 42} className="cap">the account</text>
         </g>
         {GATES.map((g, i) => {
@@ -101,6 +102,7 @@ export function Fortress({ groups }: { groups: ProofGroup[] }) {
           );
         })}
       </svg>
+      </SvgStage>
       {/* the same gates as a list, with the revert errors behind each; on phones it replaces the ring */}
       <ul className="fort-list">
         {GATES.map((g) => {
@@ -125,9 +127,9 @@ export function Fortress({ groups }: { groups: ProofGroup[] }) {
 export type Actor = { name: string; kind: string; role: string | null; vault: boolean; spend: boolean; refused: { id: string; err: string }[]; note?: string };
 
 const SLOTS = [
-  { role: 'OWNER', cls: 'owner', dx: -104 },
-  { role: 'BROADCASTER', cls: 'broad', dx: 0 },
-  { role: 'RECOVERY', cls: 'rec', dx: 104 },
+  { role: 'OWNER', label: 'Owner', cls: 'owner', dx: -104 },
+  { role: 'BROADCASTER', label: 'Broadcaster', cls: 'broad', dx: 0 },
+  { role: 'RECOVERY', label: 'Guardian', cls: 'rec', dx: 104 },
 ] as const;
 
 /** A safe seen from the front: three keyholes, one per role. The loop turns each key alone (refused), then two together (opens). */
@@ -185,8 +187,7 @@ function Safe({ k, title, sub, ok, actors }: { k: 'vault' | 'spend'; title: stri
                     <circle cx={hx} cy={hy - 7} r="2" className="eye" />
                   </g>
                 </g>
-                <text x={hx} y={hy + 38} className="s-role">{sl.role}</text>
-                <text x={hx} y={hy + 58} className="s-who">{a ? a.name.replace(/^(Vault|Spend) /, '') : '—'}</text>
+                <text x={hx} y={hy + 44} className="s-who">{sl.label}</text>
               </g>
             );
           })}
@@ -204,7 +205,7 @@ export function KeyMap({ actors }: { actors: Actor[] }) {
     <figure className="keys" data-reveal>
       <div className="keys-row">
         <Safe k="vault" title="Vault" sub="the big money · opens a day later" ok={['Owner + broadcaster:', 'opens after one day']} actors={actors} />
-        <Safe k="spend" title="Spend" sub="routine payments to listed payees" ok={['Owner + relayer:', 'pays a listed payee']} actors={actors} />
+        <Safe k="spend" title="Spend" sub="routine payments to listed payees" ok={['Owner + broadcaster:', 'pays a listed payee']} actors={actors} />
       </div>
       {none.map((a) => (
         <p key={a.name} className="nokey"><span className="nokey-mark" aria-hidden>⌀</span> <strong>{a.name}</strong>: no key · no role · can’t turn either</p>
