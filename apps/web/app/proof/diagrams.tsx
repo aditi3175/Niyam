@@ -40,13 +40,14 @@ export function bucketsOf(rows: ProofRow[]): Bucket[] {
 
 /* ── ① fortress: every step flies at the account and stops at the gate that decided it ───── */
 
-const GATES: { id: string; label: string; tone: 'ok' | 'wait' | 'bad' }[] = [
-  { id: 'paid', label: 'Listed payee', tone: 'ok' },
-  { id: 'role', label: 'Wrong role', tone: 'bad' },
-  { id: 'sig', label: 'Not the owner’s signature', tone: 'bad' },
-  { id: 'target', label: 'Not on the rulebook', tone: 'bad' },
-  { id: 'gov', label: 'Rules change only by governance', tone: 'bad' },
-  { id: 'wait', label: 'Held by the one-day lock', tone: 'wait' },
+/** `label` is the list's wording; `ring` the shorter one drawn beside the ring, large enough to read. */
+const GATES: { id: string; label: string; ring: string; tone: 'ok' | 'wait' | 'bad' }[] = [
+  { id: 'paid', label: 'Listed payee', ring: 'Listed payee', tone: 'ok' },
+  { id: 'role', label: 'Wrong role', ring: 'Wrong role', tone: 'bad' },
+  { id: 'sig', label: 'Not the owner’s signature', ring: 'Not owner’s signature', tone: 'bad' },
+  { id: 'target', label: 'Not on the rulebook', ring: 'Not on the rulebook', tone: 'bad' },
+  { id: 'gov', label: 'Rules change only by governance', ring: 'Governance only', tone: 'bad' },
+  { id: 'wait', label: 'Held by the one-day lock', ring: 'One-day lock', tone: 'wait' },
 ];
 
 export function Fortress({ groups }: { groups: ProofGroup[] }) {
@@ -67,8 +68,8 @@ export function Fortress({ groups }: { groups: ProofGroup[] }) {
         <circle cx={cx} cy={cy} r={from - 40} className="ring far" />
         <g className="core">
           <circle cx={cx} cy={cy} r={core} />
-          <text x={cx} y={cy + 18} className="deva">नियम</text>
-          <text x={cx} y={cy + 46} className="cap">the account</text>
+          <text x={cx} y={cy + 6} className="deva">नियम</text>
+          <text x={cx} y={cy + 42} className="cap">the account</text>
         </g>
         {GATES.map((g, i) => {
           const c = -90 + i * 60;
@@ -76,12 +77,10 @@ export function Fortress({ groups }: { groups: ProofGroup[] }) {
           const step = Math.min(5.2, 44 / Math.max(rows.length, 1));
           const [lx, ly] = pt(R + 62, c);
           const anchor = Math.abs(Math.cos(rad(c))) < 0.3 ? 'middle' : Math.cos(rad(c)) > 0 ? 'start' : 'end';
-          const errs = errsOf(g.id);
           return (
             <g key={g.id} className={`gate ${g.tone}`}>
               <path d={arc(R, c - 24, c + 24)} className="gate-arc" />
-              <text x={lx} y={ly - 4} textAnchor={anchor} className="gl"><tspan className="gn">{rows.length}</tspan> {g.label}</text>
-              {errs.length ? <text x={lx} y={ly + 13} textAnchor={anchor} className="ge">{errs.slice(0, 2).join(' · ')}{errs.length > 2 ? ` +${errs.length - 2}` : ''}</text> : null}
+              <text x={lx} y={ly + 7} textAnchor={anchor} className="gl"><tspan className="gn">{rows.length}</tspan> {g.ring}</text>
               {rows.map((r, j) => {
                 const d = c + (j - (rows.length - 1) / 2) * step;
                 const end = g.tone === 'ok' ? 34 + j * 18 : rest + (j % 2) * 14;
@@ -102,7 +101,7 @@ export function Fortress({ groups }: { groups: ProofGroup[] }) {
           );
         })}
       </svg>
-      {/* phones: the same gates as a list, since the ring's labels would be too small to read */}
+      {/* the same gates as a list, with the revert errors behind each; on phones it replaces the ring */}
       <ul className="fort-list">
         {GATES.map((g) => {
           const rows = rowsOf(g.id);
@@ -126,32 +125,37 @@ export function Fortress({ groups }: { groups: ProofGroup[] }) {
 export type Actor = { name: string; kind: string; role: string | null; vault: boolean; spend: boolean; refused: { id: string; err: string }[]; note?: string };
 
 const SLOTS = [
-  { role: 'OWNER', cls: 'owner', dx: -78 },
+  { role: 'OWNER', cls: 'owner', dx: -104 },
   { role: 'BROADCASTER', cls: 'broad', dx: 0 },
-  { role: 'RECOVERY', cls: 'rec', dx: 78 },
+  { role: 'RECOVERY', cls: 'rec', dx: 104 },
 ] as const;
 
 /** A safe seen from the front: three keyholes, one per role. The loop turns each key alone (refused), then two together (opens). */
-function Safe({ x, y, k, title, sub, ok, actors }: { x: number; y: number; k: 'vault' | 'spend'; title: string; sub: string; ok: string; actors: Actor[] }) {
+function Safe({ k, title, sub, ok, actors }: { k: 'vault' | 'spend'; title: string; sub: string; ok: [string, string]; actors: Actor[] }) {
+  const x = 170, y = 170;
   const holder = (role: string) => actors.find((a) => a[k] && a.role === role);
   return (
+    <div className={`safe-col ${k}`}>
+      <p className="s-title">{title}</p>
+      <p className="s-sub">{sub}</p>
+      <svg viewBox="0 6 340 300" role="img" aria-label={`${title}: any key turned alone is refused; ${ok[0].toLowerCase()} ${ok[1]}.`}>
     <g className={`safe ${k}`}>
-      <text x={x} y={y - 182} className="s-title">{title}</text>
-      <text x={x} y={y - 162} className="s-sub">{sub}</text>
       {SLOTS.map((sl) => {
         const a = holder(sl.role);
         if (!a?.refused.length) return null;
         return (
           <g key={sl.role} className={`flash ${sl.cls}`}>
-            <text x={x} y={y - 128}>
-              <tspan className="fx">✕ </tspan>{a.name} alone: {a.refused.map((r) => r.id).join(' · ')}
-            </text>
+            <text x={x} y={y - 140}><tspan className="fx">✕ </tspan>{a.name} alone</text>
+            <text x={x} y={y - 116}>{a.refused.map((r) => r.id).join(' · ')}</text>
           </g>
         );
       })}
-      <text x={x} y={y - 128} className={`flash okmsg`}>✓ {ok}</text>
+      <g className="flash okmsg">
+        <text x={x} y={y - 140}>✓ {ok[0]}</text>
+        <text x={x} y={y - 116}>{ok[1]}</text>
+      </g>
       <g className="body">
-        <rect x={x - 150} y={y - 100} width="300" height="214" rx="18" className="shell" />
+        <rect x={x - 150} y={y - 100} width="300" height="214" rx="18" className="safe-shell" />
         <rect x={x - 128} y={y + 114} width="34" height="10" rx="3" className="foot" />
         <rect x={x + 94} y={y + 114} width="34" height="10" rx="3" className="foot" />
         <g className="inside">
@@ -181,14 +185,16 @@ function Safe({ x, y, k, title, sub, ok, actors }: { x: number; y: number; k: 'v
                     <circle cx={hx} cy={hy - 7} r="2" className="eye" />
                   </g>
                 </g>
-                <text x={hx} y={hy + 36} className="s-role">{sl.role}</text>
-                <text x={hx} y={hy + 52} className="s-who">{a ? a.name.replace(/^(Vault|Spend) /, '') : '—'}</text>
+                <text x={hx} y={hy + 38} className="s-role">{sl.role}</text>
+                <text x={hx} y={hy + 58} className="s-who">{a ? a.name.replace(/^(Vault|Spend) /, '') : '—'}</text>
               </g>
             );
           })}
         </g>
       </g>
     </g>
+      </svg>
+    </div>
   );
 }
 
@@ -196,20 +202,13 @@ export function KeyMap({ actors }: { actors: Actor[] }) {
   const none = actors.filter((a) => !a.role);
   return (
     <figure className="keys" data-reveal>
-      <svg viewBox="0 60 1000 410" role="img" aria-labelledby="keys-t">
-        <title id="keys-t">Two accounts drawn as safes with a keyhole per role. Any key turned alone is refused; the owner key and the broadcaster key turned together open it.</title>
-        <Safe x={255} y={290} k="vault" title="Vault" sub="the big money · opens a day later" ok="Owner + broadcaster: opens after one day" actors={actors} />
-        <Safe x={745} y={290} k="spend" title="Spend" sub="routine payments to listed payees" ok="Owner + relayer: pays a listed payee" actors={actors} />
-        {none.map((a) => (
-          <g key={a.name} className="nokey">
-            <circle cx="500" cy="272" r="34" />
-            <path d="M486 286 l28 -28" />
-            <text x="500" y="332" className="s-who">{a.name}</text>
-            <text x="500" y="350" className="s-role">no key · no role</text>
-            <text x="500" y="366" className="s-role">can’t turn either</text>
-          </g>
-        ))}
-      </svg>
+      <div className="keys-row">
+        <Safe k="vault" title="Vault" sub="the big money · opens a day later" ok={['Owner + broadcaster:', 'opens after one day']} actors={actors} />
+        <Safe k="spend" title="Spend" sub="routine payments to listed payees" ok={['Owner + relayer:', 'pays a listed payee']} actors={actors} />
+      </div>
+      {none.map((a) => (
+        <p key={a.name} className="nokey"><span className="nokey-mark" aria-hidden>⌀</span> <strong>{a.name}</strong>: no key · no role · can’t turn either</p>
+      ))}
     </figure>
   );
 }

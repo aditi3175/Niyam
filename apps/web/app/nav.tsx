@@ -16,19 +16,19 @@ export function Sidebar() {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   return (
-    <header className="side">
-      <div className="side-top">
-        <Link href="/" className="wordmark-link">niyam</Link>
-        <p className="side-deva" lang="sa" aria-hidden="true">नियम</p>
-        <button type="button" className="menu-btn" aria-expanded={open} aria-controls="side-nav" onClick={() => setOpen((o) => !o)}>
+    <header className="shell-side">
+      <div className="shell-side-top">
+        <Link href="/" className="shell-side-wordmark">niyam</Link>
+        <p className="shell-side-deva" lang="sa" aria-hidden="true">नियम</p>
+        <button type="button" className="shell-side-menu" aria-expanded={open} aria-controls="side-nav" onClick={() => setOpen((o) => !o)}>
           {open ? 'Close' : 'Menu'}
         </button>
       </div>
-      <div className="side-mid">
-        <p className="side-big" lang="sa">नियम</p>
-        <p className="side-gloss"><i>niyam</i> — a rule kept.</p>
+      <div className="shell-side-mid">
+        <p className="shell-side-big" lang="sa">नियम</p>
+        <p className="shell-side-gloss"><i>niyam</i> — a rule kept.</p>
       </div>
-      <div className="side-bottom" data-open={open || undefined}>
+      <div className="shell-side-bottom" data-open={open || undefined}>
         <nav id="side-nav" aria-label="Main">
           <ul>
             {LINKS.map(([href, label]) => (
@@ -37,7 +37,7 @@ export function Sidebar() {
             <li><a href={GITHUB_URL} target="_blank" rel="noreferrer">GitHub ↗</a></li>
           </ul>
         </nav>
-        <p className="side-foot">ETH only · Bloxchain accounts on Base Sepolia</p>
+        <p className="shell-side-foot">ETH only · Bloxchain accounts on Base Sepolia</p>
       </div>
     </header>
   );

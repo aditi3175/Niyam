@@ -68,8 +68,8 @@ const poisoning = EXAMPLES.find((x) => x.id === 'base-real-lookalike')!;
 
 test('one large नियम: the sidebar holds it (lang="sa"); the home hero does not repeat it', () => {
   const nav = readFileSync(join(ROOT, 'apps/web/app/nav.tsx'), 'utf8');
-  assert.match(nav, /<p className="side-big" lang="sa">नियम<\/p>/, 'the large word, marked as Sanskrit');
-  assert.match(nav, /className="wordmark-link">niyam</, 'the Latin wordmark links home');
+  assert.match(nav, /<p className="shell-side-big" lang="sa">नियम<\/p>/, 'the large word, marked as Sanskrit');
+  assert.match(nav, /className="shell-side-wordmark">niyam</, 'the Latin wordmark links home');
   const form = readFileSync(join(ROOT, 'apps/web/app/scan-form.tsx'), 'utf8');
   assert.ok(!/>नियम</.test(form), 'no second wordmark in the hero');
   assert.ok(!/<h1>Niyam<\/h1>/.test(readFileSync(join(ROOT, 'apps/web/app/page.tsx'), 'utf8')));

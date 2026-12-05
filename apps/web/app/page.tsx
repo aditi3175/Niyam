@@ -10,7 +10,7 @@ export default function Home() {
   const stats = [
     { n: PROOF.run.steps, label: 'steps on-chain' },
     { n: PROOF.run.failed, label: 'failed' },
-    { n: REFUSED_ATTEMPTS, label: 'attacks refused', hot: true },
+    { n: REFUSED_ATTEMPTS, label: 'attempts refused', hot: true },
     { n: 0, label: 'keys held by Niyam' },
   ];
   return (

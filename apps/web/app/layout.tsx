@@ -26,12 +26,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable} ${deva.variable}`}>
       <body>
-        <a className="skip" href="#main">Skip to content</a>
-        <div className="shell">
+        <a className="shell-skip" href="#main">Skip to content</a>
+        <div className="shell-root">
           <Sidebar />
-          <div className="content">
+          <div className="shell-content">
             {children}
-            <footer className="site-foot">Native ETH payments only · Niyam can propose, never move value</footer>
+            <footer className="site-foot">Niyam can propose, never move value.</footer>
           </div>
         </div>
         <Motion />
