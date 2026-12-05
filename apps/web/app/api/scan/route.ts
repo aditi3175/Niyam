@@ -5,29 +5,104 @@
  * environment or the repo-root .env — never NEXT_PUBLIC_, never sent to the browser, and the proof script's
  * private keys in the same file are never loaded.
  *
- * Cache: keyed by (chain, address) and stamped with the block it covers. A repeat scan first asks the provider
- * whether anything touched the address after that block (four cheap calls); if nothing did, the cached
- * rulebook is served for the new latest block instead of re-reading the whole history.
+ * Answers plain JSON by default. With `Accept: application/x-ndjson` it streams one JSON object per line:
+ * `{"phase": …}` as each real step of the scan starts, then `{"result": rulebook}` or `{"error": …, "status": n}`.
+ *
+ * Cache: keyed by (chain, address, fingerprint), where the fingerprint is the address's nonce and the block of
+ * its latest transfer each way (one cheap request). Same fingerprint, same history: the stored rulebook is
+ * served. Two layers: this instance's memory, then Next's data cache, which Vercel keeps across instances.
+ * A rulebook too large for one cache entry is returned and simply not stored; the cache never fails a scan.
  */
 import { NextResponse } from 'next/server';
+import { unstable_cache } from 'next/cache';
 import { NETWORKS, type NetworkKey } from '@niyam/config';
 import { readEnvKey } from '@niyam/config/server-env';
-import { readHistory, hasActivitySince, CoverageError } from '@niyam/reader';
+import { readHistory, historyFingerprint, CoverageError, type ScanPhase } from '@niyam/reader';
 import { authorRulebook, type Rulebook } from '@niyam/author';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-// Vercel Hobby with Fluid compute (on by default) allows up to 300 s; 60 s is a deliberate cap so a judge never
-// waits minutes. Histories that need longer get a plain timeout message and the pre-scanned examples.
-export const maxDuration = 60;
-/** Answer with a plain JSON timeout a little before the platform kills the function and sends its own HTML 504. */
-const ANSWER_BY_MS = 55_000;
+// Vercel Hobby with Fluid compute allows up to 300 s. Large histories (thousands of transactions) need minutes on
+// the provider's free tier; the page shows each step meanwhile, and the result is cached once computed.
+export const maxDuration = 300;
+/** Answer with a plain timeout a little before the platform kills the function and sends its own HTML 504. */
+const ANSWER_BY_MS = 285_000;
+/** Provider pacing, in JSON-RPC calls per second (measured clean on the free tier; see docs/redesign/PLAN.md). */
+const CALLS_PER_SECOND = 20;
+/** A history estimated above this many calls cannot finish in time: refused up front, in seconds, not minutes. */
+const MAX_ESTIMATED_CALLS = CALLS_PER_SECOND * 260;
+/** Vercel's data cache holds at most 2 MB per entry; leave room for its own wrapping. */
+const CACHE_ENTRY_LIMIT = 1_900_000;
+const CACHE_SECONDS = 60 * 60 * 24 * 30;
 
-type Entry = { rb: Rulebook; tip: number; at: number };
-const g = globalThis as unknown as { __niyamScanCache?: Map<string, Entry>; __niyamInflight?: Map<string, Promise<Rulebook>> };
-const cache = (g.__niyamScanCache ??= new Map());
+export type ScanEvent = { phase: ScanPhase | 'fingerprint' | 'rules' | 'cached' } | { result: Rulebook & { cache: CacheInfo } } | { error: string; status: number; [k: string]: unknown };
+type CacheInfo = { hit: boolean; coveredBlock: number; checkedBlock: number; stored?: boolean };
+
+const g = globalThis as unknown as { __niyamScanCache?: Map<string, Rulebook>; __niyamInflight?: Map<string, Promise<Scanned>> };
+const memory = (g.__niyamScanCache ??= new Map());
 const inflight = (g.__niyamInflight ??= new Map());
-const CACHE_MAX = 200;
+const MEMORY_MAX = 200;
+
+type Scanned = { rb: Rulebook; fresh: boolean; stored: boolean };
+
+/** Run `compute` through Next's data cache. Too big to store, or no cache available: still return the scan. */
+async function throughDataCache(key: string[], compute: () => Promise<Rulebook>): Promise<Scanned> {
+  let computed: Promise<Rulebook> | undefined;
+  const run = () => (computed ??= compute());
+  let fresh = false, tooBig: Rulebook | undefined;
+  try {
+    const rb = await unstable_cache(async () => {
+      fresh = true;
+      const r = await run();
+      if (Buffer.byteLength(JSON.stringify(r)) > CACHE_ENTRY_LIMIT) { tooBig = r; throw new Error('too large to cache'); }
+      return r;
+    }, key, { revalidate: CACHE_SECONDS })();
+    return { rb, fresh, stored: true };
+  } catch (e) {
+    if (tooBig) return { rb: tooBig, fresh: true, stored: false };
+    // The scan itself failed: that is the answer. Otherwise the cache layer did (or is absent, outside Next):
+    // run the scan without it, reusing the one already in flight.
+    if (computed && (await computed.then(() => false, () => true))) throw e;
+    return { rb: await run(), fresh: true, stored: false };
+  }
+}
+
+function errorEvent(e: unknown, apiKey: string): Extract<ScanEvent, { error: string }> {
+  // Coverage messages are Niyam's own sentences, but one can quote a provider message: never let the key through.
+  if (e instanceof CoverageError) return { error: e.message.split(apiKey).join('…'), status: 422, gaps: e.gaps, coverageError: true, ...(e.tooLarge ? { tooLarge: true } : {}) };
+  // Anything else stays in the server log only: a raw fetch or provider message can carry the request URL, key included.
+  console.error('[scan]', e);
+  return { error: 'Scan failed: the history provider could not be read. Try again, or open one of the examples.', status: 502 };
+}
+
+async function scan(address: string, network: NetworkKey, apiKey: string, emit: (e: ScanEvent) => void): Promise<Extract<ScanEvent, { result: unknown }>> {
+  const rpc = { callsPerSecond: CALLS_PER_SECOND };
+  emit({ phase: 'fingerprint' });
+  const { fingerprint, tip } = await historyFingerprint(address, network, { apiKey, rpc });
+  const key = `${NETWORKS[network].chainId}:${address.toLowerCase()}:${fingerprint}`;
+  const info = (rb: Rulebook, hit: boolean, stored?: boolean): CacheInfo => ({ hit, coveredBlock: rb.tipBlock, checkedBlock: Math.max(tip, rb.tipBlock), ...(stored === undefined ? {} : { stored }) });
+
+  const mem = memory.get(key);
+  if (mem) { emit({ phase: 'cached' }); return { result: { ...mem, cache: info(mem, true) } }; }
+
+  let p = inflight.get(key);
+  if (!p) {
+    p = throughDataCache(['niyam-scan-v1', key], async () => {
+      const h = await readHistory(address, network, { apiKey, rpc, maxEstimatedCalls: MAX_ESTIMATED_CALLS, onProgress: (phase) => emit({ phase }) });
+      emit({ phase: 'rules' });
+      // Deterministic: computed evidence, fixed thresholds, look-alike detection. No model; rationales are template text.
+      return authorRulebook(h, { now: Math.floor(Date.now() / 1000) });
+    }).finally(() => inflight.delete(key));
+    inflight.set(key, p);
+  }
+  const { rb, fresh, stored } = await p;
+  if (!fresh) emit({ phase: 'cached' });
+  if (memory.size >= MEMORY_MAX) memory.delete(memory.keys().next().value!);
+  memory.set(key, rb);
+  return { result: { ...rb, cache: info(rb, !fresh, stored) } };
+}
+
+const TIMEOUT: Extract<ScanEvent, { error: string }> = { error: 'The live scan took too long and was stopped. Large histories can exceed the time this server allows.', status: 504, timeout: true };
 
 export async function POST(req: Request) {
   let body: { address?: string; network?: string };
@@ -41,33 +116,27 @@ export async function POST(req: Request) {
   const apiKey = readEnvKey('ALCHEMY_API_KEY');
   if (!apiKey) return NextResponse.json({ error: 'The live scan is not configured on this server (ALCHEMY_API_KEY is missing).' }, { status: 503 });
 
-  const key = `${NETWORKS[network].chainId}:${address.toLowerCase()}`;
-  try {
-    const hit = cache.get(key);
-    if (hit) {
-      const { active, tip } = await hasActivitySince(address, network, hit.tip, { apiKey });
-      if (!active) return NextResponse.json({ ...hit.rb, cache: { hit: true, coveredBlock: hit.tip, checkedBlock: tip } });
-    }
-    let p = inflight.get(key);
-    if (!p) {
-      p = (async () => {
-        const h = await readHistory(address, network, { apiKey });
-        // Deterministic: computed evidence, fixed thresholds, look-alike detection. No model; rationales are template text.
-        const rb = authorRulebook(h, { now: Math.floor(Date.now() / 1000) });
-        if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
-        cache.set(key, { rb, tip: h.tipBlock, at: Date.now() });
-        return rb;
-      })().finally(() => inflight.delete(key));
-      inflight.set(key, p);
-    }
-    const rb = await Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ANSWER_BY_MS).unref?.())]);
-    if (!rb) return NextResponse.json({ error: 'The live scan took too long and was stopped. Large histories can exceed the time this server allows.', timeout: true }, { status: 504 });
-    return NextResponse.json({ ...rb, cache: { hit: false, coveredBlock: rb.tipBlock, checkedBlock: rb.tipBlock } });
-  } catch (e) {
-    // Coverage messages are Niyam's own sentences, but one can quote a provider message: never let the key through.
-    if (e instanceof CoverageError) return NextResponse.json({ error: e.message.split(apiKey).join('…'), gaps: e.gaps, coverageError: true }, { status: 422 });
-    // Anything else stays in the server log only: a raw fetch or provider message can carry the request URL, key included.
-    console.error('[scan]', e);
-    return NextResponse.json({ error: 'Scan failed: the history provider could not be read. Try again, or open one of the examples.' }, { status: 502 });
+  const run = (emit: (e: ScanEvent) => void) => Promise.race([
+    scan(address, network, apiKey, emit).catch((e) => errorEvent(e, apiKey)),
+    new Promise<typeof TIMEOUT>((r) => setTimeout(() => r(TIMEOUT), ANSWER_BY_MS).unref?.()),
+  ]);
+
+  if (!(req.headers.get('accept') ?? '').includes('application/x-ndjson')) {
+    const out = await run(() => {});
+    if ('result' in out) return NextResponse.json(out.result);
+    const { status, ...rest } = out;
+    return NextResponse.json(rest, { status });
   }
+
+  const enc = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      let open = true;
+      const send = (e: ScanEvent) => { if (open) controller.enqueue(enc.encode(`${JSON.stringify(e)}\n`)); };
+      send(await run(send));
+      open = false;
+      controller.close();
+    },
+  });
+  return new Response(stream, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
 }

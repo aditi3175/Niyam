@@ -38,3 +38,68 @@ test('a provider failure answers a fixed message: the raw error, which can carry
     delete process.env.ALCHEMY_API_KEY;
   }
 });
+
+/** A quiet history on a fake provider: no transfers, nonce 0. Enough for a whole scan. */
+const quietProvider = () => {
+  let requests = 0;
+  const fake = (async (_u: string, init: { body: string }) => {
+    requests++;
+    const body = JSON.parse(init.body);
+    const one = (r: { id: number; method: string }) => {
+      const result = ({ eth_chainId: '0x2105', eth_blockNumber: '0x64', eth_getBalance: '0x0', eth_getTransactionCount: '0x0', eth_getCode: '0x', eth_getLogs: [], alchemy_getAssetTransfers: { transfers: [] } } as Record<string, unknown>)[r.method];
+      if (result === undefined) throw new Error(`fake: unhandled ${r.method}`);
+      return { jsonrpc: '2.0', id: r.id, result };
+    };
+    const json = Array.isArray(body) ? body.map(one) : one(body);
+    return new Response(JSON.stringify(json), { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as typeof globalThis.fetch;
+  return { fetch: fake, requests: () => requests };
+};
+
+const streamed = async (address: string) => {
+  const res = await POST(new Request('http://localhost/api/scan', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/x-ndjson' }, body: JSON.stringify({ address, network: 'base' }) }));
+  assert.match(res.headers.get('content-type') ?? '', /ndjson/);
+  return (await res.text()).trim().split('\n').map((l) => JSON.parse(l));
+};
+
+test('streamed scan: each real step in order, then the rulebook; the repeat is served from cache', async () => {
+  process.env.ALCHEMY_API_KEY = FAKE_KEY;
+  const realFetch = globalThis.fetch;
+  const p = quietProvider();
+  globalThis.fetch = p.fetch;
+  try {
+    const addr = '0x00000000000000000000000000000000000a11ce';
+    const first = await streamed(addr);
+    assert.deepEqual(first.slice(0, -1).map((e) => e.phase), ['fingerprint', 'transfers', 'missing', 'counterparties', 'calls', 'approvals', 'rules']);
+    const r = first.at(-1).result;
+    assert.equal(r.subject.toLowerCase(), addr);
+    assert.equal(r.cache.hit, false);
+    // outside Next there is no data cache: the scan still answers, it just is not stored there
+    assert.equal(r.cache.stored, false);
+    const before = p.requests();
+    const again = await streamed(addr);
+    assert.deepEqual(again.slice(0, -1).map((e) => e.phase), ['fingerprint', 'cached']);
+    assert.equal(again.at(-1).result.cache.hit, true);
+    assert.equal(p.requests() - before, 1, 'a repeat costs one fingerprint request');
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.ALCHEMY_API_KEY;
+  }
+});
+
+test('streamed scan: a provider failure ends the stream with the fixed message, key never included', async () => {
+  process.env.ALCHEMY_API_KEY = FAKE_KEY;
+  const realFetch = globalThis.fetch, realError = console.error;
+  globalThis.fetch = (async (url: string) => { throw new Error(`Failed to fetch ${url}`); }) as typeof fetch;
+  console.error = () => {};
+  try {
+    const ev = await streamed(ADDRESS);
+    const last = ev.at(-1);
+    assert.equal(last.status, 502);
+    assert.match(last.error, /^Scan failed: /);
+    assert.ok(!JSON.stringify(ev).includes(FAKE_KEY));
+  } finally {
+    globalThis.fetch = realFetch; console.error = realError;
+    delete process.env.ALCHEMY_API_KEY;
+  }
+});
