@@ -66,3 +66,15 @@ export function ExampleChips({ current, label = 'Or open an example:' }: { curre
     </div>
   );
 }
+
+/** The closing call to action: back up to the address box, ready to paste. */
+export function FocusScan() {
+  return (
+    <button type="button" className="btn primary" onClick={() => {
+      const i = document.getElementById('address') as HTMLInputElement | null;
+      const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      i?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+      i?.focus({ preventScroll: true });
+    }}>Scan an address</button>
+  );
+}

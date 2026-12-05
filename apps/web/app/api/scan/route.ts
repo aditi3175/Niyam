@@ -26,7 +26,7 @@ export const dynamic = 'force-dynamic';
 // the provider's free tier; the page shows each step meanwhile, and the result is cached once computed.
 export const maxDuration = 300;
 /** Answer with a plain timeout a little before the platform kills the function and sends its own HTML 504. */
-const ANSWER_BY_MS = 285_000;
+const ANSWER_BY_MS = 280_000;
 /** Provider pacing, in JSON-RPC calls per second (measured clean on the free tier; see docs/redesign/PLAN.md). */
 const CALLS_PER_SECOND = 20;
 /** A history estimated above this many calls cannot finish in time: refused up front, in seconds, not minutes. */
@@ -87,7 +87,7 @@ async function scan(address: string, network: NetworkKey, apiKey: string, emit: 
 
   let p = inflight.get(key);
   if (!p) {
-    p = throughDataCache(['niyam-scan-v1', key], async () => {
+    p = throughDataCache(['niyam-scan-v2', key], async () => {
       const h = await readHistory(address, network, { apiKey, rpc, maxEstimatedCalls: MAX_ESTIMATED_CALLS, onProgress: (phase) => emit({ phase }) });
       emit({ phase: 'rules' });
       // Deterministic: computed evidence, fixed thresholds, look-alike detection. No model; rationales are template text.
@@ -116,10 +116,13 @@ export async function POST(req: Request) {
   const apiKey = readEnvKey('ALCHEMY_API_KEY');
   if (!apiKey) return NextResponse.json({ error: 'The live scan is not configured on this server (ALCHEMY_API_KEY is missing).' }, { status: 503 });
 
-  const run = (emit: (e: ScanEvent) => void) => Promise.race([
-    scan(address, network, apiKey, emit).catch((e) => errorEvent(e, apiKey)),
-    new Promise<typeof TIMEOUT>((r) => setTimeout(() => r(TIMEOUT), ANSWER_BY_MS).unref?.()),
-  ]);
+  const run = (emit: (e: ScanEvent) => void) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    return Promise.race([
+      scan(address, network, apiKey, emit).catch((e) => errorEvent(e, apiKey)),
+      new Promise<typeof TIMEOUT>((r) => { timer = setTimeout(() => r(TIMEOUT), ANSWER_BY_MS); }),
+    ]).finally(() => clearTimeout(timer));
+  };
 
   if (!(req.headers.get('accept') ?? '').includes('application/x-ndjson')) {
     const out = await run(() => {});
@@ -132,10 +135,12 @@ export async function POST(req: Request) {
   const stream = new ReadableStream({
     async start(controller) {
       let open = true;
-      const send = (e: ScanEvent) => { if (open) controller.enqueue(enc.encode(`${JSON.stringify(e)}\n`)); };
-      send(await run(send));
-      open = false;
-      controller.close();
+      const send = (e: ScanEvent | { tick: number }) => { if (open) controller.enqueue(enc.encode(`${JSON.stringify(e)}\n`)); };
+      // A phase can run for minutes without a byte (the calls of a large history): a line every 10 s keeps the
+      // connection visibly alive through proxies. Clients ignore lines that are not a phase, result or error.
+      let n = 0;
+      const beat = setInterval(() => send({ tick: ++n }), 10_000);
+      try { send(await run(send)); } finally { clearInterval(beat); open = false; controller.close(); }
     },
   });
   return new Response(stream, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });

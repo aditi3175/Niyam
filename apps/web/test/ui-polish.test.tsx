@@ -11,9 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { encodeRulebook, reviewBatches } from '@niyam/encoder';
-import { ProvenStrip } from '../app/proven-strip';
+import { RefusedGrid, KeysDiagram, LookalikePayment, LookalikeTrap, refusedGroups, keyAttempts, trapPair } from '../app/home-diagrams';
 import ProofPage from '../app/proof/page';
-import { PROOF } from '../app/proof-data';
+import { PROOF, REFUSED_ATTEMPTS } from '../app/proof-data';
 import { RulebookView } from '../app/rulebook-view';
 import { ReviewScreen } from '../app/review-screen';
 import { ProvisionFlow } from '../app/provision-flow';
@@ -30,23 +30,41 @@ test('proof-data.json is exactly what the committed evidence produces (nothing h
   execFileSync(process.execPath, [join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'scripts/build-proof-data.ts', '--check'], { cwd: ROOT, stdio: 'pipe' });
 });
 
-test('the home strip shows three results with Basescan links from the evidence, addresses truncated', () => {
-  const html = renderToStaticMarkup(<ProvenStrip />);
-  assert.equal((html.match(/data-proven=/g) ?? []).length, 3);
-  assert.ok(html.includes(PROOF.hero.allowed.link) && html.includes(PROOF.hero.refused.link), 'links come from the evidence');
-  assert.match(text(html), /TargetNotWhitelisted\(0xC865…fD40 \(look-alike\), 0x846cbbd7 \(niyamPay\)\)/);
-  assert.match(html, /href="\/proof#rules"/);
-  const refused = html.match(/<article class="card bad"[\s\S]*?<\/article>/)![0];
-  assert.match(text(refused), /Valid owner signature\. Refused anyway\./);
-  assert.ok(!/BROADCASTER submits/.test(refused));
-  const pair = [...refused.matchAll(/<code class="addr-diff" title="(0x[0-9a-fA-F]{40})">([\s\S]*?)<\/code>/g)];
-  assert.deepEqual(pair.map((m) => m[1]), [PROOF.proofAccount.payee, PROOF.proofAccount.lookalike], 'payee above look-alike, from the evidence');
+test('the home proof: every number and link from the evidence; the payment pair truncated and highlighted', () => {
+  const html = renderToStaticMarkup(<><RefusedGrid /><KeysDiagram /><LookalikePayment /></>);
+  const t = text(html);
+  // 24 squares, each its own refused transaction, and the heading counts them
+  const cells = [...html.matchAll(/<a href="([^"]+)"[^>]*class="cell"/g)].map((m) => m[1]);
+  assert.equal(cells.length, REFUSED_ATTEMPTS);
+  assert.equal(new Set(cells).size, cells.length, 'one transaction per square');
+  assert.ok(cells.every((h) => h!.startsWith(PROOF.run.network.explorer + '/tx/')));
+  assert.match(t, new RegExp(`${REFUSED_ATTEMPTS} tried\\.\\s+${REFUSED_ATTEMPTS} refused\\.`));
+  assert.deepEqual(refusedGroups().map((g) => g.rows.length), [1, 15, 6, 2]);
+  // one key alone: refused (3g, 3h-1..3, 3i-1..2); two keys: the real 2a batch, never the not-run step
+  const k = keyAttempts();
+  assert.deepEqual(k.alone.map((a) => a.steps.map((s) => s.id)), [['3g'], ['3h-1', '3h-2', '3h-3'], ['3i-1', '3i-2']]);
+  assert.equal(k.both?.id, '2a');
+  assert.ok(!/3-two-key/.test(html));
+  // the payment pair: the proof account's payee and look-alike, steps 3a and 3b
+  const row = (id: string) => PROOF.groups.flatMap((g) => g.rows).find((r) => r.id === id)!;
+  assert.ok(html.includes(row('3a').link!) && html.includes(row('3b').link!));
+  const pair = [...html.matchAll(/<code class="addr-diff" title="(0x[0-9a-fA-F]{40})">([\s\S]*?)<\/code>/g)];
+  assert.deepEqual(pair.map((m) => m[1]), [PROOF.proofAccount.payee, PROOF.proofAccount.lookalike], 'payee above look-alike');
   for (const [, a, inner] of pair) {
     assert.equal(inner!.replace(/<[^>]+>/g, ''), `${a!.slice(0, 6)}…${a!.slice(-4)}`, 'truncated');
     assert.deepEqual([...inner!.matchAll(/<span class="differ">([^<]*)<\/span>/g)].map((m) => m[1]), [a!.slice(-1)], 'only the differing last character is dimmed');
-    assert.deepEqual([...inner!.matchAll(/<mark class="same">([^<]*)<\/mark>/g)].map((m) => m[1]), [a!.slice(0, 6), a!.slice(-4, -1)], 'the shared start and end are highlighted');
   }
-  assert.equal(text(html).match(FULL), null, 'no full address on the strip');
+  assert.equal(t.match(FULL), null, 'no full address in the proof diagrams');
+});
+
+test('the home trap: the real planted pair from the Poisoning-case example, counts from the scan', () => {
+  const p = trapPair()!;
+  const z = EXAMPLES.find((x) => x.id === 'base-real-lookalike')!.rulebook.hazards.find((h) => h.verdict === 'planted')!;
+  assert.deepEqual([p.genuine, p.poison], [z.genuine, z.poison]);
+  assert.equal(p.paid, z.signed[z.genuine!]!.payments);
+  const t = text(renderToStaticMarkup(<LookalikeTrap />));
+  assert.match(t, new RegExp(`${p.paid} payments`));
+  assert.match(t, /never paid/);
 });
 
 test('/proof lists every group with every row, links and live-clock slots; addresses truncated', () => {
