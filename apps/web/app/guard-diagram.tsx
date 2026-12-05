@@ -82,7 +82,7 @@ function Drawing({ g, id }: { g: Geo; id: string }) {
         <g key={`p${l.y}`}>
           <circle r="6" className="packet bad">
             <animateMotion dur="3.3s" begin={l.begin} repeatCount="indefinite" path={path(l.y)} keyPoints={`0;${g.stop};${g.stop}`} keyTimes="0;0.62;1" calcMode="linear" />
-            <animate attributeName="fill" dur="3.3s" begin={l.begin} repeatCount="indefinite" values="#ffb547;#ffb547;#ff6b5b;#ff6b5b" keyTimes="0;0.6;0.64;1" />
+            <animate attributeName="fill" dur="3.3s" begin={l.begin} repeatCount="indefinite" values="#7A2E1C;#7A2E1C;#B3261E;#B3261E" keyTimes="0;0.6;0.64;1" />
             <animate attributeName="opacity" dur="3.3s" begin={l.begin} repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;0.06;0.7;0.86;1" />
           </circle>
           <circle cx={wallX - 8} cy="250" r="8" className="burst">

@@ -4,39 +4,39 @@ import { ProvenStrip } from './proven-strip';
 import { GuardDiagram } from './guard-diagram';
 import { CountUp } from './motion';
 import { PROOF, REFUSED_ATTEMPTS } from './proof-data';
+import { PairBlock } from './pair-block';
 
 export default function Home() {
   const stats = [
-    { n: PROOF.run.steps, label: 'on-chain proof steps' },
+    { n: PROOF.run.steps, label: 'steps on-chain' },
     { n: PROOF.run.failed, label: 'failed' },
-    { n: REFUSED_ATTEMPTS, label: 'attempts refused by the account' },
+    { n: REFUSED_ATTEMPTS, label: 'attacks refused', hot: true },
     { n: 0, label: 'keys held by Niyam' },
   ];
   return (
-    <main className="home">
+    <main id="main" className="home">
       <ScanForm
         networks={Object.values(NETWORKS).map((n) => ({ key: n.key, name: n.name, explorer: n.explorer }))}
-        heroArt={<GuardDiagram />}
         hero={<>
-          <p className="kicker" data-reveal>niyam (Sanskrit): rule, discipline, a rule kept</p>
-          <h1 data-reveal style={{ ['--d' as string]: 1 }}>Rules your account keeps, <em>even when you don&rsquo;t.</em></h1>
-          <p className="sub" data-reveal style={{ ['--d' as string]: 2 }}>
-            Niyam reads how you actually pay and writes it down. The account then refuses anything outside it, on-chain,
-            even with your own signature.
-          </p>
-          <p className="powered" data-reveal style={{ ['--d' as string]: 2 }}>
-            Enforced on-chain by a <a href="https://bloxchain.app/" target="_blank" rel="noreferrer">Bloxchain</a> BasicAccount guard on Base
-          </p>
+          <h1>Pay only who you&rsquo;ve paid before.</h1>
+          <p className="sub">Everything else is refused on-chain — even with your signature.</p>
         </>}
         afterHero={<>
+          <PairBlock />
           <ul className="stats" aria-label="The proof in numbers">
-            {stats.map((s, i) => (
-              <li key={s.label} data-reveal style={{ ['--d' as string]: i }}>
+            {stats.map((s) => (
+              <li key={s.label} className={s.hot ? 'hot' : undefined}>
                 <strong><CountUp to={s.n} /></strong>
                 <span>{s.label}</span>
               </li>
             ))}
           </ul>
+          <p className="powered">
+            Enforced on-chain by a <a href="https://bloxchain.app/" target="_blank" rel="noreferrer">Bloxchain</a> BasicAccount guard on Base
+          </p>
+          <section className="home-guard" aria-label="How the guard decides">
+            <GuardDiagram />
+          </section>
           <ProvenStrip />
           <details className="scope">
             <summary>Scope</summary>
@@ -48,7 +48,6 @@ export default function Home() {
           </details>
         </>}
       />
-
     </main>
   );
 }

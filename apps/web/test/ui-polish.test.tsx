@@ -66,11 +66,12 @@ test('/proof lists every group with every row, links and live-clock slots; addre
 
 const poisoning = EXAMPLES.find((x) => x.id === 'base-real-lookalike')!;
 
-test('one नियम wordmark: the home hero holds it, the header keeps the plain name', () => {
+test('one large नियम: the sidebar holds it (lang="sa"); the home hero does not repeat it', () => {
   const nav = readFileSync(join(ROOT, 'apps/web/app/nav.tsx'), 'utf8');
-  assert.ok(!/[ऀ-ॿ]/.test(nav.replace(/\/\*[\s\S]*?\*\//g, '')), 'no Devanagari in the header');
+  assert.match(nav, /<p className="side-big" lang="sa">नियम<\/p>/, 'the large word, marked as Sanskrit');
+  assert.match(nav, /className="wordmark-link">niyam</, 'the Latin wordmark links home');
   const form = readFileSync(join(ROOT, 'apps/web/app/scan-form.tsx'), 'utf8');
-  assert.equal(form.split('>नियम<').length - 1, 1, 'the wordmark is rendered once, in the hero');
+  assert.ok(!/>नियम</.test(form), 'no second wordmark in the hero');
   assert.ok(!/<h1>Niyam<\/h1>/.test(readFileSync(join(ROOT, 'apps/web/app/page.tsx'), 'utf8')));
 });
 

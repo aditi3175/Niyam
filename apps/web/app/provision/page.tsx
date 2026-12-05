@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { NETWORKS } from '@niyam/config';
 import { ScanForm } from '../scan-form';
 import { StepPops } from '../proof/step-pops';
+import { PROOF } from '../proof-data';
+import { short } from '../format';
 
 export const metadata: Metadata = {
   title: 'Provision your own accounts',
@@ -56,7 +58,7 @@ function Pop({ label, d }: { label: string; d: Detail }) {
 export default async function ProvisionPage({ searchParams }: { searchParams: Promise<{ address?: string; example?: string }> }) {
   const q = await searchParams;
   return (
-    <main className="wide prov-layout">
+    <main id="main" className="wide prov-layout">
       <div className="prov-main">
         <header className="page-hero">
           <p className="kicker" data-reveal>provision · Base Sepolia · your wallet, your keys</p>
@@ -87,6 +89,7 @@ export default async function ProvisionPage({ searchParams }: { searchParams: Pr
           ))}
         </ol>
         <div className="accounts" data-reveal style={{ ['--d' as string]: 4 }}>
+          <div className="acct-card">
           <details className="pop-host" name="prov">
             <summary className="acct vault">
               <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="20" width="32" height="22" rx="5" /><path d="M16 20 v-6 a8 8 0 0 1 16 0 v6" className="shackle" /><circle cx="24" cy="31" r="3" /></svg>
@@ -94,6 +97,9 @@ export default async function ProvisionPage({ searchParams }: { searchParams: Pr
             </summary>
             <Pop label="Vault account" d={ACCOUNTS[0]!} />
           </details>
+          <p className="acct-addr">Deployed Vault: <a href={PROOF.accounts.vault.link} target="_blank" rel="noreferrer" title={PROOF.accounts.vault.address}><code>{short(PROOF.accounts.vault.address)}</code> ↗</a></p>
+          </div>
+          <div className="acct-card">
           <details className="pop-host" name="prov">
             <summary className="acct spend">
               <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 24 H34" /><path d="M28 16 l8 8 l-8 8" className="arrow" /><circle cx="40" cy="24" r="3" /></svg>
@@ -101,6 +107,8 @@ export default async function ProvisionPage({ searchParams }: { searchParams: Pr
             </summary>
             <Pop label="Spend account" d={ACCOUNTS[1]!} />
           </details>
+          <p className="acct-addr">Deployed Spend: <a href={PROOF.accounts.spend.link} target="_blank" rel="noreferrer" title={PROOF.accounts.spend.address}><code>{short(PROOF.accounts.spend.address)}</code> ↗</a></p>
+          </div>
         </div>
       </aside>
       <StepPops />

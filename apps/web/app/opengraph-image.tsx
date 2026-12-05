@@ -8,18 +8,18 @@ export const contentType = 'image/png';
 export default function Image() {
   return new ImageResponse(
     (
-      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', gap: 64, padding: '0 96px', background: '#1b1e4b', color: '#f4eee2' }}>
+      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', gap: 64, padding: '0 96px', background: '#7A2E1C', color: '#FBE9D6' }}>
         <svg width="220" height="250" viewBox="0 0 80 92">
-          <path d="M40 2 L78 16 V46 C78 70 60 84 40 90 C20 84 2 70 2 46 V16 Z" fill="#ffb547" />
-          <path d="M22 46 l12 12 l24 -26" stroke="#1b1e4b" strokeWidth="8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M40 2 L78 16 V46 C78 70 60 84 40 90 C20 84 2 70 2 46 V16 Z" fill="#FBE9D6" />
+          <path d="M22 46 l12 12 l24 -26" stroke="#7A2E1C" strokeWidth="8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div style={{ fontSize: 40, color: '#ffb547', fontWeight: 700 }}>Niyam</div>
+          <div style={{ fontSize: 40, color: '#F3CDB0', fontWeight: 700 }}>Niyam</div>
           <div style={{ fontSize: 68, fontWeight: 800, lineHeight: 1.05, display: 'flex', flexDirection: 'column' }}>
             <span>Rules your account keeps,</span>
-            <span style={{ color: '#ffb547' }}>even when you don’t.</span>
+            <span style={{ color: '#F3CDB0' }}>even when you don’t.</span>
           </div>
-          <div style={{ fontSize: 28, color: '#b9b8d6' }}>Enforced on-chain by a Bloxchain guard on Base</div>
+          <div style={{ fontSize: 28, color: '#F3CDB0' }}>Enforced on-chain by a Bloxchain guard on Base</div>
         </div>
       </div>
     ),

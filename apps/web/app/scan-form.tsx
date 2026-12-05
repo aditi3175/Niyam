@@ -84,10 +84,19 @@ export async function runScan(address: string, network: string, opts: { fetch?: 
   }
 }
 
+/** One calm heading per kind of failure; the plain message from the scan follows it. */
+function errorTitle(e: ScanError): string {
+  if (e.coverageError) return 'Coverage error — no partial rulebook is shown.';
+  if (e.error === TIMEOUT_MESSAGE) return 'The scan took too long.';
+  if (!e.hint) return 'That address can’t be scanned.';
+  return 'The scan didn’t finish.';
+}
+
 export function ScanErrorBox({ error, onRetry }: { error: ScanError; onRetry?: () => void }) {
   return (
     <div id="scan-error" role="alert" className="error-box scan-error">
-      <p><strong>{error.coverageError ? 'Coverage error — no partial rulebook is shown.' : 'Scan failed.'}</strong> {error.error}</p>
+      <p className="err-title"><strong>{errorTitle(error)}</strong></p>
+      <p>{error.error}</p>
       {error.gaps?.length ? <ul>{error.gaps.map((g, i) => <li key={i}>{g.source}: blocks {g.fromBlock.toLocaleString('en-US')}–{g.toBlock.toLocaleString('en-US')} — {g.reason}</li>)}</ul> : null}
       {error.hint ? <p>{EXAMPLES_HINT}</p> : null}
       {onRetry && error.hint ? <button type="button" className="primary" onClick={onRetry}>Try again</button> : null}
@@ -99,12 +108,11 @@ export function ScanErrorBox({ error, onRetry }: { error: ScanError; onRetry?: (
  * The scan, the rulebook and the review. With `provision`, the provisioning flow follows the review (/provision);
  * otherwise the review ends with a link there carrying the same address or example.
  */
-export function ScanForm({ networks, provision = false, initialAddress = '', initialExample, hero, heroArt, afterHero }: {
+export function ScanForm({ networks, provision = false, initialAddress = '', initialExample, hero, afterHero }: {
   networks: Net[]; provision?: boolean; initialAddress?: string; initialExample?: string;
   /** Home only: the form sits in the hero's right column, under this copy, beside the नियम wordmark. */
   hero?: ReactNode;
   /** Home only: the picture under the wordmark. */
-  heroArt?: ReactNode;
   /** Home only: rendered between the hero and the result (the proven cards). */
   afterHero?: ReactNode;
 }) {
@@ -223,8 +231,9 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
         <select id="network" value={network} onChange={(e) => setNetwork(e.target.value)} disabled={busy}>
           {networks.map((n) => <option key={n.key} value={n.key}>{n.name}</option>)}
         </select>
-        <button type="submit" disabled={busy} aria-disabled={busy}>{busy ? 'Reading…' : hero ? 'Write my niyam' : 'Read the rulebook'}</button>
+        <button type="submit" disabled={busy} aria-disabled={busy}>{busy ? 'Reading…' : hero ? 'Scan' : 'Read the rulebook'}</button>
       </form>
+      {hero ? <p className="readonly" data-readonly="">Read-only · no wallet · no signing</p> : null}
 
       <div className="examples" aria-label="Pre-scanned examples">
         <p className="muted small">No address handy? Try a pre-scanned one, it loads instantly:</p>
@@ -244,11 +253,8 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
     <section>
       {hero ? (
         <header className="hero">
-          <div className="hero-art">
-            <p className="wordmark" lang="hi" aria-hidden="true">नियम</p>
-            {heroArt}
-          </div>
-          <div className="hero-copy">{hero}<div data-reveal style={{ ['--d' as string]: 3 }}>{controls}</div></div>
+          {hero}
+          {controls}
         </header>
       ) : controls}
 
@@ -287,7 +293,8 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
           </div>
         ) : null}
       </div>
-      {afterHero}
+      {/* the result page stays focused: the home sections return when the result is cleared */}
+      {result || busy ? null : afterHero}
     </section>
   );
 }

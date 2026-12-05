@@ -34,23 +34,31 @@ const stateOf = (r: ProofRow): State => (!r.ok || r.actual.startsWith('not run')
 /** A step listed in the run but deliberately not executed on-chain. */
 const NOT_RUN_TIP = 'Listed in the proof run for completeness; not executed on-chain, by design.';
 
-/** One proof step as a chip; the full record opens in place. */
+/** The transaction hash out of a Basescan link, shortened for display (the full hash is the link and its title). */
+const txOf = (link?: string) => link?.match(/\/tx\/(0x[0-9a-fA-F]{64})/)?.[1];
+const shortTx = (h: string) => `${h.slice(0, 10)}…${h.slice(-6)}`;
+const MARK: Record<State, string> = { ok: '✓', refused: '✕', info: '·' };
+
+/** One proof step as a row: status, id, result, and its transaction. The full record opens in place. */
 function Step({ r }: { r: ProofRow }) {
   const st = stateOf(r);
+  const tx = txOf(r.link);
   return (
-    <li id={`step-${r.id}`} data-proof-row={r.id} className={`step is-${st}`}>
-      <details name="step">
-        <summary title={r.actual.startsWith('not run') ? NOT_RUN_TIP : undefined}><i aria-hidden /><code>{r.id}</code><span>{outcome(r.actual)}</span></summary>
-        <div className="pop" role="dialog" aria-label={`Step ${r.id}`}>
-          <button type="button" className="pop-x" data-close aria-label="Close">×</button>
-          <p className="pop-what">{shorten(r.what)}</p>
-          <dl>
-            <dt>Who</dt><dd>{shorten(r.who)}</dd>
-            <dt>Expected</dt><dd>{shorten(r.expected)}</dd>
-            <dt>Actual</dt><dd><code>{shorten(r.actual)}</code></dd>
-          </dl>
-          {r.link ? <a href={r.link} target="_blank" rel="noreferrer">Basescan ↗</a> : null}
-        </div>
+    <li id={`step-${r.id}`} data-proof-row={r.id} className={`step-row is-${st}`}>
+      <span className="sr-mark" aria-hidden>{MARK[st]}</span>
+      <code className="sr-id">{r.id}</code>
+      <span className="sr-out" title={r.actual.startsWith('not run') ? NOT_RUN_TIP : undefined}>
+        <span className="sr-only">{st === 'refused' ? 'Refused: ' : st === 'ok' ? 'Passed: ' : 'Note: '}</span>{outcome(r.actual)}
+      </span>
+      {tx ? <a className="sr-tx" href={r.link} target="_blank" rel="noreferrer" title={tx}>{shortTx(tx)} ↗</a> : r.link ? <a className="sr-tx" href={r.link} target="_blank" rel="noreferrer">Basescan ↗</a> : <span className="sr-tx none">no tx</span>}
+      <details className="sr-more">
+        <summary>Details<span className="sr-only"> for step {r.id}</span></summary>
+        <dl>
+          <dt>Tried</dt><dd>{shorten(r.what)}</dd>
+          <dt>Who</dt><dd>{shorten(r.who)}</dd>
+          <dt>Expected</dt><dd>{shorten(r.expected)}</dd>
+          <dt>Actual</dt><dd><code>{shorten(r.actual)}</code></dd>
+        </dl>
       </details>
     </li>
   );
@@ -83,7 +91,7 @@ export default function ProofPage() {
     };
   });
   return (
-    <main className="wide proof-page">
+    <main id="main" className="wide proof-page">
       <StepPops />
       <header className="doc-head">
         <div>
@@ -135,7 +143,7 @@ export default function ProofPage() {
       </section>
 
       <section className="fig" aria-labelledby="steps-h">
-        <div className="fig-head"><h2 id="steps-h"><span className="sec-n" aria-hidden>४</span>Every step</h2><p>Click a step for what was tried, by whom, and its transaction.</p></div>
+        <div className="fig-head"><h2 id="steps-h"><span className="sec-n" aria-hidden>४</span>Every step</h2><p>Each step with its transaction. Open Details for what was tried, by whom.</p></div>
         <div className="step-groups">
           {[...head, ...(other ? [other] : [])].map((g) => (
             <div key={g.id} id={g.id} className="step-group" role="group" aria-labelledby={`${g.id}-h`}>
@@ -143,7 +151,7 @@ export default function ProofPage() {
                 <h3 id={`${g.id}-h`}>{g.title} <span className="step-count">{g.rows.length}</span></h3>
                 <p>{g.note}</p>
               </div>
-              <ul className="steps">{g.rows.map((r) => <Step key={r.id} r={r} />)}</ul>
+              <ul className="step-rows">{g.rows.map((r) => <Step key={r.id} r={r} />)}</ul>
             </div>
           ))}
         </div>

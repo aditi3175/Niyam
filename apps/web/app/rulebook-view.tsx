@@ -65,6 +65,7 @@ export function RulebookView({ rb, explorer, cache, shownAbove = [] }: { rb: Rul
         <li><strong>{rb.risks.length}</strong>risk{rb.risks.length === 1 ? '' : 's'}</li>
         <li>blocks 0–{rb.coverage.toBlock.toLocaleString('en-US')}</li>
       </ul>
+      {!rb.payees.length && !rb.targets.length ? <p className="empty-note" data-empty="">No outgoing payments or app calls in this history, so there are no rules to propose.</p> : null}
 
 
       {rb.blocked.length ? (

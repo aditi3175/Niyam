@@ -78,7 +78,7 @@ export function ClockTimeline({ clocks, lock = 86_400 }: { clocks: { clock: numb
         </div>
       ))}
       {now !== null ? (
-        <div className="tl-now" style={{ left: `${pct(now)}%` }}>
+        <div className={`tl-now${pct(now) > 85 ? ' at-end' : ''}`} style={{ left: `${pct(now)}%` }}>
           <span>now · {left === 0 ? 'released' : `${Math.floor(left! / 3600)}h ${String(Math.floor((left! % 3600) / 60)).padStart(2, '0')}m left`}</span>
         </div>
       ) : null}
