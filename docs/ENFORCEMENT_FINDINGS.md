@@ -423,7 +423,7 @@ There is no requester check: any wallet holding both grants may cancel.
 | 7.8-2 | Cancel txId 5 before release | OWNER | record CANCELLED, nothing moves | txId 5 CANCELLED; Vault balance unchanged (0.0003 ETH) | [`0x536f9422…`](https://sepolia.basescan.org/tx/0x536f94226bb3ffdabd09e1e73ad1f466df036487456b8a9b6187c208bd7869db) |
 | 7.8-3 | Clocks after the cancel | — | txId 3 and 4 unchanged | both PENDING, same releaseTime | — |
 
-This covers the "cancelled" leg of review-before-settle. "Approved" is clock 1 (`pnpm demo beat3b`, after releaseTime).
+This covers the "cancelled" leg of review-before-settle. "Approved" is clock 1, approved by the owner after releaseTime: [`0x8d1d…4fd7`](https://sepolia.basescan.org/tx/0x8d1d5f3b1b432f3ff6c3fd18d03d94785aa16fb1712e9e8445e1b4d9fdcb4fd7) (§8).
 
 ## 8. Provisioning rehearsal (Base Sepolia, 84532)
 
@@ -444,11 +444,16 @@ real first by `--bootstrap-payees` (OWNER paid two fresh EOAs twice each), becau
 | Spend role batch: OWNER sign, BROADCASTER execute on niyamPay | `COMPLETED` | [`0xc9a2…bc6b`](https://sepolia.basescan.org/tx/0xc9a2cde46d923bee7257f72df09a1dc638b99df2627978e4fc2c9e64e8e9bc6b) |
 | Read-back, both accounts | whitelists exact; Vault niyamPay bitmaps OWNER 7 / BROADCASTER none; Spend OWNER 8 / BROADCASTER 64; **no role holds native transfer, transfer, transferFrom or approve** | — |
 | Allowed: Spend niyamPay 0.0001 ETH → payee, owner-signed, Spend broadcaster submits | `COMPLETED`, payee +0.0001 ETH | [`0xf213…2d3a`](https://sepolia.basescan.org/tx/0xf2136bdeb712fc3c7d3f48d6aa3960d0840ba2090c48651be538ccad79682d3a) |
-| Clock 1: Vault time-locked niyamPay request (OWNER), txId 3 | `PENDING`, releaseTime 1796483141 (2026-12-05 15:05:41 UTC) | [`0xa3b8…82c7`](https://sepolia.basescan.org/tx/0xa3b8127e7c5e2fe609bc84e825fe48ce968216d983b0b3cc458cd8cbf54182c7) |
-| Clock 2: Vault guardian recovery request (GUARDIAN), txId 4 | `PENDING`, releaseTime 1796483143 (2026-12-05 15:05:43 UTC) | [`0x676f…bdfb`](https://sepolia.basescan.org/tx/0x676fbde47834368565a30fd3514e182525330371510e70196c74618ba239bdfb) |
+| Clock 1: Vault time-locked niyamPay request (OWNER), txId 3 | `PENDING`, releaseTime 1796483141 (2026-12-05 15:05:41 UTC); approved by OWNER after releaseTime → **`COMPLETED`**, payee +0.0001 ETH: [`0x8d1d…4fd7`](https://sepolia.basescan.org/tx/0x8d1d5f3b1b432f3ff6c3fd18d03d94785aa16fb1712e9e8445e1b4d9fdcb4fd7) | [`0xa3b8…82c7`](https://sepolia.basescan.org/tx/0xa3b8127e7c5e2fe609bc84e825fe48ce968216d983b0b3cc458cd8cbf54182c7) |
+| Clock 2: Vault guardian recovery request (GUARDIAN), txId 4 | `PENDING`, releaseTime 1796483143 (2026-12-05 15:05:43 UTC); approved by GUARDIAN after releaseTime → **`COMPLETED`**, Vault owner is now GUARDIAN: [`0x0fca…f255`](https://sepolia.basescan.org/tx/0x0fcae14db9d32afe5dfc39855fc8274f7e25358b0b0f1c9fcdb024e78e20f255) | [`0x676f…bdfb`](https://sepolia.basescan.org/tx/0x676fbde47834368565a30fd3514e182525330371510e70196c74618ba239bdfb) |
 
 Clock 1 is approved by OWNER (`approveTimeLockExecution`) after its releaseTime, or cancelled by OWNER before. Clock 2,
 if approved (by OWNER or GUARDIAN), makes GUARDIAN the Vault's owner; GUARDIAN can cancel it.
+
+Both were approved on 2026-12-05 after their releaseTime: clock 1 by OWNER (`pnpm demo beat3b`), clock 2 by GUARDIAN
+(`pnpm demo beat3c`). Evidence: `docs/onchain/clock-84532-1-2026-12-05T15-06-43-207Z.json` and
+`docs/onchain/clock-84532-2-2026-12-05T15-07-05-169Z.json`. From then on the OWNER key has no role on the Vault; the
+Spend account is unchanged.
 
 ### 8.1 Gas: actual against Niyam's estimate
 

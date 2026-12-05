@@ -1,0 +1,12 @@
+{
+ "network": "base-sepolia",
+ "chainId": 84532,
+ "vault": "0xA6a3304f74D7b62B79b34353be84c099d65C7dA2",
+ "clock": 1,
+ "txId": "3",
+ "status": "COMPLETED",
+ "by": "OWNER",
+ "at": "2026-12-05T15:06:43.207Z",
+ "hash": "0x8d1d5f3b1b432f3ff6c3fd18d03d94785aa16fb1712e9e8445e1b4d9fdcb4fd7",
+ "link": "https://sepolia.basescan.org/tx/0x8d1d5f3b1b432f3ff6c3fd18d03d94785aa16fb1712e9e8445e1b4d9fdcb4fd7"
+}

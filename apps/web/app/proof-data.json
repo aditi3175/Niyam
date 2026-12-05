@@ -3,6 +3,8 @@
   "proof-84532-2026-12-04T13-06-50-875Z.json",
   "provision-84532-2026-12-04T15-05-04-158Z.json",
   "cancel-84532-2026-12-04T16-10-06-811Z.json",
+  "clock-84532-1-2026-12-05T15-06-43-207Z.json",
+  "clock-84532-2-2026-12-05T15-07-05-169Z.json",
   "README.md#who-holds-what"
  ],
  "run": {
@@ -571,7 +573,12 @@
    "releaseTime": 1796483141,
    "requestLink": "https://sepolia.basescan.org/tx/0xa3b8127e7c5e2fe609bc84e825fe48ce968216d983b0b3cc458cd8cbf54182c7",
    "approveBy": "OWNER (approveTimeLockExecution) after releaseTime",
-   "approval": null,
+   "approval": {
+    "status": "COMPLETED",
+    "link": "https://sepolia.basescan.org/tx/0x8d1d5f3b1b432f3ff6c3fd18d03d94785aa16fb1712e9e8445e1b4d9fdcb4fd7",
+    "by": "OWNER",
+    "at": "2026-12-05T15:06:43.207Z"
+   },
    "source": "provision-84532-2026-12-04T15-05-04-158Z.json"
   },
   {
@@ -581,7 +588,12 @@
    "releaseTime": 1796483143,
    "requestLink": "https://sepolia.basescan.org/tx/0x676fbde47834368565a30fd3514e182525330371510e70196c74618ba239bdfb",
    "approveBy": "OWNER or GUARDIAN (transferOwnershipDelayedApproval) after releaseTime",
-   "approval": null,
+   "approval": {
+    "status": "COMPLETED",
+    "link": "https://sepolia.basescan.org/tx/0x0fcae14db9d32afe5dfc39855fc8274f7e25358b0b0f1c9fcdb024e78e20f255",
+    "by": "GUARDIAN",
+    "at": "2026-12-05T15:07:05.169Z"
+   },
    "source": "provision-84532-2026-12-04T15-05-04-158Z.json"
   }
  ]
