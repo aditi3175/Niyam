@@ -864,3 +864,41 @@ main.home { max-width: 64rem; padding-top: 1rem; }
 @media (max-width: 30rem) { .two-accounts { grid-template-columns: minmax(0, 1fr); } }
 .setup-step h2 { font-size: 1.5rem; margin: 2rem 0 0.75rem; }
 @media (max-width: 40rem) { .trap-row { grid-template-columns: minmax(0, 1fr); } .trap-row code { font-size: 0.86rem; } }
+
+/* /proof: tables, one accent, green allowed, red refused, 16px body */
+.proof-page { font-size: 1rem; }
+.proof-page .page-hero h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); margin-bottom: 0.4rem; }
+.proof-page .page-hero h1 em { color: var(--accent); font-style: normal; }
+.proof-page .page-hero .sub { font-size: 1.25rem; color: var(--fg); margin: 0 0 0.75rem; }
+.pf-facts { color: var(--muted); font-size: 1rem; line-height: 1.8; margin: 0 0 1rem; }
+.pf-sec { padding: 2.75rem 0 0.5rem; border-top: 1px solid var(--line); margin-top: 2rem; }
+.pf-sec > h2 { font-size: clamp(1.6rem, 3.6vw, 2rem); margin: 0 0 0.4rem; }
+.pf-sec > .lead { text-align: left; margin: 0 0 1.5rem; color: var(--fg); opacity: 0.9; }
+.pf-sec .refused, .pf-sec .hkeys { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 1.25rem; margin: 0 0 1.5rem; }
+.pf-group { margin: 1.75rem 0 0; }
+.pf-group h3 { font-size: 1.25rem; margin: 0 0 0.2rem; display: flex; align-items: baseline; gap: 0.5rem; }
+.pf-group .count { font-family: var(--sans); font-size: 0.95rem; color: var(--muted); font-weight: 600; }
+.pf-line { margin: 0 0 0.75rem; color: var(--muted); font-size: 1rem; }
+.pf-table { width: 100%; border-collapse: collapse; font-size: 1rem; line-height: 1.5; }
+.pf-table th { text-align: left; font-size: 0.9rem; font-weight: 600; color: var(--muted); padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); }
+.pf-table td { padding: 0.75rem; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); vertical-align: top; color: var(--fg); overflow-wrap: anywhere; }
+.pf-table code { font-size: 0.95rem; }
+.pf-who { display: block; color: var(--muted); font-size: 0.95rem; margin-top: 0.15rem; }
+.pf-id { white-space: nowrap; width: 5.5rem; }
+.pf-res { white-space: nowrap; }
+.pf-res b { font-weight: 700; margin-right: 0.25rem; }
+tr.is-ok .pf-res b, tr.is-ok .pf-res code { color: var(--ok); }
+tr.is-refused .pf-res b, tr.is-refused .pf-res code { color: var(--bad); }
+tr.is-info .pf-res, tr.is-info .pf-id code { color: var(--muted); }
+.pf-tx { white-space: nowrap; text-align: right; }
+.pf-tx a { color: var(--accent); }
+.pf-note { color: var(--muted); font-size: 1rem; margin: 1rem 0 0; }
+.pf-who-table td:first-child { width: 12rem; }
+@media (max-width: 47.99rem) {
+  .pf-table thead { display: none; }
+  .pf-table, .pf-table tbody, .pf-table tr, .pf-table td { display: block; width: auto; }
+  .pf-table tr { padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+  .pf-table td { border: 0; padding: 0.15rem 0; text-align: left; white-space: normal; }
+  .pf-who-table td:first-child { width: auto; font-weight: 600; }
+}
+.proof-page .timeline { margin-bottom: 2.75rem; }

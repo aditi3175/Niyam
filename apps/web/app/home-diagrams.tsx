@@ -85,7 +85,7 @@ export function RefusedGrid({ big = false }: { big?: boolean }) {
           </div>
         ))}
       </div>
-      <figcaption>Each square is one transaction on Base Sepolia. <Link href="/proof#refused">See every attempt →</Link></figcaption>
+      <figcaption>Each square is one transaction on Base Sepolia. <Link href="/proof#ref-h">See every attempt →</Link></figcaption>
     </figure>
   );
 }

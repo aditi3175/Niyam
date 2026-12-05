@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { PROOF, REFUSED_ATTEMPTS, type ProofRow } from '../proof-data';
 import { short, shorten, utc, ist } from '../format';
 import { ClockStatus, ClockTimeline } from './clock-status';
-import { Fortress, KeyMap, outcome, type Actor } from './diagrams';
-import { StepPops } from './step-pops';
+import { outcome } from './diagrams';
+import { RefusedGrid, KeysDiagram } from '../home-diagrams';
 
 export const metadata: Metadata = {
   title: 'Proof on Base Sepolia',
@@ -31,122 +31,124 @@ function Md({ s }: { s: string }) {
 
 type State = 'ok' | 'refused' | 'info';
 const stateOf = (r: ProofRow): State => (!r.ok || r.actual.startsWith('not run') ? 'info' : /^reverted/.test(r.actual) ? 'refused' : 'ok');
-/** A step listed in the run but deliberately not executed on-chain. */
-const NOT_RUN_TIP = 'Listed in the proof run for completeness; not executed on-chain, by design.';
+const MARK: Record<State, string> = { ok: '✓', refused: '✕ refused', info: '–' };
 
-/** One proof step as a chip; the full record opens in place. */
-function Step({ r }: { r: ProofRow }) {
-  const st = stateOf(r);
+/** Each group: a 2–5-word heading and one line. The rows and their links come from the evidence unchanged. */
+const GROUPS: Record<string, { title: string; line: string }> = {
+  allowed: { title: 'What got through', line: 'A listed payee, signed by the owner, is paid.' },
+  refused: { title: 'The look-alike', line: 'Same owner, valid signature, one character off.' },
+  bypass: { title: 'Other routes out', line: 'Every other way for ETH to leave the account.' },
+  rules: { title: 'One key alone', line: 'One key tries to add the look-alike to the list.' },
+  guardian: { title: 'The guardian', line: 'It can recover the account, never spend from it.' },
+  cancel: { title: 'Cancelled in time', line: 'A time-locked payment, cancelled before release.' },
+  other: { title: 'Setup steps', line: 'Mint, funding, rule sets, read-backs, and one finding.' },
+};
+
+/** One group as a table: step, what was tried, how it ended, its transaction. On phones each row stacks. */
+function StepTable({ id, rows, bare = false }: { id: string; rows: ProofRow[]; bare?: boolean }) {
+  const g = GROUPS[id]!;
   return (
-    <li id={`step-${r.id}`} data-proof-row={r.id} className={`step is-${st}`}>
-      <details name="step">
-        <summary title={r.actual.startsWith('not run') ? NOT_RUN_TIP : undefined}><i aria-hidden /><code>{r.id}</code><span>{outcome(r.actual)}</span></summary>
-        <div className="pop" role="dialog" aria-label={`Step ${r.id}`}>
-          <button type="button" className="pop-x" data-close aria-label="Close">×</button>
-          <p className="pop-what">{shorten(r.what)}</p>
-          <dl>
-            <dt>Who</dt><dd>{shorten(r.who)}</dd>
-            <dt>Expected</dt><dd>{shorten(r.expected)}</dd>
-            <dt>Actual</dt><dd><code>{shorten(r.actual)}</code></dd>
-          </dl>
-          {r.link ? <a href={r.link} target="_blank" rel="noreferrer">Basescan ↗</a> : null}
-        </div>
-      </details>
-    </li>
+    <section id={id} className="pf-group" aria-label={g.title}>
+      {bare ? null : <><h3 id={`${id}-h`}>{g.title} <span className="count">{rows.length}</span></h3><p className="pf-line">{g.line}</p></>}
+      <table className="pf-table">
+        <thead><tr><th scope="col">Step</th><th scope="col">What was tried</th><th scope="col">Result</th><th scope="col"><span className="sr-only">Transaction</span></th></tr></thead>
+        <tbody>
+          {rows.map((r) => {
+            const st = stateOf(r);
+            return (
+              <tr key={r.id} id={`step-${r.id}`} data-proof-row={r.id} className={`is-${st}`}>
+                <td className="pf-id"><code>{r.id}</code></td>
+                <td className="pf-what">{shorten(r.what)}<span className="pf-who">{shorten(r.who)}</span></td>
+                <td className="pf-res"><b>{MARK[st]}</b> <code title={shorten(r.actual)}>{outcome(r.actual)}</code></td>
+                <td className="pf-tx">{r.link ? <a href={r.link} target="_blank" rel="noreferrer">tx ↗</a> : <span className="muted">no tx</span>}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
   );
 }
 
-/** Holds column of the README table → which account each actor has a key on. */
-function keysOf(holds: string): { role: string | null; vault: boolean; spend: boolean } {
-  const role = holds.match(/`([A-Z_]+)`/)?.[1]?.replace(/_ROLE$/, '') ?? null;
-  if (!role) return { role: null, vault: false, spend: false };
-  if (/both/.test(holds)) return { role, vault: true, spend: true };
-  return { role, vault: /Vault/.test(holds), spend: /Spend/.test(holds) };
-}
 const plain = (md: string) => md.replace(/\*\*|`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
-/** At most n characters, cut at a word. */
-const clip = (t: string, n: number) => (t.length <= n ? t : `${t.slice(0, t.lastIndexOf(' ', n))}…`);
-const stepsIn = (md: string) => [...new Set([...md.matchAll(/\[([0-9a-z-]+)\]\(/g)].map((m) => m[1]!))];
 
 export default function ProofPage() {
   const { run, accounts, proofAccount, who, groups, clocks } = PROOF;
-  const head = groups.filter((g) => g.id !== 'other');
-  const other = groups.find((g) => g.id === 'other');
-  const byId = new Map(groups.flatMap((g) => g.rows).map((r) => [r.id, r]));
-  const actors: Actor[] = who.rows.map((r) => {
-    const k = keysOf(r[2] ?? '');
-    const name = plain(r[0] ?? '').replace(/\s*\(.*\)$/, '');
-    return {
-      name, kind: clip(plain(r[1] ?? '').split(',')[0]!, 22), ...k,
-      refused: stepsIn(r[4] ?? '').map((id) => ({ id, err: byId.has(id) ? outcome(byId.get(id)!.actual) : '' })),
-      note: k.role ? undefined : `holds nothing, so can move nothing`,
-    };
-  });
+  const rowsOf = (id: string) => groups.find((g) => g.id === id)?.rows ?? [];
   return (
     <main className="wide proof-page">
-      <StepPops />
-      <header className="doc-head">
-        <div>
-          <p className="kicker">Proof · Base Sepolia (84532)</p>
-          <h1>{run.steps} steps on-chain. <em>{run.failed} failed.</em></h1>
-          <p className="sub">{REFUSED_ATTEMPTS} attempts refused by the account itself. Follow each one to where it ended.</p>
-        </div>
-        <dl className="facts">
-          <dt>Run</dt><dd>{run.at.slice(0, 16).replace('T', ' ')} UTC</dd>
-          <dt>Contracts</dt><dd><code>@bloxchain/contracts {run.packages.contracts}</code></dd>
-          <dt>Accounts</dt>
-          <dd>
-            proof <a href={proofAccount.link} target="_blank" rel="noreferrer"><code>{short(proofAccount.address)}</code></a>
-            {' · '}Vault <a href={accounts.vault.link} target="_blank" rel="noreferrer"><code>{short(accounts.vault.address)}</code></a>
-            {' · '}Spend <a href={accounts.spend.link} target="_blank" rel="noreferrer"><code>{short(accounts.spend.address)}</code></a>
-          </dd>
-          <dt>Source</dt><dd>{PROOF.sources.length} files in <code>docs/onchain</code></dd>
-        </dl>
+      <header className="page-hero">
+        <h1>{run.steps} steps. <em>{run.failed} failed.</em></h1>
+        <p className="sub">{REFUSED_ATTEMPTS} attempts refused by the account. Each links to Basescan.</p>
+        <p className="pf-facts">
+          Run {run.at.slice(0, 16).replace('T', ' ')} UTC · Base Sepolia ({run.network.chainId}) · <code>@bloxchain/contracts {run.packages.contracts}</code>
+          <br />
+          Proof account <a href={proofAccount.link} target="_blank" rel="noreferrer"><code>{short(proofAccount.address)}</code> ↗</a>
+          {' · '}Vault <a href={accounts.vault.link} target="_blank" rel="noreferrer"><code>{short(accounts.vault.address)}</code> ↗</a>
+          {' · '}Spend <a href={accounts.spend.link} target="_blank" rel="noreferrer"><code>{short(accounts.spend.address)}</code> ↗</a>
+        </p>
       </header>
 
-      <section className="fig" aria-labelledby="flow-h">
-        <div className="fig-head"><h2 id="flow-h"><span className="sec-n" aria-hidden>१</span>Every attempt, aimed at the account</h2><p>Payments to a listed payee get in. Everything else stops at the check that refused it.</p></div>
-        <Fortress groups={head} />
+      <section className="pf-sec" aria-labelledby="got-h">
+        <h2 id="got-h">What got through</h2>
+        <p className="lead">A listed payee, signed by the owner, is paid.</p>
+        <StepTable id="allowed" rows={rowsOf('allowed')} bare />
       </section>
 
-      <section id="who" className="fig" aria-labelledby="who-h">
-        <div className="fig-head"><h2 id="who-h"><span className="sec-n" aria-hidden>२</span>Who holds which key</h2><p>Every key alone is refused. Two keys together open it. Watch it try.</p></div>
-        <KeyMap actors={actors} />
-        <details className="fine"><summary>The full roles table</summary>
-          <ul>{who.rows.map((r, i) => <li key={i}><Md s={r[0] ?? ''} /> ({plain(r[1] ?? '')}): <Md s={r[3] ?? ''} />. Cannot: <Md s={r[4] ?? ''} /></li>)}</ul>
-          <p><Md s={who.note} /></p>
-        </details>
+      <section className="pf-sec" aria-labelledby="ref-h">
+        <h2 id="ref-h">What was refused</h2>
+        <p className="lead">Every other way out, tried and refused.</p>
+        <RefusedGrid big />
+        {['refused', 'bypass', 'rules', 'guardian'].map((id) => <StepTable key={id} id={id} rows={rowsOf(id)} />)}
       </section>
 
-      <section id="clocks" className="fig" aria-labelledby="clocks-h">
-        <div className="fig-head"><h2 id="clocks-h"><span className="sec-n" aria-hidden>३</span>Time-locked clocks</h2><p>Requested on the deployed Vault. Nothing moves until the lock runs out and the owner approves.</p></div>
+      <section id="who" className="pf-sec" aria-labelledby="who-h">
+        <h2 id="who-h">Who holds which key</h2>
+        <p className="lead">No key alone can change the rules.</p>
+        <KeysDiagram />
+        <table className="pf-table pf-who-table">
+          <thead><tr><th scope="col">Who</th><th scope="col">Holds</th><th scope="col">Can</th><th scope="col">Cannot</th></tr></thead>
+          <tbody>
+            {who.rows.map((r, i) => (
+              <tr key={i}>
+                <td><Md s={r[0] ?? ''} /><span className="pf-who">{plain(r[1] ?? '')}</span></td>
+                <td><Md s={r[2] ?? ''} /></td>
+                <td><Md s={r[3] ?? ''} /></td>
+                <td><Md s={r[4] ?? ''} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="pf-note"><Md s={who.note} /></p>
+      </section>
+
+      <section id="clocks" className="pf-sec" aria-labelledby="clocks-h">
+        <h2 id="clocks-h">Time-locked payments</h2>
+        <p className="lead">Nothing moves until the lock ends and the owner approves.</p>
         <ClockTimeline clocks={clocks} />
-        <ul className="clock-list">{clocks.map((c) => (
-          <li key={c.txId} data-clock={c.clock}>
-            <span className="cl-n">clock {c.clock}</span>
-            <span className="cl-what">{c.what}</span>
-            <ClockStatus txId={c.txId} vault={accounts.vault.address} recorded={c.approval?.status} />
-            <span className="cl-when">{utc(c.releaseTime)} · {ist(c.releaseTime)}</span>
-            <span className="cl-who">{c.approveBy}</span>
-            <a href={c.requestLink} target="_blank" rel="noreferrer">request ↗</a>
-            {c.approval ? <a href={c.approval.link} target="_blank" rel="noreferrer">{c.approval.status} by {c.approval.by} ↗</a> : null}
-          </li>
-        ))}</ul>
+        <table className="pf-table">
+          <thead><tr><th scope="col">Request</th><th scope="col">Releases</th><th scope="col">Status (read live)</th><th scope="col"><span className="sr-only">Transactions</span></th></tr></thead>
+          <tbody>
+            {clocks.map((c) => (
+              <tr key={c.txId} data-clock={c.clock}>
+                <td>Clock {c.clock}: {c.what}<span className="pf-who">approve: {c.approveBy}</span></td>
+                <td>{utc(c.releaseTime)}<span className="pf-who">{ist(c.releaseTime)}</span></td>
+                <td><ClockStatus txId={c.txId} vault={accounts.vault.address} recorded={c.approval?.status} /></td>
+                <td className="pf-tx">
+                  <a href={c.requestLink} target="_blank" rel="noreferrer">request ↗</a>
+                  {c.approval ? <> <a href={c.approval.link} target="_blank" rel="noreferrer">{c.approval.status.toLowerCase()} ↗</a></> : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <StepTable id="cancel" rows={rowsOf('cancel')} />
       </section>
 
-      <section className="fig" aria-labelledby="steps-h">
-        <div className="fig-head"><h2 id="steps-h"><span className="sec-n" aria-hidden>४</span>Every step</h2><p>Click a step for what was tried, by whom, and its transaction.</p></div>
-        <div className="step-groups">
-          {[...head, ...(other ? [other] : [])].map((g) => (
-            <div key={g.id} id={g.id} className="step-group" role="group" aria-labelledby={`${g.id}-h`}>
-              <div className="step-group-head">
-                <h3 id={`${g.id}-h`}>{g.title} <span className="step-count">{g.rows.length}</span></h3>
-                <p>{g.note}</p>
-              </div>
-              <ul className="steps">{g.rows.map((r) => <Step key={r.id} r={r} />)}</ul>
-            </div>
-          ))}
-        </div>
+      <section className="pf-sec" aria-labelledby="setup-h">
+        <h2 id="setup-h">How it was set up</h2>
+        <p className="lead">Every setup transaction, and the contract-payee finding.</p>
+        <StepTable id="other" rows={rowsOf('other')} bare />
       </section>
     </main>
   );
