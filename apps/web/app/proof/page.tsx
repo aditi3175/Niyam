@@ -1,60 +1,16 @@
 import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
-import { PROOF, REFUSED_ATTEMPTS, type ProofRow } from '../proof-data';
-import { short, shorten, utc, ist } from '../format';
+import { PROOF, REFUSED_ATTEMPTS } from '../proof-data';
+import { short, utc, ist } from '../format';
 import { ClockStatus, ClockTimeline } from './clock-status';
 import { Fortress, KeyMap, outcome, type Actor } from './diagrams';
 import { StepPops } from './step-pops';
+import { StepList } from './step-list';
+import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'Proof on Base Sepolia',
   description: 'Every on-chain proof step against the deployed Bloxchain accounts: what was tried, by whom, and where it ended.',
 };
-
-/** Inline Markdown from the README table: [text](url), `code`, **bold**. Addresses are shortened. */
-function Md({ s }: { s: string }) {
-  const out: ReactNode[] = [];
-  const re = /\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`|\*\*([^*]+)\*\*/g;
-  let last = 0, m: RegExpExecArray | null, k = 0;
-  while ((m = re.exec(s))) {
-    if (m.index > last) out.push(shorten(s.slice(last, m.index)));
-    if (m[1] !== undefined) {
-      const href = m[2]!.startsWith('http') ? m[2]! : `https://github.com/aditi3175/Niyam/blob/main/${m[2]}`;
-      out.push(<a key={k++} href={href} target="_blank" rel="noreferrer">{shorten(m[1])}</a>);
-    } else if (m[3] !== undefined) out.push(<code key={k++}>{shorten(m[3])}</code>);
-    else out.push(<strong key={k++}>{shorten(m[4]!)}</strong>);
-    last = re.lastIndex;
-  }
-  if (last < s.length) out.push(shorten(s.slice(last)));
-  return <>{out}</>;
-}
-
-type State = 'ok' | 'refused' | 'info';
-const stateOf = (r: ProofRow): State => (!r.ok || r.actual.startsWith('not run') ? 'info' : /^reverted/.test(r.actual) ? 'refused' : 'ok');
-/** A step listed in the run but deliberately not executed on-chain. */
-const NOT_RUN_TIP = 'Listed in the proof run for completeness; not executed on-chain, by design.';
-
-/** One proof step as a chip; the full record opens in place. */
-function Step({ r }: { r: ProofRow }) {
-  const st = stateOf(r);
-  return (
-    <li id={`step-${r.id}`} data-proof-row={r.id} className={`step is-${st}`}>
-      <details name="step">
-        <summary title={r.actual.startsWith('not run') ? NOT_RUN_TIP : undefined}><i aria-hidden /><code>{r.id}</code><span>{outcome(r.actual)}</span></summary>
-        <div className="pop" role="dialog" aria-label={`Step ${r.id}`}>
-          <button type="button" className="pop-x" data-close aria-label="Close">×</button>
-          <p className="pop-what">{shorten(r.what)}</p>
-          <dl>
-            <dt>Who</dt><dd>{shorten(r.who)}</dd>
-            <dt>Expected</dt><dd>{shorten(r.expected)}</dd>
-            <dt>Actual</dt><dd><code>{shorten(r.actual)}</code></dd>
-          </dl>
-          {r.link ? <a href={r.link} target="_blank" rel="noreferrer">Basescan ↗</a> : null}
-        </div>
-      </details>
-    </li>
-  );
-}
 
 /** Holds column of the README table → which account each actor has a key on. */
 function keysOf(holds: string): { role: string | null; vault: boolean; spend: boolean } {
@@ -90,6 +46,7 @@ export default function ProofPage() {
           <p className="kicker">Proof · Base Sepolia (84532)</p>
           <h1>{run.steps} steps on-chain. <em>{run.failed} failed.</em></h1>
           <p className="sub">{REFUSED_ATTEMPTS} attempts refused by the account itself. Follow each one to where it ended.</p>
+          <p className="fail-def" data-fail-def="">Failed = a test that didn’t behave as designed. A refused attack counts as a pass.</p>
         </div>
         <dl className="facts">
           <dt>Run</dt><dd>{run.at.slice(0, 16).replace('T', ' ')} UTC</dd>
@@ -112,14 +69,11 @@ export default function ProofPage() {
       <section id="who" className="fig" aria-labelledby="who-h">
         <div className="fig-head"><h2 id="who-h"><span className="sec-n" aria-hidden>२</span>Who holds which key</h2><p>Every key alone is refused. Two keys together open it. Watch it try.</p></div>
         <KeyMap actors={actors} />
-        <details className="fine"><summary>The full roles table</summary>
-          <ul>{who.rows.map((r, i) => <li key={i}><Md s={r[0] ?? ''} /> ({plain(r[1] ?? '')}): <Md s={r[3] ?? ''} />. Cannot: <Md s={r[4] ?? ''} /></li>)}</ul>
-          <p><Md s={who.note} /></p>
-        </details>
+        <p className="more-link"><Link href="/how-it-works#keys">Who holds which key, and what each can’t do →</Link></p>
       </section>
 
       <section id="clocks" className="fig" aria-labelledby="clocks-h">
-        <div className="fig-head"><h2 id="clocks-h"><span className="sec-n" aria-hidden>३</span>Time-locked clocks</h2><p>Requested on the deployed Vault. Nothing moves until the lock runs out and the owner approves.</p></div>
+        <div className="fig-head"><h2 id="clocks-h"><span className="sec-n" aria-hidden>३</span>Time-locked clocks</h2><p>Requested on the deployed Vault; both approved after the one-day lock. <Link href="/how-it-works#timelock">How the wait works →</Link></p></div>
         <ClockTimeline clocks={clocks} />
         <ul className="clock-list">{clocks.map((c) => (
           <li key={c.txId} data-clock={c.clock}>
@@ -135,18 +89,8 @@ export default function ProofPage() {
       </section>
 
       <section className="fig" aria-labelledby="steps-h">
-        <div className="fig-head"><h2 id="steps-h"><span className="sec-n" aria-hidden>४</span>Every step</h2><p>Click a step for what was tried, by whom, and its transaction.</p></div>
-        <div className="step-groups">
-          {[...head, ...(other ? [other] : [])].map((g) => (
-            <div key={g.id} id={g.id} className="step-group" role="group" aria-labelledby={`${g.id}-h`}>
-              <div className="step-group-head">
-                <h3 id={`${g.id}-h`}>{g.title} <span className="step-count">{g.rows.length}</span></h3>
-                <p>{g.note}</p>
-              </div>
-              <ul className="steps">{g.rows.map((r) => <Step key={r.id} r={r} />)}</ul>
-            </div>
-          ))}
-        </div>
+        <div className="fig-head"><h2 id="steps-h"><span className="sec-n" aria-hidden>४</span>Every step</h2><p>The result first; the error and raw data under Technical details.</p></div>
+        <StepList groups={[...head, ...(other ? [other] : [])]} />
       </section>
     </main>
   );

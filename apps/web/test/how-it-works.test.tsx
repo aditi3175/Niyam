@@ -56,3 +56,27 @@ test('Vault vs Spend: one component, benefits and limits', () => {
   assert.match(text(cards), /no on-chain spending cap: the balance is the limit/);
   assert.match(text(cards), /every payment waits one day/);
 });
+
+test('/proof: failed is defined, steps are cards with filters, clocks show their approvals, roles link out', async () => {
+  const { default: ProofPage } = await import('../app/proof/page');
+  const proof = renderToStaticMarkup(<ProofPage />);
+  assert.match(text(proof), /Failed = a test that didn’t behave as designed\. A refused attack counts as a pass\./);
+  for (const tab of ['All', 'Allowed', 'Refused', 'Rule changes', 'Recovery', 'Setup']) assert.match(proof, new RegExp(`role="tab"[^>]*>${tab} `), tab);
+  assert.ok(!/search/i.test(proof.match(/<div class="step-tabs"[\s\S]*?<\/div>/)![0]), 'no search box');
+  const cards = [...proof.matchAll(/<li id="step-([^"]+)" data-proof-row="[^"]+" class="step-card[^"]*">([\s\S]*?)<\/li>/g)];
+  assert.equal(cards.length, PROOF.groups.flatMap((g) => g.rows).length, 'every step is a card');
+  for (const [, id, body] of cards) {
+    const row = PROOF.groups.flatMap((g) => g.rows).find((r) => r.id === id)!;
+    const beforeDetails = body!.split('<details>')[0]!;
+    if (row.link) assert.ok(beforeDetails.includes(`href="${row.link}"`), `${id}: Basescan link visible, not folded`);
+    if (/^reverted/.test(row.actual)) assert.match(text(beforeDetails), /refused · money moved: 0/, `${id}: plain result first`);
+  }
+  const refusedCount = (proof.match(/role="tab"[^>]*>Refused <span>(\d+)<\/span>/) ?? [])[1];
+  assert.equal(Number(refusedCount), (await import('../app/proof-data')).REFUSED_ATTEMPTS);
+  const clocks = proof.match(/<section id="clocks"[\s\S]*?<\/section>/)![0];
+  for (const c of PROOF.clocks) assert.ok(clocks.includes(`href="${c.approval!.link}"`), `clock ${c.clock} approval link`);
+  assert.ok(!/pending|approvable/i.test(text(clocks)), 'no pending wording on the clocks');
+  assert.match(clocks, /href="\/how-it-works#timelock"/);
+  assert.match(proof, /href="\/how-it-works#keys"/);
+  assert.ok(!/The full roles table/.test(proof), 'the roles explanation lives on /how-it-works');
+});
