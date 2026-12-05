@@ -1,7 +1,6 @@
 import { NETWORKS } from '@niyam/config';
 import { ScanForm } from './scan-form';
 import { ProvenStrip } from './proven-strip';
-import { GuardDiagram } from './guard-diagram';
 import { CountUp } from './motion';
 import { PROOF, REFUSED_ATTEMPTS } from './proof-data';
 import { PairBlock } from './pair-block';
@@ -34,9 +33,6 @@ export default function Home() {
           <p className="powered">
             Enforced on-chain by a <a href="https://bloxchain.app/" target="_blank" rel="noreferrer">Bloxchain</a> BasicAccount guard on Base
           </p>
-          <section className="home-guard" aria-label="How the guard decides">
-            <GuardDiagram />
-          </section>
           <ProvenStrip />
           <details className="scope">
             <summary>Scope</summary>

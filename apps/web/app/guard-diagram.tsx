@@ -1,22 +1,23 @@
+import type { ReactNode } from 'react';
 import { PROOF } from './proof-data';
 import { short } from './format';
 
 /** Where things sit. `wide` is the desktop drawing; `narrow` is redrawn for phones so its labels stay ≥ 11px. */
 type Geo = { w: number; you: number; shield: number; dest: number; destW: number; stop: number; youLabel: [number, number, 'middle' | 'start'] };
-const WIDE: Geo = { w: 640, you: 58, shield: 250, dest: 458, destW: 172, stop: 0.86, youLabel: [58, 218, 'middle'] };
+const WIDE: Geo = { w: 640, you: 58, shield: 250, dest: 452, destW: 186, stop: 0.86, youLabel: [58, 218, 'middle'] };
 const NARROW: Geo = { w: 360, you: 34, shield: 112, dest: 192, destW: 166, stop: 0.9, youLabel: [50, 238, 'middle'] };
 
 /**
  * The idea in one picture: payments leave your account through the नियम guard. Two lanes pass; the one-character
  * look-alike (the real pair from the on-chain proof) hits the wall. Animated with SMIL; static without it.
  */
-export function GuardDiagram() {
+export function GuardDiagram({ caption }: { caption?: ReactNode } = {}) {
   return (
     <figure className="guard" data-reveal style={{ ['--d' as string]: 3 }}>
       <Drawing g={WIDE} id="wide" />
       <Drawing g={NARROW} id="narrow" />
       <figcaption>
-        <strong>Same start, same end, one character apart.</strong> Listed payees pass; the look-alike is refused on-chain. Both addresses are the proof account&apos;s; the app lane is an example.
+        {caption ?? <><strong>Same start, same end, one character apart.</strong> Listed payees pass; the look-alike is refused on-chain. Both addresses are the proof account&apos;s; the app lane is an example.</>}
       </figcaption>
     </figure>
   );
@@ -66,8 +67,8 @@ function Drawing({ g, id }: { g: Geo; id: string }) {
       {lanes.map((l) => (
         <g key={l.y} className={`dest ${l.kind}`}>
           <rect x={g.dest} y={l.y - 22} width={g.destW} height="44" rx="22" />
-          <text x={tx} y={l.y - (wide ? 3 : 4)} className="lbl">{l.label}</text>
-          <text x={tx} y={l.y + (wide ? 13 : 15)} className="addr">{l.addr}</text>
+          <text x={tx} y={l.y - 4} className="lbl">{l.label}</text>
+          <text x={tx} y={l.y + 15} className="addr">{l.addr}</text>
           <text x={g.dest + g.destW - (wide ? 24 : 18)} y={l.y + 6} className="mark">{l.kind === 'ok' ? '✓' : '✕'}</text>
         </g>
       ))}

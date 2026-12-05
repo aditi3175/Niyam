@@ -430,13 +430,13 @@ main.home { padding-top: 2.5rem; }
 .guard .node circle, .guard .node rect { fill: var(--bg); stroke: var(--line); stroke-width: 2; }
 .guard .node.you rect { fill: none; stroke: var(--fg); }
 .guard .node.you circle + rect + circle { fill: var(--fg); stroke: none; }
-.guard .node text { fill: var(--muted); font: 600 13px var(--sans); text-anchor: middle; }
+.guard .node text { fill: var(--muted); font: 600 15px var(--sans); text-anchor: middle; }
 .guard .shield path { fill: var(--accent); }
 .guard .shield text.deva { fill: var(--accent-ink); font: 22px var(--deva); text-anchor: middle; }
 .guard .dest rect { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
 .guard .dest.bad rect { stroke: color-mix(in srgb, var(--bad) 60%, var(--line)); }
-.guard .dest .lbl { fill: var(--muted); font: 600 11px var(--sans); }
-.guard .dest .addr { fill: var(--fg); font: 600 12px var(--mono); }
+.guard .dest .lbl { fill: var(--muted); font: 600 14.5px var(--sans); }
+.guard .dest .addr { fill: var(--fg); font: 600 15px var(--mono); }
 .guard .dest .mark { font: 800 16px var(--sans); text-anchor: middle; }
 .guard .dest.ok .mark { fill: var(--ok); }
 .guard .dest.bad .mark { fill: var(--bad); }
@@ -1009,3 +1009,39 @@ details.signs li { overflow-wrap: anywhere; margin-bottom: 0.5rem; }
   .pstep-head { margin-left: 0; }
   .refused-tag { white-space: normal; }
 }
+
+/* ── /how-it-works: six diagrams, HTML + CSS, every label ≥13px ─────────────────────────────────── */
+.hiw > section { margin-top: 2.8rem; }
+.hiw > section > h2 { font-size: 1.5rem; margin: 0 0 0.9rem; display: flex; align-items: baseline; gap: 0.7rem; }
+.hiw > section > h2 .n { font: 600 1.1rem var(--display); color: var(--accent); width: 1.9rem; height: 1.9rem; border: 2px solid var(--accent); border-radius: 50%; display: inline-grid; place-items: center; flex: 0 0 auto; }
+.hiw-fig { margin: 0; }
+.hiw-draw { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 1.3rem 1.4rem; display: grid; gap: 1rem; font-size: 0.95rem; }
+.hiw-fig figcaption, .hiw-enforce .guard figcaption { margin-top: 0.7rem; color: var(--muted); font-size: 0.95rem; }
+.hiw-enforce .guard { border-top: 0; padding-top: 0; margin-top: 0; }
+.hiw-enforce .guard svg { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 0.6rem; box-sizing: border-box; }
+.hiw-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.8rem; }
+.hiw-box { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 0.55rem 0.9rem; display: grid; gap: 0.1rem; min-width: 0; }
+.hiw-k { font-size: 0.82rem; color: var(--muted); font-weight: 500; }
+.hiw-arrow { color: var(--faint); font-size: 1.2rem; line-height: 1; }
+.hiw-buckets { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.hiw-buckets li { border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 8px; background: var(--bg); padding: 0.25rem 0.8rem; font-weight: 600; }
+.hiw-buckets li.ok { border-left-color: var(--ok); }
+.hiw-buckets li.bad { border-left-color: var(--bad); }
+.hiw-rows { display: grid; gap: 0.55rem; }
+.hiw-row { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; }
+.hiw-row code { font-size: 0.95rem; }
+.hiw-mark { font-weight: 700; width: 1rem; text-align: center; }
+.hiw-row.ok .hiw-mark, .hiw-row.ok strong { color: var(--ok); }
+.hiw-row.bad .hiw-mark, .hiw-row.bad strong { color: var(--bad); }
+.hiw-key { border: 1px solid var(--line); border-radius: 999px; background: var(--bg); padding: 0.15rem 0.75rem; font-weight: 500; }
+.hiw-plus { font-weight: 700; color: var(--muted); }
+.hiw-tags { margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.hiw-tags span { font-size: 0.85rem; font-weight: 600; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 0.1rem 0.7rem; }
+.hiw-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+.hiw-card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 0.9rem 1rem; display: grid; gap: 0.15rem; justify-items: start; }
+.hiw-card strong { font: 600 1.2rem var(--display); }
+.hiw-card span { color: var(--muted); }
+.hiw-ico { width: 34px; height: 34px; fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 0.2rem; }
+.read-end .btn:not(.primary) { border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; background: transparent; text-decoration: none; padding: 0.55rem 1.2rem; }
+@media (max-width: 30rem) { .hiw-two { grid-template-columns: minmax(0, 1fr); } }
+.hiw-row.ok, .hiw-row.bad { color: var(--fg); margin: 0; }

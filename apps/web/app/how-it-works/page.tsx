@@ -1,47 +1,32 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { GuardDiagram } from '../guard-diagram';
+import { ReadFig, ProposeFig, AccountsFig, KeysFig, CoversFig, refusedStepId } from './figures';
 
 export const metadata: Metadata = {
   title: 'How it works',
   description: 'Niyam reads an address’s history, proposes the payees, and the account refuses everything else on-chain.',
 };
 
-/** Facts only, each one stated elsewhere on the site or proven on /proof. */
-const STEPS: { t: string; d: React.ReactNode }[] = [
-  { t: 'Read', d: <>Niyam reads an address’s full Base mainnet history. Read-only: no wallet, no signing.</> },
-  { t: 'Propose', d: <>Payees come from your own history. A planted look-alike is never proposed.</> },
-  { t: 'Review', d: <>Every decoded call of both rule batches is on screen before anything is signed.</> },
-  { t: 'Enforce', d: <>The account refuses any payment outside the list, even with the owner’s signature (<Link href="/proof#refused">proof</Link>).</> },
-];
-
+/** Six pictures, few words; every fact is one the site states elsewhere or /proof shows. */
 export default function HowItWorks() {
+  const step = refusedStepId();
   return (
-    <main id="main" className="reading">
+    <main id="main" className="reading hiw">
       <h1>How it works</h1>
       <p className="lede">Your history becomes the rules. The account keeps them.</p>
 
-      <ol className="steps-read">
-        {STEPS.map((s, i) => (
-          <li key={s.t}><span className="n" aria-hidden>{i + 1}</span><div><h2>{s.t}</h2><p>{s.d}</p></div></li>
-        ))}
-      </ol>
+      <section aria-labelledby="hiw-1"><h2 id="hiw-1"><span className="n">1</span> Read</h2><ReadFig /></section>
+      <section aria-labelledby="hiw-2"><h2 id="hiw-2"><span className="n">2</span> Propose</h2><ProposeFig /></section>
+      <section aria-labelledby="hiw-3" className="hiw-enforce" data-hiw="enforce">
+        <h2 id="hiw-3"><span className="n">3</span> Enforce</h2>
+        <GuardDiagram caption={<>Refused on-chain, even with the owner’s signature{step ? <> — <Link href={`/proof#step-${step}`}>step {step} on /proof</Link></> : null}.</>} />
+      </section>
+      <section aria-labelledby="hiw-4"><h2 id="hiw-4"><span className="n">4</span> Two accounts</h2><AccountsFig /></section>
+      <section aria-labelledby="hiw-5"><h2 id="hiw-5"><span className="n">5</span> Two keys</h2><KeysFig /></section>
+      <section aria-labelledby="hiw-6"><h2 id="hiw-6"><span className="n">6</span> What it covers</h2><CoversFig /></section>
 
-      <h2 id="accounts">Two accounts</h2>
-      <dl className="facts-read">
-        <dt>Vault</dt><dd>Every Vault payment waits one day, and can be cancelled before it settles.</dd>
-        <dt>Spend</dt><dd>No wait. Listed payees only. No on-chain spending cap: the balance is the limit.</dd>
-        <dt>Rules</dt><dd>Rule changes need two keys: the owner signs, the broadcaster submits. They are not time-locked (<Link href="/proof#rules">proof</Link>).</dd>
-        <dt>Keys</dt><dd>Niyam holds no key and moves no money.</dd>
-      </dl>
-
-      <h2 id="covers">What it covers</h2>
-      <ul className="covers-read">
-        <li><span className="ok" aria-hidden>✓</span> ETH payments, enforced on-chain.</li>
-        <li><span className="bad" aria-hidden>✕</span> ERC-20 tokens: not enforced; shown as risks.</li>
-        <li><span aria-hidden>·</span> Scans read Base mainnet history. Enforcement is on Base Sepolia.</li>
-      </ul>
-
-      <p className="read-end"><Link className="btn primary" href="/">Scan an address</Link> <Link href="/proof">See the proof →</Link></p>
+      <p className="read-end"><Link className="btn primary" href="/">Scan an address</Link> <Link className="btn" href="/proof">See the proof</Link></p>
     </main>
   );
 }

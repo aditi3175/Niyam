@@ -3,7 +3,7 @@ import { short } from './format';
 
 /** Characters of the shortened look-alike that differ from the payee (case counts: the checksum case is part of
  * what the eye compares). */
-function Marked({ a, other }: { a: string; other: string }) {
+export function Marked({ a, other }: { a: string; other: string }) {
   const s = short(a), o = short(other);
   return (
     <code title={a}>

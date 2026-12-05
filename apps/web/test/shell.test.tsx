@@ -51,3 +51,18 @@ test('sidebar: no Scan link; one home link holds the wordmark and the large न�
   assert.match(home[0]!, />niyam</);
   assert.match(home[0]!, /lang="sa">नियम</);
 });
+
+test('How it works: six diagrams, each one image with a label and a caption; the guard diagram lives here, not on home', async () => {
+  const { default: HowItWorks } = await import('../app/how-it-works/page');
+  const html = renderToStaticMarkup(<HowItWorks />);
+  const figs = html.match(/data-hiw="[a-z]+"/g) ?? [];
+  assert.deepEqual(figs.map((f) => f.slice(10, -1)), ['read', 'propose', 'enforce', 'accounts', 'keys', 'covers']);
+  assert.equal((html.match(/<div class="hiw-draw" role="img" aria-label="[^"]+"/g) ?? []).length, 5, 'five HTML drawings with a label');
+  assert.match(html, /class="guard"[\s\S]*role="img"/, 'the guard SVG is an image');
+  assert.equal((html.match(/<figcaption>/g) ?? []).length, 6, 'a caption each');
+  assert.match(html, /not time-locked/);
+  assert.match(html, /href="\/proof#step-[\w-]+"/, 'the enforce caption links the proof step');
+  assert.match(html, />Scan an address</);
+  assert.match(html, />See the proof</);
+  assert.ok(!/class="guard"/.test(renderToStaticMarkup(<Home />)), 'not on the home page');
+});
