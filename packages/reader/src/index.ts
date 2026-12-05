@@ -59,12 +59,18 @@ const num = (h: string) => Number(BigInt(h));
 const pad32 = (a: string) => `0x${a.toLowerCase().replace(/^0x/, '').padStart(64, '0')}` as Hex;
 const same = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
+/** The provider URL for a known network only: an own key of ALCHEMY_HOSTS, never an inherited name like `toString`. */
+function alchemyUrl(network: string, apiKey: string | undefined): string {
+  if (!Object.hasOwn(ALCHEMY_HOSTS, network)) throw new Error(`unknown network ${String(network).slice(0, 40)}`);
+  return ALCHEMY_HOSTS[network as NetworkKey] + apiKey;
+}
+
 export async function readHistory(subjectIn: string, network: NetworkKey, opts: ReadOptions): Promise<History> {
+  if (!Object.hasOwn(NETWORKS, network)) throw new Error(`unknown network ${String(network).slice(0, 40)}`);
   const net = NETWORKS[network];
-  if (!net) throw new Error(`unknown network ${network}`);
   if (!opts.apiKey && !opts.url) throw new CoverageError('ALCHEMY_API_KEY is not set: the reader has no history source.');
   const subject = getAddress(subjectIn);
-  const rpc = new Rpc({ url: opts.url ?? ALCHEMY_HOSTS[network] + opts.apiKey, fetch: opts.fetch, ...opts.rpc });
+  const rpc = new Rpc({ url: opts.url ?? alchemyUrl(network, opts.apiKey), fetch: opts.fetch, ...opts.rpc });
   const maxTransfers = opts.maxTransfers ?? 25_000;
   const gaps: CoverageGap[] = [];
   const notes: string[] = [INTERNAL_NOT_COVERED, PERMIT_NOT_COVERED];
@@ -369,7 +375,7 @@ export function kindOf(code: Hex | null | undefined): AccountKind {
  */
 export async function hasActivitySince(subjectIn: string, network: NetworkKey, afterBlock: number, opts: ReadOptions): Promise<{ active: boolean; tip: number }> {
   const subject = getAddress(subjectIn);
-  const rpc = new Rpc({ url: opts.url ?? ALCHEMY_HOSTS[network] + opts.apiKey, fetch: opts.fetch, ...opts.rpc });
+  const rpc = new Rpc({ url: opts.url ?? alchemyUrl(network, opts.apiKey), fetch: opts.fetch, ...opts.rpc });
   const tip = num(await rpc.call<string>('eth_blockNumber'));
   if (tip <= afterBlock) return { active: false, tip };
   const q = (dir: string) => rpc.call<any>('alchemy_getAssetTransfers', [{ fromBlock: hex(afterBlock + 1), toBlock: hex(tip), [dir]: subject, category: ['external', 'erc20'], excludeZeroValue: false, maxCount: '0x1' }]);

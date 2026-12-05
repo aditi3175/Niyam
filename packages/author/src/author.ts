@@ -1,6 +1,6 @@
 /**
  * author — turns a History into a proposed Rulebook (ARCHITECTURE §5). Deterministic: every count, date and
- * amount is computed here. The model (claude.ts) may only replace `rationale` text and add counterparty labels.
+ * amount is computed here, and every rationale is template text built from those numbers. No model is used.
  *
  * Scope (docs/ENFORCEMENT_FINDINGS.md): Niyam enforces native-ETH payments to EOA payees through niyamPay(),
  * plus contract targets per selector. Token approvals and ERC-20 activity are RISKS, never rules. Caps are
@@ -9,7 +9,7 @@
 import type { Address, Hex } from '@niyam/config';
 import { VAULT_MIN_TIMELOCK_SEC } from '@niyam/config';
 import type { History, Transfer, Call, AccountKind } from '@niyam/reader';
-import { findLookalikePairs, HIGH_SEVERITY_CHARS } from './lookalike';
+import { findLookalikePairs, severityOf } from './lookalike';
 import type { CounterpartyInfo, Hazard, PaidAsset, Risk, Rule, Rulebook, Shape, SignedSide } from './types';
 
 /** Selectors Niyam never proposes as targets: granting them would step around the recipient list (§8 inv. 9). */
@@ -27,8 +27,8 @@ export const STALE_APPROVAL_SEC = 180 * 86_400;
 const DAY = 86_400;
 const lc = (a: string) => a.toLowerCase();
 
-/** Shown on the scan page: the rulebook is computed; the optional model phrasing (claude.ts) is off in this build. */
-export const TEMPLATE_NOTE = 'Rationales are template text; model phrasing is off in this build.';
+/** Shown on the scan page: the rulebook is computed and its sentences are templates. */
+export const TEMPLATE_NOTE = 'Rationales are template text; no model is used.';
 
 export interface AuthorOptions {
   /** "Now", for staleness. Default: the latest timestamp in the history (keeps fixtures deterministic). */
@@ -81,7 +81,7 @@ export function authorRulebook(h: History, opts: AuthorOptions = {}): Rulebook {
     else if (sb.payments >= 2 && sa.interactions === 0) { verdict = 'planted'; genuine = b; poison = a; }
     return {
       a, b, sharedPrefix: prefix, sharedSuffix: suffix,
-      severity: prefix + suffix >= HIGH_SEVERITY_CHARS ? 'high' : 'low',
+      severity: severityOf(prefix, suffix),
       roles: { [a]: [...(roles.get(lc(a)) ?? [])], [b]: [...(roles.get(lc(b)) ?? [])] },
       verdict, ...(genuine ? { genuine, poison } : {}), ...(suspect ? { suspect } : {}),
       signed: { [a]: sa, [b]: sb },
@@ -162,12 +162,12 @@ export function authorRulebook(h: History, opts: AuthorOptions = {}): Rulebook {
     }
   }
 
-  // ── advisory: cap (watcher flag only) and the Vault time lock ─────────────────────────────────
+  // ── advisory: payment-size figure (never enforced) and the Vault time lock ─────────────────────────────────
   const advisory: Rule[] = [];
   if (nativeOut.length) {
     const p90 = percentile(nativeOut.map((t) => BigInt(t.value)), 0.9);
     advisory.push({ id: 'cap:p90', kind: 'cap', subject, evidence: { ...evidence(nativeOut), totalValue: p90.toString() }, confidence: nativeOut.length >= 5 ? 'strong' : 'weak', included: false,
-      reasons: ['Advisory only: there is no on-chain amount cap. The watcher flags a payment above this; the Spend balance is the hard limit.', ...(nativeOut.length < 5 ? ['Fewer than five outbound payments to base it on.'] : [])],
+      reasons: ['Advisory only: there is no on-chain amount cap; the Spend balance is the hard limit.', ...(nativeOut.length < 5 ? ['Fewer than five outbound payments to base it on.'] : [])],
       rationale: '', rationaleSource: 'template' });
   }
   advisory.push({ id: 'timelock:vault', kind: 'timelock', subject, evidence: { occurrences: 0, firstSeen: 0, lastSeen: 0, totalValue: String(VAULT_MIN_TIMELOCK_SEC), sampleTxs: [] }, confidence: 'strong', included: false,

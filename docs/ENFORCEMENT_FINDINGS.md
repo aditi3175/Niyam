@@ -123,7 +123,7 @@ never grant a role `0xa9059cbb` (or `approve`) on any account where it claims re
   quotes, lists the whitelist rule with no native-transfer exception. That doc is wrong for this selector.
   This belongs in `FEEDBACK.md`.
 
-### The route that does work: a Niyam-registered payee selector (from source, not yet tested)
+### The route that does work: a Niyam-registered payee selector (proven on-chain in §7)
 
 The general whitelist does gate EOA targets for any selector other than `NATIVE_TRANSFER_SELECTOR`, and
 nothing requires a target to have code. A grep for `code.length`, `extcodesize` and `isContract` over

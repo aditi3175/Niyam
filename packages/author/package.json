@@ -14,9 +14,7 @@
   },
   "dependencies": {
     "@niyam/config": "workspace:*",
-    "@niyam/reader": "workspace:*",
-    "@anthropic-ai/sdk": "catalog:",
-    "zod": "catalog:"
+    "@niyam/reader": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

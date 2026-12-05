@@ -6,8 +6,8 @@ export type CounterpartyLabel = (typeof COUNTERPARTY_LABELS)[number];
 
 /**
  * ARCHITECTURE §5.1, amended by docs/ENFORCEMENT_FINDINGS.md. Every number in `evidence` is computed from the
- * history; the model writes only `rationale` (and only when it contains no digits).
- * `cap` is advisory (watcher-level) only and never lands in a batch.
+ * history, and every `rationale` is template text built from it: no model is used.
+ * `cap` is advisory only and never lands in a batch.
  */
 export interface Rule {
   id: string;
@@ -34,7 +34,7 @@ export interface Rule {
   /** Computed reasons, e.g. why a rule is weak. Shown beside the rationale. */
   reasons: string[];
   rationale: string;
-  rationaleSource: 'template' | 'model';
+  rationaleSource: 'template';
 }
 
 export interface PaidAsset {
@@ -126,7 +126,7 @@ export interface Rulebook {
   alerts: string[];
   payees: Rule[];
   targets: Rule[];
-  /** Advisory only: the cap (watcher flag) and the Vault time lock. Never encoded as a limit. */
+  /** Advisory only: the payment-size figure and the Vault time lock. Never encoded as a limit. */
   advisory: Rule[];
   revokes: Rule[];
   risks: Risk[];

@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import type Anthropic from '@anthropic-ai/sdk';
 import type { History } from '@niyam/reader';
-import { authorRulebook, allRules, assertInvariants, mostlyTokens, enrichWithModel, findLookalikePairs, isAcceptableSentence, percentile, type Rulebook } from '../src/index';
+import { authorRulebook, allRules, assertInvariants, mostlyTokens, findLookalikePairs, severityOf, HIGH_SEVERITY_CHARS, percentile, type Rulebook } from '../src/index';
 import { expectedOf } from './expected';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -275,42 +274,18 @@ test('findLookalikePairs: prefix or suffix ≥4, no self-pairs, no duplicates', 
   assert.equal(pairs[0]!.prefix, 4); assert.equal(pairs[0]!.suffix, 4);
 });
 
-describe('model enrichment', () => {
-  const fakeClient = (out: unknown, stop = 'end_turn') => ({ beta: { messages: { parse: async (p: any) => { assert.equal(p.model, 'claude-sonnet-5-5'); return { stop_reason: stop, parsed_output: out }; } } } }) as unknown as Anthropic;
-
-  test('without credentials the rulebook is unchanged and says so', async () => {
-    const saved = process.env.ANTHROPIC_API_KEY; delete process.env.ANTHROPIC_API_KEY;
-    const rb = authorRulebook(mini());
-    const out = await enrichWithModel(rb);
-    assert.equal(out.model.used, false);
-    assert.deepEqual(allRules(out).map((r) => r.rationaleSource), allRules(rb).map(() => 'template'));
-    if (saved) process.env.ANTHROPIC_API_KEY = saved;
-  });
-
-  test('accepts digit-free sentences, rejects any with a number, ignores labels for addresses it was not given', async () => {
-    const rb = authorRulebook(mini());
-    const payee = rb.payees[0]!.id, target = rb.targets[0]!.id;
-    const out = await enrichWithModel(rb, { client: fakeClient({
-      rationales: [{ id: payee, sentence: 'You pay this person regularly from this wallet.' }, { id: target, sentence: 'Called 2 times, so it is trusted.' }],
-      labels: [{ address: ROUTER, label: 'dex-router' }, { address: A, label: 'bridge' }, { address: '0x9999999999999999999999999999999999999999', label: 'exchange' }],
-    }) });
-    assert.equal(out.payees[0]!.rationaleSource, 'model');
-    assert.equal(out.targets[0]!.rationaleSource, 'template', 'a sentence with a digit is rejected');
-    assert.equal(out.counterparties.find((c) => c.address === ROUTER)!.label, 'dex-router');
-    assert.equal(out.counterparties.find((c) => c.address === A)!.label, 'unknown', 'an EOA cannot be a bridge');
-    assert.ok(!out.counterparties.some((c) => lc(c.address) === '0x9999999999999999999999999999999999999999'));
-    assert.match(out.model.note, /rejected/);
-  });
-
-  test('a refusal keeps templates', async () => {
-    const out = await enrichWithModel(authorRulebook(mini()), { client: fakeClient(null, 'refusal') });
-    assert.equal(out.model.used, false);
-  });
-
-  test('isAcceptableSentence', () => {
-    assert.ok(isAcceptableSentence('A plain sentence.'));
-    assert.ok(!isAcceptableSentence('Paid three times on 2025-01-01.'));
-    assert.ok(!isAcceptableSentence('Visit https://x.y'));
-    assert.ok(!isAcceptableSentence('Send to 0xabc.'));
-  });
+test('severity: high from 7 shared leading + trailing characters, low at 6 (the cutoff the docs state)', () => {
+  assert.equal(HIGH_SEVERITY_CHARS, 7);
+  assert.equal(severityOf(3, 3), 'low');
+  assert.equal(severityOf(4, 2), 'low');
+  assert.equal(severityOf(6, 0), 'low');
+  assert.equal(severityOf(3, 4), 'high');
+  assert.equal(severityOf(7, 0), 'high');
+  assert.equal(severityOf(0, 7), 'high');
+  // and the pairs findLookalikePairs reports go through the same rule
+  // 4 shared leading + 2 or 3 shared trailing characters, everything between different
+  const pair = (tail: string) => [`0x1234${'0'.repeat(36 - tail.length)}${tail}`, `0x1234${'1'.repeat(36 - tail.length)}${tail}`] as `0x${string}`[];
+  const p6 = findLookalikePairs(pair('ab'))[0]!, p7 = findLookalikePairs(pair('abc'))[0]!;
+  assert.deepEqual([p6.prefix, p6.suffix], [4, 2]); assert.equal(severityOf(p6.prefix, p6.suffix), 'low');
+  assert.deepEqual([p7.prefix, p7.suffix], [4, 3]); assert.equal(severityOf(p7.prefix, p7.suffix), 'high');
 });

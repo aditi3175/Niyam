@@ -6,6 +6,9 @@ export const LOOKALIKE_MIN = 4;
 /** A pair is `high` severity when the shared leading + trailing characters reach this: chance does not produce it. */
 export const HIGH_SEVERITY_CHARS = 7;
 
+/** A pair's severity from its shared leading and trailing characters: `high` from HIGH_SEVERITY_CHARS (7) up. */
+export const severityOf = (prefix: number, suffix: number): 'high' | 'low' => (prefix + suffix >= HIGH_SEVERITY_CHARS ? 'high' : 'low');
+
 /** Mint/burn sinks: not counterparties anyone pays, and similar to each other by construction. */
 export const NOT_COUNTERPARTIES = new Set(['0x0000000000000000000000000000000000000000', '0x000000000000000000000000000000000000dead']);
 

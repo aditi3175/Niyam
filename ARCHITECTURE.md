@@ -156,8 +156,7 @@ depends on:
    set means classifying counterparties, counting repetition, spotting look-alike pairs and
    holding back anything doubtful. In this submission that is **deterministic**: computed
    evidence, fixed thresholds and look-alike detection ([§5](#5-the-author-policy-generation)).
-   Model-written rationales and counterparty labels are an optional extension that is **off**
-   here; the page shows template text.
+   No model is used: every rationale on the page is template text built from the counts.
 2. It keeps the agent away from execution, satisfying [§2.1](#21-the-one-invariant).
 3. It produces the product's dopamine at **setup** rather than after an afternoon of
    configuration: paste an address, get a rulebook and a set of numbers off your own chain,
@@ -602,7 +601,7 @@ A newer month's figures would be better still.
 | Component | Responsibility | Holds a key? |
 | --- | --- | --- |
 | `reader` | pulls the subject address's full history: transfers, token transfers, approvals, contract calls, counterparties | no |
-| `author` | turns that history into a proposed rulebook, deterministically: ETH payees, targets, hazards, stale approvals, an advisory size figure. Optional model phrasing of rationales is off | no |
+| `author` | turns that history into a proposed rulebook, deterministically: ETH payees, targets, hazards, stale approvals, an advisory size figure. No model: rationales are template text | no |
 | `encoder` | renders the rulebook as a **guard config batch** (`REGISTER_FUNCTION(niyamPay)`, one `ADD_TARGET_TO_WHITELIST` per payee) plus a **role config batch** (grants on `niyamPay` only), per account, using `@bloxchain/sdk` encoders | no |
 | `chain` | shared plumbing for the proof, provisioning, the demo and the web flow: mint, sign a meta-transaction, submit a batch, read permissions back | no |
 | `watcher` | **designed, not built (cut for time)**: a verdict and reason per pending request ([§6](#6-the-watcher-designed-not-built)) | — |
@@ -688,9 +687,7 @@ No record is created, and the whole transaction reverts. **Proven on-chain** (Ba
 
 The author is **deterministic** in this submission: every rule comes from computed evidence (counts,
 dates, values), fixed thresholds and look-alike detection, and every rationale is template text built
-from those numbers. An optional extension (`packages/author/src/claude.ts`) can rephrase rationales
-and label counterparties with a model; it never touches a count, an address or the inclusion
-decision, and it is **off** in this submission. The scan page says so in one line.
+from those numbers. No model is used, and the scan page says so in one line.
 
 ### 5.1 The `Rule` type
 
@@ -709,7 +706,7 @@ type Rule = {
     sampleTxs: Hex[];          // at most 3, for the UI to link
   };
   confidence: 'strong' | 'weak';
-  rationale: string;           // one sentence, template text from the evidence (model phrasing: optional, off)
+  rationale: string;           // one sentence, template text from the evidence (no model)
 };
 ```
 
@@ -721,7 +718,7 @@ A `weak` rule is never auto-included; it is listed separately and requires an ex
 | --- | --- | --- |
 | **Payee** | an EOA received ≥2 outbound ETH transfers | repetition is the only evidence of legitimacy available from the chain. Encoded as `ADD_TARGET_TO_WHITELIST(niyamPay, payee)`. **EOAs only**: a contract payee receives 4 bytes of calldata and may be recorded `FAILED` ([§9](#9-failure-modes)) |
 | **Target** | a contract was called successfully ≥1 time, grouped per selector | the target whitelist is per `executionSelector` |
-| **Hazard: look-alike** | two addresses in the history share a prefix/suffix of ≥4 hex characters and differ elsewhere | this is the address-poisoning pattern from [§1.2](#12-the-concrete-failure-this-design-is-a-response-to) |
+| **Hazard: look-alike** | two addresses in the history share a prefix/suffix of ≥4 hex characters and differ elsewhere; **high** severity when the shared leading + trailing characters total ≥7 | this is the address-poisoning pattern from [§1.2](#12-the-concrete-failure-this-design-is-a-response-to). A pair is never both proposed: the genuine payee stays, a planted look-alike is never proposed |
 | **Revoke: stale approval** | an approval exists, unused for >180 days | the dormant-spender class; proposed for revocation, not silently removed |
 | **Revoke: unlimited approval** | allowance is `type(uint256).max` | stated as exposure in dollars where a price is available |
 | **Cap (advisory)** | the 90th percentile of historic outbound transfer size | **not enforced on-chain**, because the protocol has no amount cap. The review screen shows it as advisory, and the Spend balance is the hard limit. A flag set below normal behaviour is a flag the user learns to ignore |
@@ -834,7 +831,7 @@ stopped on-chain, because ERC-20 is outside this build.
 | --- | --- | --- |
 | Author omits a legitimate payee | the user cannot pay someone | adding a payee is a two-key config batch (owner signs, broadcaster submits). It takes effect immediately and never costs the money. Said out loud in the UI and the README. |
 | Author includes a poisoned address that is already in the history | the boundary admits an attacker's address | look-alike detection runs **before** payee inclusion; any address in a look-alike pair is downgraded to `weak` and must be ticked |
-| A rationale reads more confident than the evidence | user approves a bad rule | evidence counts are computed and shown beside the sentence; the sentence is template text built from them (model phrasing is off in this build) |
+| A rationale reads more confident than the evidence | user approves a bad rule | evidence counts are computed and shown beside the sentence; the sentence is template text built from them (no model is used) |
 | RPC returns a partial history | an under-complete rulebook | the reader records block ranges covered and the UI states coverage; a gap blocks batch generation rather than producing a silent partial policy |
 | Owner key compromised | **with that key alone**, the attacker can neither change the rules nor move Vault funds: a config batch also needs the broadcaster's submission (single-key attempts revert, §4.2), and a Vault payment waits ≥1 day. **With the broadcaster key as well**, they can whitelist themselves immediately, because rule changes are not time-locked | the Vault's broadcaster is a separate key, on a second device or held by a second person. Vault payments still wait, so the owner or the guardian can cancel. The Spend balance is the deliberate loss ceiling on the fast path |
 | Payment to a contract payee | the inner call fails, and the record is `FAILED` inside a transaction that **succeeds** (proven on-chain, findings §7 step 3f-2) | payees are EOAs in this build. The UI reads the record's status from the event, never from the receipt, and never presents `FAILED` as a refusal |
@@ -895,8 +892,8 @@ only), the RPC endpoint for history reads, and the user's own review of the diff
    (time-delay grants, read back as bitmap 7) and the guardian recovery *request* are in the
    provisioning run (`pnpm provision`, §8 of the findings). Not run: an early approval that must
    revert `BeforeReleaseTime` (`pnpm demo beat3b` refuses before release rather than sending one).
-5. **Page render, no model key** — `apps/web/test/scan-page.test.tsx` renders the scan result,
-   review screen and provisioning flow from every fixture with no `ANTHROPIC_API_KEY` and asserts
+5. **Page render** — `apps/web/test/scan-page.test.tsx` renders the scan result,
+   review screen and provisioning flow from every fixture and asserts
    no `undefined`, `NaN`, `null` or empty field, template rationales, and the one honest note.
 6. **Freshness gate** — a script that re-checks every §3 fact (bytecode present, package
    versions, factory address) and fails the build if any has drifted. Run it before the video.
@@ -923,7 +920,7 @@ did not fit the real deadline, so this section records what exists, not what was
 **Cut for time:**
 
 - the **watcher** and the pending queue with verdicts ([§6](#6-the-watcher-designed-not-built));
-- **model phrasing** of rationales and counterparty labels (built as an optional extension, off; no API key used);
+- **model phrasing** of rationales and counterparty labels (cut: rationales are template text, no model is used);
 - any **Base mainnet** deployment (accounts live on Base Sepolia only);
 - the two-account **dashboard** beyond the provisioning flow;
 - maintenance proposals (promote a payee, retire a dormant approval);

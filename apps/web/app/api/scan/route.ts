@@ -1,7 +1,7 @@
 /**
  * POST /api/scan { address, network } → Rulebook.
  *
- * Server only. ALCHEMY_API_KEY (and optional ANTHROPIC_API_KEY) are read here, one key at a time, from the
+ * Server only. ALCHEMY_API_KEY is the one key read here, from the
  * environment or the repo-root .env — never NEXT_PUBLIC_, never sent to the browser, and the proof script's
  * private keys in the same file are never loaded.
  *
@@ -35,7 +35,8 @@ export async function POST(req: Request) {
   const address = String(body.address ?? '').trim();
   const network = String(body.network ?? 'base') as NetworkKey;
   if (!/^0x[0-9a-fA-F]{40}$/.test(address)) return NextResponse.json({ error: 'Enter a 0x-prefixed, 40-hex-character address.' }, { status: 400 });
-  if (!(network in NETWORKS)) return NextResponse.json({ error: `Unknown network ${network}.` }, { status: 400 });
+  // an own key only: `in` would also accept inherited names (toString, __proto__) and build a URL from them
+  if (!Object.hasOwn(NETWORKS, network)) return NextResponse.json({ error: `Unknown network ${network.slice(0, 40)}.` }, { status: 400 });
 
   const apiKey = readEnvKey('ALCHEMY_API_KEY');
   if (!apiKey) return NextResponse.json({ error: 'The live scan is not configured on this server (ALCHEMY_API_KEY is missing).' }, { status: 503 });
@@ -51,8 +52,7 @@ export async function POST(req: Request) {
     if (!p) {
       p = (async () => {
         const h = await readHistory(address, network, { apiKey });
-        // Deterministic: computed evidence, fixed thresholds, look-alike detection. The optional model phrasing
-        // (@niyam/author enrichWithModel) is off in this submission; rationales are template text.
+        // Deterministic: computed evidence, fixed thresholds, look-alike detection. No model; rationales are template text.
         const rb = authorRulebook(h, { now: Math.floor(Date.now() / 1000) });
         if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
         cache.set(key, { rb, tip: h.tipBlock, at: Date.now() });
@@ -64,8 +64,10 @@ export async function POST(req: Request) {
     if (!rb) return NextResponse.json({ error: 'The live scan took too long and was stopped. Large histories can exceed the time this server allows.', timeout: true }, { status: 504 });
     return NextResponse.json({ ...rb, cache: { hit: false, coveredBlock: rb.tipBlock, checkedBlock: rb.tipBlock } });
   } catch (e) {
-    if (e instanceof CoverageError) return NextResponse.json({ error: e.message, gaps: e.gaps, coverageError: true }, { status: 422 });
+    // Coverage messages are Niyam's own sentences, but one can quote a provider message: never let the key through.
+    if (e instanceof CoverageError) return NextResponse.json({ error: e.message.split(apiKey).join('…'), gaps: e.gaps, coverageError: true }, { status: 422 });
+    // Anything else stays in the server log only: a raw fetch or provider message can carry the request URL, key included.
     console.error('[scan]', e);
-    return NextResponse.json({ error: `Scan failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}` }, { status: 502 });
+    return NextResponse.json({ error: 'Scan failed: the history provider could not be read. Try again, or open one of the examples.' }, { status: 502 });
   }
 }

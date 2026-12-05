@@ -16,7 +16,7 @@ export function GuardDiagram() {
       <Drawing g={WIDE} id="wide" />
       <Drawing g={NARROW} id="narrow" />
       <figcaption>
-        <strong>Same start, same end, one character apart.</strong> Listed payees pass; the look-alike is refused on-chain.
+        <strong>Same start, same end, one character apart.</strong> Listed payees pass; the look-alike is refused on-chain. Both addresses are the proof account&apos;s; the app lane is an example.
       </figcaption>
     </figure>
   );
@@ -27,7 +27,7 @@ function Drawing({ g, id }: { g: Geo; id: string }) {
   const fake = short(PROOF.proofAccount.lookalike);
   const lanes = [
     { y: 70, kind: 'ok', label: 'your payee', addr: payee, begin: '0s' },
-    { y: 160, kind: 'ok', label: 'an app you use', addr: 'swap() only', begin: '1.1s' },
+    { y: 160, kind: 'ok', label: 'an app (example)', addr: 'swap() only', begin: '1.1s' },
     { y: 250, kind: 'bad', label: 'look-alike', addr: fake, begin: '2.2s' },
   ] as const;
   const wide = g.w === 640;

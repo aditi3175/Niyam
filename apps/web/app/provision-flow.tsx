@@ -152,7 +152,7 @@ export function ProvisionFlow({ choice, network, remember }: { choice: ReviewCho
                 <button type="button" className="primary" onClick={() => sign(k)} disabled={!!busy || !acct[k].address || acct[k].signed}>
                   {acct[k].signed ? `${k === 'vault' ? 'Vault' : 'Spend'} package downloaded` : `Sign ${enc[k]?.batches.length ?? 0} ${k === 'vault' ? 'Vault' : 'Spend'} batch(es)`}
                 </button>
-                {acct[k].signed ? <p className="muted small">The {k === 'vault' ? 'Vault' : 'Spend'} broadcaster submits it within one hour, in order: <code>pnpm submit-signed -- --file niyam-{k}-signed-….json{network === 'base' ? ' --network base --confirm-mainnet' : ''}</code></p> : null}
+                {acct[k].signed ? <p className="muted small">The {k === 'vault' ? 'Vault' : 'Spend'} broadcaster submits it within one hour, in order: <code>pnpm submit-signed -- --file niyam-{k}-signed-….json</code></p> : null}
               </div>
             ))}
           </div>

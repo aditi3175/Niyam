@@ -26,8 +26,7 @@ payment from a Niyam account to an address outside your rulebook does not get a 
   broadcaster (a separate key, on a second device for the Vault). One key alone cannot change the rules (proven).
 - **No on-chain spending cap.** The Spend balance is the only hard limit.
 - **Rules are computed, not generated.** Rulebook generation is deterministic: counted evidence, fixed thresholds,
-  look-alike detection. Model-written rationales and counterparty labels are an optional extension that is **off** in
-  this submission; the page shows template text.
+  look-alike detection. No model is used: every rationale on the page is template text built from the counts.
 - **Not audited.** Nethermind NM_0828 covers the sponsor's core framework, not Niyam's policy logic.
 
 **Where it runs.** Niyam's governed accounts are deployed on **Base Sepolia (84532)**: the official `createx-v1.1.0`

@@ -47,7 +47,7 @@ Sepolia"* is visible. Paste `0x468B…9195` (a real Base address) and press **Re
 **On screen:** the rulebook fills in. Point at, in order:
 1. **Payees**: the payee with its count and last-seen date.
 2. **Hazards**: the planted look-alike pair, differing characters marked, tagged *poison* — never paid.
-3. The small note: *"Rationales are template text; model phrasing is off in this build."*
+3. The small note: *"Rationales are template text; no model is used."*
 
 **VO:**
 > Every rule is counted from the chain: who you paid twice or more, what you called, and a look-alike someone planted
@@ -137,7 +137,7 @@ countdown reaching **RELEASED**. Then `pnpm demo beat3b` → **COMPLETED · wait
   needed: *"ETH payments; ERC-20 recipients are not enforced by the guard."*
 - Do **not** say "caps" or "spending limit". There is no on-chain cap.
 - Do **not** say rule changes wait a day. They don't; they need two keys.
-- Do **not** say an AI or a model judges or writes rules. The rulebook is computed; model phrasing is off.
+- Do **not** say an AI or a model judges or writes rules. The rulebook is computed; no model is used.
 - Do **not** mention a watcher or verdicts. It was cut.
 - Do **not** call Niyam a relayer or say an agent broadcasts. The Spend relayer is the user's own process; the Vault
   broadcaster is a person. Niyam holds no key.
