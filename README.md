@@ -36,8 +36,12 @@ catalog lists it, and `pnpm freshness` shows the same bytecode for `BasicFactory
 Base and Base Sepolia. The **scan page reads Base mainnet history** (read-only, nothing is written); the accounts it
 provisions are minted on Base Sepolia.
 
-**Our own measurement.** Poisoning survey of active Base EOAs: _TODO — the survey is still running; its dated headline
-goes here and in [ARCHITECTURE §3.8](ARCHITECTURE.md#38-our-own-measurement-address-poisoning-on-base) when it finishes._
+**Our own measurement.** [Address-poisoning survey of 40 active Base EOAs](docs/survey/poisoning-2026-12-04.md) (`scripts/poisoning-survey.ts`,
+seed `niyam-survey-1`, tip block 66020110): **28 of 40** had at least one high-severity look-alike pair (two
+counterparties sharing prefix + suffix ≥ 7 hex characters); in **18** of them a pair was planted (never signed to);
+**1** signed payments to a look-alike (10 payments, 0.035146 ETH; 0 pattern-confirmed). Senders in recent blocks
+over-represent active wallets and bots, and 40 subjects is a small sample: read the counts, not a population rate.
+Details in [ARCHITECTURE §3.8](ARCHITECTURE.md#38-our-own-measurement-address-poisoning-on-base).
 
 ## Honest prior art
 
@@ -159,11 +163,14 @@ the scan returns a clear 503. No other environment variable is required in produ
    sensitive.
 5. Node.js version: 22.x.
 
-**Function duration.** `/api/scan` sets `export const maxDuration = 60`. Vercel's docs (Functions → Duration, updated
-2026-08-24) give the **Hobby** plan, with Fluid compute (on by default for new projects), a 300 s default and a
-**300 s maximum**, so 60 s is within the limit; it is a deliberate cap so a judge never waits minutes. The route answers
-with a plain JSON timeout at 55 s, and the page also handles the platform's own 504. A history too large for 60 s
-gets a message pointing to the **Try an example** buttons: three pre-scanned results committed in
+**Function duration.** `/api/scan` sets `export const maxDuration = 300`, the **Hobby** maximum with Fluid compute
+(Vercel docs, Functions → Duration, updated 2026-08-24): large histories need minutes on the provider's free tier. The
+route answers with a plain JSON timeout at 280 s, before the platform's own 504 (which the page also handles), and
+refuses up front a history estimated to need more provider calls than fit in that time. With
+`Accept: application/x-ndjson` it streams each real phase of the scan as it starts, and the page shows them while
+waiting. Results are cached by a history fingerprint (nonce and the block of the latest transfer each way): the same
+fingerprint serves the stored rulebook, from this instance's memory or Next's data cache. A history too large or too
+slow gets a message pointing to the **Try an example** buttons: three pre-scanned results committed in
 `apps/web/app/examples.json` (`pnpm examples` regenerates them from the recorded fixtures; a test fails if they
 drift). They load with no API call and no Alchemy quota, and each is labelled "pre-scanned on <date>, Base block <N>".
 

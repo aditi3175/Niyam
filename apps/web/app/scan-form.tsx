@@ -13,7 +13,7 @@ import { ResultSummary, plantedOf } from './result-summary';
 import examplesJson from './examples.json';
 
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
-/** A little over /api/scan's maxDuration (60 s), so the server's own timeout normally answers first. */
+/** /api/scan's maxDuration (300 s); the server answers its own timeout at 280 s, so that normally comes first. */
 /** The server answers within 285 s (maxDuration 300); the page waits a little longer than that. */
 /** What each streamed step of a live scan is doing, in plain words. */
 export const PHASE_TEXT: Record<string, string> = {

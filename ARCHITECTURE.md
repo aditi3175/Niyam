@@ -276,8 +276,8 @@ Three beats, in this order ([§7.5](#75-the-judge)):
 3. The guardian attempts to spend from the Vault → **rejected** with `NoPermission(guardian)`
    ([proven on Base Sepolia](https://sepolia.basescan.org/tx/0xd5e458f9aeae9e75491e9d5999b73b6d074c76618df36efb8fa2ccfd6dfe3dad)). Then the two clocks: a time-locked Vault payment and
    the guardian's recovery request, both requested on Base Sepolia on 2026-12-04
-   ([ENFORCEMENT_FINDINGS §8](docs/ENFORCEMENT_FINDINGS.md#8-provisioning-rehearsal-base-sepolia-84532)), release at **2026-12-05 15:05 UTC (20:35 IST)** and are
-   approved on camera (`pnpm demo beat3b`, `beat3c`).
+   ([ENFORCEMENT_FINDINGS §8](docs/ENFORCEMENT_FINDINGS.md#8-provisioning-rehearsal-base-sepolia-84532)), released at **2026-12-05 15:05 UTC (20:35 IST)** and
+   were approved on 2026-12-05 (`pnpm demo beat3b`, `beat3c`; evidence in §8 of the findings).
 
 All three beats use native ETH. The video must not imply that tokens are covered.
 Every address on screen is shown truncated (`0x1234…abcd`), whether ours or a surveyed third party's. The
@@ -585,12 +585,21 @@ A newer month's figures would be better still.
 
 ### 3.8 Our own measurement: address poisoning on Base
 
-> **TODO (survey still running, 2026-12-04).** `scripts/poisoning-survey.ts` samples 40 active
-> Base EOAs (seed `niyam-survey-1`, 30-day window, plain EOAs with nonce ≤ 2000 and 20–2000
-> transfers) and measures, per address: at least one high-severity look-alike pair, a signed
-> payment to a look-alike, and the value sent to look-alikes. The dated headline goes here, with
-> the block range and truncated addresses, from `docs/survey/poisoning-2026-12-04.md`, when it
-> finishes. Until then this section claims nothing.
+`scripts/poisoning-survey.ts` sampled 40 active Base EOAs (seed `niyam-survey-1`, tip block 66020110; the 30
+days before the tip; plain EOAs with nonce ≤ 2000 and a complete history of 20–2000 transfers). Full method, per-subject
+table with truncated addresses: [`docs/survey/poisoning-2026-12-04.md`](docs/survey/poisoning-2026-12-04.md).
+
+| | |
+|---|---|
+| Subjects | 40 |
+| With ≥1 high-severity look-alike pair (prefix + suffix ≥ 7 hex characters shared) | 28 |
+| …of which a pair is planted (never signed to) | 18 |
+| Signed a payment to a look-alike | 1 (0 pattern-confirmed) |
+| Payments to look-alikes / value | 10 / 0.035146 ETH |
+
+Caveat, from the survey: senders in recent blocks over-represent active wallets and bots; the 20–2,000 transfer filter
+removes the largest bots and the emptiest wallets. 40 subjects is a small sample: read the counts, not a population
+rate.
 
 ---
 
