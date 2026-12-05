@@ -770,8 +770,11 @@ code, kbd, .mono { font-family: var(--mono); font-weight: 500; }
 .shell-side { background: var(--side); color: var(--side-fg); container-type: inline-size; }
 .shell-side a { color: var(--side-fg); }
 .shell-side :focus-visible { outline-color: var(--side-fg); }
-.shell-side-wordmark { font-family: var(--display); font-weight: 600; font-size: 1.7rem; letter-spacing: -0.01em; text-decoration: none; line-height: 1; }
-.shell-side-deva, .shell-side-big { font-family: var(--deva); font-weight: 400; margin: 0; line-height: 1.2; color: var(--side-fg); }
+.shell-side-home { text-decoration: none; display: flex; border-radius: 6px; }
+.shell-side-wordmark { font-family: var(--display); font-weight: 600; font-size: 1.7rem; letter-spacing: -0.01em; line-height: 1; border-bottom: 2px solid transparent; padding-bottom: 2px; }
+.shell-side-home:hover .shell-side-wordmark, .shell-side-home:focus-visible .shell-side-wordmark { border-bottom-color: var(--side-fg-2); }
+.shell-side-home:hover .shell-side-big { color: var(--side-fg-2); }
+.shell-side-big { font-family: var(--deva); font-weight: 400; line-height: 1.2; color: var(--side-fg); transition: color 0.15s; }
 .shell-side-gloss { margin: 0.4rem 0 0; color: var(--side-fg-2); font-size: 1.05rem; }
 .shell-side-gloss i { font-family: var(--display); }
 .shell-side nav ul { list-style: none; margin: 0; padding: 0; }
@@ -789,20 +792,22 @@ code, kbd, .mono { font-family: var(--mono); font-weight: 500; }
 .site-foot { max-width: none; margin: 4rem 0 0; padding: 1.5rem 0 0; text-align: left; color: var(--faint-sm); font-size: 0.85rem; border-top: 1px solid var(--line); }
 
 @media (min-width: 1024px) {
-  .shell-side { position: fixed; inset: 0 auto 0 0; width: clamp(340px, 31.25vw, 400px); padding: 44px; display: flex; flex-direction: column; justify-content: space-between; overflow-y: auto; }
-  .shell-side-top .shell-side-deva { display: none; }
-  .shell-side-big { font-size: min(176px, 48cqi); line-height: 1.25; }
+  .shell-side { position: fixed; inset: 0 auto 0 0; width: clamp(340px, 31.25vw, 400px); padding: 44px; display: flex; flex-direction: column; overflow-y: auto; }
+  /* the home link runs from the wordmark (top) to the large word (middle); the nav sits at the bottom */
+  .shell-side-home { flex: 1 1 auto; flex-direction: column; justify-content: space-between; align-items: flex-start; }
+  .shell-side-big { font-size: min(176px, 48cqi); line-height: 1.25; margin-top: 2rem; }
+  .shell-side-bottom { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: flex-end; padding-top: 2rem; }
   .shell-side nav ul { display: grid; gap: 0.35rem; margin-bottom: 1.6rem; font-size: 1.05rem; }
   .shell-content { margin-left: clamp(340px, 31.25vw, 400px); padding: 80px 72px 48px; }
 }
 @media (min-width: 1024px) and (max-width: 1279px) { .shell-content { padding: 64px 48px 40px; } }
 @media (max-width: 1023px) {
-  .shell-side { position: sticky; top: 0; z-index: 30; padding: 0.75rem 1.25rem; }
-  .shell-side-top { display: flex; align-items: center; gap: 0.9rem; }
-  .shell-side-top .shell-side-deva { font-size: 40px; line-height: 1; margin-right: auto; }
-  .shell-side-mid { display: none; }
-  .shell-side-menu { display: inline-block; }
-  .shell-side-bottom { display: none; padding: 0.8rem 0 0.4rem; }
+  .shell-side { position: sticky; top: 0; z-index: 30; padding: 0.75rem 1.25rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.9rem; }
+  .shell-side-home { flex-direction: row; align-items: center; gap: 0.9rem; }
+  .shell-side-big { font-size: 40px; line-height: 1; }
+  .shell-side-gloss { display: none; }
+  .shell-side-menu { display: inline-block; margin-left: auto; }
+  .shell-side-bottom { display: none; flex-basis: 100%; padding: 0.8rem 0 0.4rem; }
   .shell-side-bottom[data-open] { display: block; }
   .shell-side nav ul { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin-bottom: 0.7rem; }
   .shell-content { padding: 2.25rem 1.25rem 2rem; }

@@ -5,11 +5,11 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 export const GITHUB_URL = 'https://github.com/aditi3175/Niyam';
-const LINKS = [['/', 'Scan'], ['/how-it-works', 'How it works'], ['/proof', 'Proof'], ['/provision', 'Provision']] as const;
+const LINKS = [['/how-it-works', 'How it works'], ['/proof', 'Proof'], ['/provision', 'Provision']] as const;
 
 /**
- * The maroon sidebar (≥1024px): wordmark, the large नियम, the nav and one scope line. Below 1024px it is a top bar
- * with a small नियम and a menu button.
+ * The maroon sidebar (≥1024px): the wordmark and the large नियम (one link home), the nav and one scope line. Below
+ * 1024px it is a top bar: the same home link with a small नियम, and a menu button.
  */
 export function Sidebar() {
   const path = usePathname();
@@ -17,17 +17,14 @@ export function Sidebar() {
   useEffect(() => setOpen(false), [path]);
   return (
     <header className="shell-side">
-      <div className="shell-side-top">
-        <Link href="/" className="shell-side-wordmark">niyam</Link>
-        <p className="shell-side-deva" lang="sa" aria-hidden="true">नियम</p>
-        <button type="button" className="shell-side-menu" aria-expanded={open} aria-controls="side-nav" onClick={() => setOpen((o) => !o)}>
-          {open ? 'Close' : 'Menu'}
-        </button>
-      </div>
-      <div className="shell-side-mid">
-        <p className="shell-side-big" lang="sa">नियम</p>
-        <p className="shell-side-gloss"><i>niyam</i> — a rule kept.</p>
-      </div>
+      <Link href="/" className="shell-side-home" aria-label="Niyam home">
+        <span className="shell-side-wordmark">niyam</span>
+        <span className="shell-side-big" lang="sa">नियम</span>
+      </Link>
+      <p className="shell-side-gloss"><i>niyam</i> — a rule kept.</p>
+      <button type="button" className="shell-side-menu" aria-expanded={open} aria-controls="side-nav" onClick={() => setOpen((o) => !o)}>
+        {open ? 'Close' : 'Menu'}
+      </button>
       <div className="shell-side-bottom" data-open={open || undefined}>
         <nav id="side-nav" aria-label="Main">
           <ul>

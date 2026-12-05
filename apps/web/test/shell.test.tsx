@@ -38,3 +38,16 @@ test('home stats come from proof-data and say "attempts refused", like /proof', 
 test('the 404 page is titled "Not found" (rendered as "Not found · Niyam" by the layout template)', () => {
   assert.equal(notFoundMeta.title, 'Not found');
 });
+
+test('sidebar: no Scan link; one home link holds the wordmark and the large नियम', async () => {
+  const { Sidebar } = await import('../app/nav');
+  const html = renderToStaticMarkup(<Sidebar />);
+  const nav = html.match(/<nav[\s\S]*?<\/nav>/)![0];
+  assert.deepEqual([...nav.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map((m) => m[1]), ['How it works', 'Proof', 'Provision', 'GitHub ↗']);
+  assert.ok(!/>Scan</.test(html), 'no Scan item');
+  const home = html.match(/<a [^>]*href="\/"[^>]*>[\s\S]*?<\/a>/g) ?? [];
+  assert.equal(home.length, 1, 'one link home');
+  assert.match(home[0]!, /aria-label="Niyam home"/);
+  assert.match(home[0]!, />niyam</);
+  assert.match(home[0]!, /lang="sa">नियम</);
+});

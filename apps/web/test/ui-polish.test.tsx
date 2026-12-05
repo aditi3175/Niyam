@@ -66,10 +66,10 @@ test('/proof lists every group with every row, links and live-clock slots; addre
 
 const poisoning = EXAMPLES.find((x) => x.id === 'base-real-lookalike')!;
 
-test('one large नियम: the sidebar holds it (lang="sa"); the home hero does not repeat it', () => {
+test('one large नियम: the sidebar holds it (lang="sa"), inside the one home link; the hero does not repeat it', () => {
   const nav = readFileSync(join(ROOT, 'apps/web/app/nav.tsx'), 'utf8');
-  assert.match(nav, /<p className="shell-side-big" lang="sa">नियम<\/p>/, 'the large word, marked as Sanskrit');
-  assert.match(nav, /className="shell-side-wordmark">niyam</, 'the Latin wordmark links home');
+  assert.equal(nav.split('>नियम<').length - 1, 1, 'rendered once');
+  assert.match(nav, /<span className="shell-side-big" lang="sa">नियम<\/span>/, 'the large word, marked as Sanskrit');
   const form = readFileSync(join(ROOT, 'apps/web/app/scan-form.tsx'), 'utf8');
   assert.ok(!/>नियम</.test(form), 'no second wordmark in the hero');
   assert.ok(!/<h1>Niyam<\/h1>/.test(readFileSync(join(ROOT, 'apps/web/app/page.tsx'), 'utf8')));
