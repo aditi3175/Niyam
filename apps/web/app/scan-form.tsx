@@ -24,7 +24,7 @@ export const EXAMPLES_HINT = 'Try one of the pre-scanned examples above: they lo
 
 type Net = { key: string; name: string; explorer: string };
 type ScanResult = Rulebook & { cache?: { hit: boolean; coveredBlock: number; checkedBlock: number } };
-export type ScanError = { error: string; gaps?: { source: string; fromBlock: number; toBlock: number; reason: string }[]; coverageError?: boolean; hint?: boolean; tooLarge?: unknown };
+export type ScanError = { error: string; gaps?: { source: string; fromBlock: number; toBlock: number; reason: string }[]; coverageError?: boolean; hint?: boolean };
 export type Example = { id: string; label: string; blurb: string; recordedAt: string; tipBlock: number; rulebook: Rulebook };
 export type ScanOutcome = { ok: true; result: ScanResult } | { ok: false; error: ScanError };
 
@@ -84,26 +84,13 @@ export async function runScan(address: string, network: string, opts: { fetch?: 
   }
 }
 
-/** Each failure as one plain line and its way out: retry, or an example. The raw message stays below, small. */
-export function errorKind(e: ScanError): { kind: string; title: string; fix: string; retry: boolean } {
-  if (/0x-prefixed/.test(e.error)) return { kind: 'invalid-address', title: 'That isn’t a wallet address.', fix: 'Paste a full 0x address (42 characters).', retry: false };
-  if (/^Unknown network/.test(e.error)) return { kind: 'network', title: 'Unsupported network.', fix: 'Choose Base or Base Sepolia.', retry: false };
-  if (e.tooLarge) return { kind: 'too-large', title: 'Too much history to scan live.', fix: '', retry: false };
-  if (e.coverageError) return { kind: 'coverage', title: 'The history couldn’t be read in full, so no partial rulebook is shown.', fix: '', retry: true };
-  if (e.error === TIMEOUT_MESSAGE) return { kind: 'timeout', title: 'The scan took too long.', fix: '', retry: true };
-  if (/not configured/.test(e.error)) return { kind: 'offline', title: 'Live scanning is off on this server.', fix: '', retry: false };
-  return { kind: 'provider', title: 'Couldn’t read the history right now.', fix: '', retry: true };
-}
-
 export function ScanErrorBox({ error, onRetry }: { error: ScanError; onRetry?: () => void }) {
-  const k = errorKind(error);
   return (
-    <div id="scan-error" role="alert" className="error-box scan-error" data-error-kind={k.kind}>
-      <p><strong>{k.title}</strong>{k.fix ? <> {k.fix}</> : null}</p>
+    <div id="scan-error" role="alert" className="error-box scan-error">
+      <p><strong>{error.coverageError ? 'Coverage error — no partial rulebook is shown.' : 'Scan failed.'}</strong> {error.error}</p>
       {error.gaps?.length ? <ul>{error.gaps.map((g, i) => <li key={i}>{g.source}: blocks {g.fromBlock.toLocaleString('en-US')}–{g.toBlock.toLocaleString('en-US')} — {g.reason}</li>)}</ul> : null}
-      <p>{EXAMPLES_HINT}</p>
-      {onRetry && k.retry ? <button type="button" className="primary" onClick={onRetry}>Try again</button> : null}
-      <p className="muted small err-detail">{error.error}</p>
+      {error.hint ? <p>{EXAMPLES_HINT}</p> : null}
+      {onRetry && error.hint ? <button type="button" className="primary" onClick={onRetry}>Try again</button> : null}
     </div>
   );
 }
@@ -238,7 +225,6 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
         </select>
         <button type="submit" disabled={busy} aria-disabled={busy}>{busy ? 'Reading…' : hero ? 'Write my niyam' : 'Read the rulebook'}</button>
       </form>
-      {hero ? <p className="readonly" data-readonly="">Read-only · no wallet · no signing</p> : null}
 
       <div className="examples" aria-label="Pre-scanned examples">
         <p className="muted small">No address handy? Try a pre-scanned one, it loads instantly:</p>
@@ -276,7 +262,6 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
             <div className="prov-split-read">
               <ResultSummary rb={result} explorer={net.explorer} />
               {fullRulebook}
-              <p className="notice small" data-untick="">Before signing: untick any Vault payee, and tick only the held-back payees and apps you want. Proposed payees always go to Spend.</p>
               <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} remember={`${result.network}:${result.subject}:${result.tipBlock}`} />
             </div>
             <div className="prov-split-mint">

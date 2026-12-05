@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { NETWORKS } from '@niyam/config';
 import { ScanForm } from './scan-form';
 import { ProvenStrip } from './proven-strip';
@@ -39,7 +38,14 @@ export default function Home() {
             ))}
           </ul>
           <ProvenStrip />
-          <p className="scope-line" data-scope=""><Link href="/how-it-works#covers">ETH only · enforced on Base Sepolia · tokens not enforced</Link></p>
+          <details className="scope">
+            <summary>Scope</summary>
+            <p>
+              Native ETH only: ERC-20 recipients are not enforced by the guard, so token approvals and transfers are shown as
+              risks. The scan reads <strong>Base mainnet</strong> history; the governed accounts are deployed on{' '}
+              <strong>Base Sepolia (84532)</strong>. No wallet is needed to scan, and nothing is written.
+            </p>
+          </details>
         </>}
       />
 

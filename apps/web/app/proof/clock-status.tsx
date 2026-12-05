@@ -27,8 +27,8 @@ export function ClockStatus({ txId, vault, recorded }: { txId: string; vault: st
     })();
   }, [txId, vault]);
   if (status) return <span className={`pill ${status === 'PENDING' ? 'pending' : 'ok'}`}>{status}</span>;
-  if (failed) return <span className="muted">{recorded ? `${recorded} (recorded)` : 'live read unavailable'}</span>;
-  return <span className="muted">{recorded ? `${recorded} (recorded) · checking…` : 'checking live…'}</span>;
+  if (failed) return <span className="muted">{recorded ? `${recorded} (recorded)` : 'PENDING at request (live read unavailable)'}</span>;
+  return <span className="muted">{recorded ? `${recorded} (recorded) · checking…` : 'PENDING at request · checking live…'}</span>;
 }
 
 /** How far through its one-day lock a clock is, ticking live. Server render: an empty bar. */
@@ -78,7 +78,7 @@ export function ClockTimeline({ clocks, lock = 86_400 }: { clocks: { clock: numb
         </div>
       ))}
       {now !== null ? (
-        <div className={`tl-now${pct(now) > 85 ? ' at-end' : ''}`} style={{ left: `${pct(now)}%` }}>
+        <div className="tl-now" style={{ left: `${pct(now)}%` }}>
           <span>now · {left === 0 ? 'released' : `${Math.floor(left! / 3600)}h ${String(Math.floor((left! % 3600) / 60)).padStart(2, '0')}m left`}</span>
         </div>
       ) : null}

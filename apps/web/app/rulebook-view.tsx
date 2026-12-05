@@ -46,8 +46,6 @@ export function RulebookView({ rb, explorer, cache, shownAbove = [] }: { rb: Rul
   const approvals = rb.risks.filter((r) => r.kind === 'approval');
   const otherRisks = rb.risks.filter((r) => r.kind !== 'approval');
   const planted = rb.hazards.filter((z) => z.verdict === 'planted').length;
-  const otherRiskN = rb.risks.filter((r) => r.kind === 'native-to-contract').length;
-  const tokenRisks = rb.risks.length - otherRiskN;
 
   return (
     <div className="result" aria-live="polite">
@@ -60,13 +58,11 @@ export function RulebookView({ rb, explorer, cache, shownAbove = [] }: { rb: Rul
       ) : null}
 
       <ul className="summary" aria-label="Summary" data-summary="">
-        <li><strong>{included}</strong>allowed payee{included === 1 ? '' : 's'}</li>
+        <li><strong>{included}</strong>payees proposed</li>
+        <li><strong>{rb.targets.filter((t) => t.included).length}</strong>targets proposed</li>
         <li><strong>{rb.payees.filter((p) => !p.included).length + rb.targets.filter((t) => !t.included).length}</strong>held back</li>
-        <li><strong>{rb.stats.paidOnce}</strong>paid once (never proposed)</li>
         <li className={planted ? 'hot' : undefined}><strong>{planted}</strong>planted look-alike{planted === 1 ? '' : 's'}</li>
-        <li><strong>{tokenRisks}</strong>token risk{tokenRisks === 1 ? '' : 's'}</li>
-        {otherRiskN ? <li><strong>{otherRiskN}</strong>ETH-to-contract risk{otherRiskN === 1 ? '' : 's'}</li> : null}
-        {rb.targets.filter((t) => t.included).length ? <li><strong>{rb.targets.filter((t) => t.included).length}</strong>app{rb.targets.filter((t) => t.included).length === 1 ? '' : 's'} (opt-in)</li> : null}
+        <li><strong>{rb.risks.length}</strong>risk{rb.risks.length === 1 ? '' : 's'}</li>
         <li>blocks 0–{rb.coverage.toBlock.toLocaleString('en-US')}</li>
       </ul>
 

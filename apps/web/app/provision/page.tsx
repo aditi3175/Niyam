@@ -3,8 +3,6 @@ import Link from 'next/link';
 import { NETWORKS } from '@niyam/config';
 import { ScanForm } from '../scan-form';
 import { StepPops } from '../proof/step-pops';
-import { AccountCards } from '../account-cards';
-import { GasEstimate } from './gas-estimate';
 
 export const metadata: Metadata = {
   title: 'Provision your own accounts',
@@ -28,7 +26,18 @@ const STEPS: ({ t: string; d: string } & Detail)[] = [
   {
     t: 'Mint', d: 'Deploy a Vault and a Spend account from your own wallet.',
     what: 'Your wallet mints both accounts through the official Bloxchain BasicFactory, then signs their rule batches.',
-    facts: [['Network', 'Base Sepolia'], ['Cost', 'gas estimate below, from a regular wallet'], ['Signs', 'you, from your own wallet']],
+    facts: [['Network', 'Base Sepolia'], ['Cost', '~16.2M gas, from a regular wallet'], ['Signs', 'you, from your own wallet']],
+  },
+];
+
+const ACCOUNTS: Detail[] = [
+  {
+    what: 'Savings. Every payment waits one day and can be cancelled before it settles.',
+    facts: [['Pays', 'listed payees only'], ['Time lock', 'one day on every payment'], ['Guardian', 'can take over after a one-day recovery lock; cannot spend'], ['Broadcaster', 'a human, on a second device']],
+  },
+  {
+    what: 'Everyday payments. You sign, your own broadcaster submits, with no wait.',
+    facts: [['Pays', 'listed payees only'], ['Time lock', 'none: the signed path'], ['Limit', 'no on-chain cap; the balance is the limit'], ['Broadcaster', 'your own relayer, with its own key']],
   },
 ];
 
@@ -77,21 +86,22 @@ export default async function ProvisionPage({ searchParams }: { searchParams: Pr
             </li>
           ))}
         </ol>
-        <div className="prov-block" id="accounts" data-reveal style={{ ['--d' as string]: 4 }}>
-          <h2>Two accounts</h2>
-          <AccountCards />
-          <p className="more-link"><Link href="/how-it-works#keys">Who holds which key →</Link></p>
+        <div className="accounts" data-reveal style={{ ['--d' as string]: 4 }}>
+          <details className="pop-host" name="prov">
+            <summary className="acct vault">
+              <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="20" width="32" height="22" rx="5" /><path d="M16 20 v-6 a8 8 0 0 1 16 0 v6" className="shackle" /><circle cx="24" cy="31" r="3" /></svg>
+              <strong>Vault</strong><span>every payment waits one day; rule changes need two keys</span>
+            </summary>
+            <Pop label="Vault account" d={ACCOUNTS[0]!} />
+          </details>
+          <details className="pop-host" name="prov">
+            <summary className="acct spend">
+              <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 24 H34" /><path d="M28 16 l8 8 l-8 8" className="arrow" /><circle cx="40" cy="24" r="3" /></svg>
+              <strong>Spend</strong><span>listed payees only</span>
+            </summary>
+            <Pop label="Spend account" d={ACCOUNTS[1]!} />
+          </details>
         </div>
-        <div className="prov-block" data-before-start="">
-          <h2>Before you start</h2>
-          <ul className="before">
-            <li>A browser wallet: it becomes the owner of both accounts</li>
-            <li>Base Sepolia test ETH in that wallet</li>
-            <li>Three addresses: a Vault broadcaster, a Spend relayer, a guardian</li>
-          </ul>
-        </div>
-        <div className="prov-block"><GasEstimate /></div>
-        <p className="muted small" data-if-fails="">If a step fails, its error is shown and you can retry it. Finished steps stay saved in this tab, even after a reload.</p>
       </aside>
       <StepPops />
     </main>

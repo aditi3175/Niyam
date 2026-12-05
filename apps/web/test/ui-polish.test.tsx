@@ -87,11 +87,9 @@ test('scan result: summary bar counts and one look-alike card per pair', () => {
   const html = renderToStaticMarkup(<RulebookView rb={rb} explorer={EXPLORER} />);
   const bar = html.match(/<ul class="summary"[\s\S]*?<\/ul>/)![0];
   const t = text(bar).replace(/\s+/g, ' ');
-  assert.match(t, new RegExp(`${rb.payees.filter((p) => p.included).length} allowed payees?`));
-  assert.ok(t.includes(`${rb.stats.paidOnce} paid once (never proposed)`), 'paid once');
+  assert.match(t, new RegExp(`${rb.payees.filter((p) => p.included).length} payees proposed`));
   assert.match(t, new RegExp(`${rb.hazards.filter((z) => z.verdict === 'planted').length} planted look-alike`));
-  const ethRisks = rb.risks.filter((r) => r.kind === 'native-to-contract').length;
-  assert.match(t, new RegExp(`${rb.risks.length - ethRisks} token risks?`));
+  assert.match(t, new RegExp(`${rb.risks.length} risks?`));
   assert.match(t, new RegExp(`blocks 0–${rb.coverage.toBlock.toLocaleString('en-US')}`));
   assert.equal((html.match(/data-lookalike=/g) ?? []).length, rb.hazards.length);
 });
