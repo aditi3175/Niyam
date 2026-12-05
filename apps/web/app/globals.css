@@ -400,34 +400,8 @@ main.home { padding-top: 2.5rem; }
 .examples .chips .example:hover::after, .examples .chips .example:focus-visible::after { display: block; opacity: 1; }
 @media (hover: none) { .examples .chips .example:hover::after { display: none; } }
 
-/* guard diagram: flat strokes */
-.guard { margin: 1.5rem 0 0; padding-top: 1.5rem; border-top: 1px solid var(--line); }
-.guard svg { width: 100%; height: auto; display: block; overflow: visible; }
-.guard .guard-narrow { display: none; }
-.guard-narrow .node text { font-size: 14.5px; }
-.guard-narrow .dest .lbl { font-size: 14px; }
-.guard-narrow .dest .addr { font-size: 14.5px; }
-.guard .lane { fill: none; stroke: var(--line); stroke-width: 2; stroke-dasharray: 4 6; animation: flow 2s linear infinite; }
-.guard .lane.bad { stroke: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+
 @keyframes flow { to { stroke-dashoffset: -20; } }
-.guard .node circle, .guard .node rect { fill: var(--bg); stroke: var(--line); stroke-width: 2; }
-.guard .node.you rect { fill: none; stroke: var(--fg); }
-.guard .node.you circle + rect + circle { fill: var(--fg); stroke: none; }
-.guard .node text { fill: var(--muted); font: 600 15px var(--sans); text-anchor: middle; }
-.guard .shield path { fill: var(--accent); }
-.guard .shield text.deva { fill: var(--accent-ink); font: 22px var(--deva); text-anchor: middle; }
-.guard .dest rect { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
-.guard .dest.bad rect { stroke: color-mix(in srgb, var(--bad) 60%, var(--line)); }
-.guard .dest .lbl { fill: var(--muted); font: 600 14.5px var(--sans); }
-.guard .dest .addr { fill: var(--fg); font: 600 15px var(--mono); }
-.guard .dest .mark { font: 800 16px var(--sans); text-anchor: middle; }
-.guard .dest.ok .mark { fill: var(--ok); }
-.guard .dest.bad .mark { fill: var(--bad); }
-.guard .wall line, .guard .wall path { stroke: var(--bad); stroke-width: 3; stroke-linecap: round; fill: none; }
-.guard .packet { fill: var(--accent); }
-.guard .burst { fill: none; stroke: var(--bad); stroke-width: 2; }
-.guard figcaption { margin-top: 0.8rem; font-size: 0.9rem; color: var(--muted); max-width: 34rem; }
-.guard figcaption strong { color: var(--fg); }
 
 /* numbers: a ruled row, not boxes */
 .stats { list-style: none; padding: 0; margin: 3.5rem 0 0; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -701,14 +675,9 @@ button:active:not(:disabled) { transform: scale(0.97); }
 }
 @media (max-width: 56rem) {
   .hero-copy { padding-top: 0.5rem; order: -1; }
-  .guard { max-width: 36rem; }
   .stats { grid-template-columns: 1fr 1fr; }
   .stats li:nth-child(3) { border-left: 0; padding-left: 0; }
   .stats li:nth-child(n + 3) { border-top: 1px solid var(--line); }
-}
-@media (max-width: 47.99rem) {
-  .guard .guard-wide { display: none; }
-  .guard .guard-narrow { display: block; max-width: 26rem; }
 }
 @media (max-width: 40rem) {
   .fort-stage { display: none; }
@@ -726,7 +695,6 @@ button:active:not(:disabled) { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .motion [data-reveal]:not(.in) { opacity: 1; transform: none; }
-  .guard .packet, .guard .burst { display: none; }
   .motion .keys .flash.okmsg { opacity: 1; }
   .motion .stats li { opacity: 1; transform: none; }
 }
@@ -827,7 +795,7 @@ mark.diff-ch { background: transparent; color: var(--bad); text-decoration: unde
 .stats.stats li > span { color: var(--muted); font-size: 0.88rem; }
 .home .powered { margin: 1.6rem 0 0; font-size: 0.88rem; color: var(--muted); }
 .home .powered a { color: var(--fg); text-decoration-color: var(--accent); }
-.home-guard { margin-top: 3.5rem; }
+
 @media (max-width: 40rem) {
   .hero .scan { flex-wrap: wrap; }
   .hero .scan input { flex: 1 1 100%; }
@@ -978,40 +946,7 @@ details.signs li { overflow-wrap: anywhere; margin-bottom: 0.5rem; }
 }
 
 /* ── /how-it-works: six diagrams, HTML + CSS, every label ≥13px ─────────────────────────────────── */
-.hiw > section { margin-top: 2.8rem; }
-.hiw > section > h2 { font-size: 1.5rem; margin: 0 0 0.9rem; display: flex; align-items: baseline; gap: 0.7rem; }
-.hiw > section > h2 .n { font: 600 1.1rem var(--display); color: var(--accent); width: 1.9rem; height: 1.9rem; border: 2px solid var(--accent); border-radius: 50%; display: inline-grid; place-items: center; flex: 0 0 auto; }
-.hiw-fig { margin: 0; }
-.hiw-draw { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 1.3rem 1.4rem; display: grid; gap: 1rem; font-size: 0.95rem; }
-.hiw-fig figcaption, .hiw-enforce .guard figcaption { margin-top: 0.7rem; color: var(--muted); font-size: 0.95rem; }
-.hiw-enforce .guard { border-top: 0; padding-top: 0; margin-top: 0; }
-.hiw-enforce .guard svg { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 0.6rem; box-sizing: border-box; }
-.hiw-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.8rem; }
-.hiw-box { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 0.55rem 0.9rem; display: grid; gap: 0.1rem; min-width: 0; }
-.hiw-k { font-size: 0.82rem; color: var(--muted); font-weight: 500; }
-.hiw-arrow { color: var(--faint); font-size: 1.2rem; line-height: 1; }
-.hiw-buckets { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
-.hiw-buckets li { border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 8px; background: var(--bg); padding: 0.25rem 0.8rem; font-weight: 600; }
-.hiw-buckets li.ok { border-left-color: var(--ok); }
-.hiw-buckets li.bad { border-left-color: var(--bad); }
-.hiw-rows { display: grid; gap: 0.55rem; }
-.hiw-row { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; }
-.hiw-row code { font-size: 0.95rem; }
-.hiw-mark { font-weight: 700; width: 1rem; text-align: center; }
-.hiw-row.ok .hiw-mark, .hiw-row.ok strong { color: var(--ok); }
-.hiw-row.bad .hiw-mark, .hiw-row.bad strong { color: var(--bad); }
-.hiw-key { border: 1px solid var(--line); border-radius: 999px; background: var(--bg); padding: 0.15rem 0.75rem; font-weight: 500; }
-.hiw-plus { font-weight: 700; color: var(--muted); }
-.hiw-tags { margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.hiw-tags span { font-size: 0.85rem; font-weight: 600; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 0.1rem 0.7rem; }
-.hiw-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
-.hiw-card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 0.9rem 1rem; display: grid; gap: 0.15rem; justify-items: start; }
-.hiw-card strong { font: 600 1.2rem var(--display); }
-.hiw-card span { color: var(--muted); }
-.hiw-ico { width: 34px; height: 34px; fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 0.2rem; }
 .read-end .btn:not(.primary) { border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; background: transparent; text-decoration: none; padding: 0.55rem 1.2rem; }
-@media (max-width: 30rem) { .hiw-two { grid-template-columns: minmax(0, 1fr); } }
-.hiw-row.ok, .hiw-row.bad { color: var(--fg); margin: 0; }
 
 /* नियम over a drawing: HTML text, positioned in the drawing's units (see deva-overlay.tsx) */
 .svg-stage { position: relative; container-type: inline-size; }
@@ -1045,3 +980,44 @@ details.signs li { overflow-wrap: anywhere; margin-bottom: 0.5rem; }
   .pv-row::before { left: 50%; right: auto; top: 1.5rem; bottom: 1.5rem; border-top: 0; border-left: 1.5px solid var(--line); }
 }
 .pv.ok, .pv.bad { margin: 0; color: inherit; }
+
+/* ── How it works: two diagrams, HTML only ───────────────────────────────────────────────── */
+.hiw > section { margin-top: 2.6rem; }
+.hiw > section > h2 { font-size: 1.5rem; margin: 0 0 0.9rem; display: flex; align-items: baseline; gap: 0.7rem; }
+.hiw-fig { margin: 0; }
+.hiw-fig figcaption { margin-top: 0.7rem; color: var(--muted); font-size: 0.95rem; }
+.hiw-draw { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 1.4rem; display: grid; gap: 1.2rem; font-size: 0.95rem; }
+.hiw-line { display: grid; grid-template-columns: auto auto auto auto minmax(0, 1fr); align-items: center; gap: 0.7rem; }
+.hiw-box { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 0.6rem 0.9rem; display: grid; gap: 0.1rem; }
+.hiw-k { font-size: 0.82rem; color: var(--muted); font-weight: 500; }
+.hiw-arrow { width: 1.6rem; height: 2px; background: var(--faint); position: relative; }
+.hiw-arrow::after { content: ""; position: absolute; right: -1px; top: -4px; border: 5px solid transparent; border-left: 7px solid var(--faint); border-right: 0; }
+.hiw-out { list-style: none; margin: 0; padding: 0 0 0 0.9rem; border-left: 2px solid var(--line); display: grid; gap: 0.55rem; min-width: 0; }
+.hiw-out li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.55rem; border: 1px solid var(--line); border-left: 4px solid var(--muted);
+  border-radius: 10px; background: var(--bg); padding: 0.5rem 0.75rem; min-width: 0; }
+.hiw-out li.ok { border-left-color: var(--ok); }
+.hiw-out li.bad { border-left-color: var(--bad); }
+.hiw-out li.tick { border-left-style: dashed; }
+.hiw-out code { font-size: 0.92rem; }
+.hiw-out strong { font-weight: 600; }
+.hiw-out li.ok strong, .hiw-out li.ok .hiw-mark { color: var(--ok); }
+.hiw-out li.bad strong, .hiw-out li.bad .hiw-mark { color: var(--bad); }
+.hiw-out a { font-size: 0.9rem; color: var(--accent); }
+.hiw-mark { font-weight: 700; width: 1rem; text-align: center; }
+.hiw-shield { position: relative; width: 4.6rem; height: 5.3rem; display: grid; place-items: center; }
+.hiw-shield svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--accent); }
+.hiw-shield span { position: relative; font-family: var(--deva); font-size: 1.15rem; line-height: 1; color: var(--accent-ink); margin-top: -0.3rem; }
+.hiw-chips { list-style: none; margin: 0; padding: 0.9rem 0 0; border-top: 1px dashed var(--line); display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.hiw-chips li { font-size: 0.88rem; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); padding: 0.2rem 0.8rem; color: var(--muted); }
+.hiw-chips b { color: var(--fg); font-weight: 600; }
+.hiw-scope { margin: 2rem 0 0; color: var(--muted); font-size: 0.95rem; }
+@media (max-width: 47.99rem) {
+  .hiw-draw { padding: 1rem; }
+  .hiw-line { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .hiw-box { justify-self: stretch; text-align: center; }
+  .hiw-arrow { width: 2px; height: 1.4rem; }
+  .hiw-arrow::after { right: auto; left: -4px; top: auto; bottom: -1px; border: 5px solid transparent; border-top: 7px solid var(--faint); border-bottom: 0; }
+  .hiw-out { justify-self: stretch; padding-left: 0; border-left: 0; }
+}
+.hiw > section > h2 .n { font: 600 1.1rem var(--display); color: var(--accent); width: 1.9rem; height: 1.9rem; border: 2px solid var(--accent); border-radius: 50%; display: inline-grid; place-items: center; flex: 0 0 auto; }
+.hiw-out .pv-addr { font-size: 0.92rem; }

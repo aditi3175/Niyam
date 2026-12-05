@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { PROOF } from './proof-data';
 
 /** 0xC865…fd43, with only the characters that differ from `other` (case ignored) marked. */
-function DiffShort({ a, other }: { a: string; other: string }) {
+export function DiffShort({ a, other }: { a: string; other: string }) {
   const ch = (i: number) => (a[i]!.toLowerCase() === other[i]?.toLowerCase() ? a[i] : <mark key={i} className="pv-diff">{a[i]}</mark>);
   return <code className="pv-addr" title={a}>{[0, 1, 2, 3, 4, 5].map(ch)}…{[38, 39, 40, 41].map(ch)}</code>;
 }
