@@ -42,8 +42,10 @@ function Text({ s, partners }: { s: string; partners: Partners }) {
 
 export interface ReviewChoice { vault?: Encoded; spend?: Encoded; vaultReview?: Review; spendReview?: Review; offerable: boolean }
 
-export function ReviewScreen({ rb, explorer, initialTicked = [], initialVaultPayees, onChange, remember }: {
+export function ReviewScreen({ rb, explorer, initialTicked = [], initialVaultPayees, onChange, remember, layout = 'page' }: {
   rb: Rulebook; explorer: string; initialTicked?: string[]; initialVaultPayees?: string[]; onChange?: (c: ReviewChoice) => void;
+  /** 'provision': the same choices and batches as two account cards, each batch folded under "what the owner signs". */
+  layout?: 'page' | 'provision';
   /** Keep the ticks across a reload in this tab, under this key: they decide what is signed. */
   remember?: string;
 }) {
@@ -83,6 +85,113 @@ export function ReviewScreen({ rb, explorer, initialTicked = [], initialVaultPay
   const payeePool = rb.payees.filter((p) => p.included || ticked.includes(p.id));
   const toggle = (id: string) => setTicked((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]));
   const toggleVault = (id: string) => setVaultPayees((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]));
+
+  if (layout === 'provision') {
+    // Planted look-alikes that neither account's batch lists (checked against what was encoded, not assumed).
+    const listed = new Set([...(vault.enc?.approved ?? []), ...(spend.enc?.approved ?? [])].map(lc));
+    const refused = rb.hazards.filter((z) => z.verdict === 'planted' && z.poison && !listed.has(lc(`payee:${z.poison}`)));
+    const legend = (
+      <p className="muted small">
+        Addresses are shown in full: compare every character. Where an address has a look-alike in your history, the matching
+        start and end are <mark className="same">highlighted</mark> and the middle, where they differ, is <span className="differ">dimmed</span>.
+        Submit every guard batch before any role batch.
+      </p>
+    );
+    return (
+      <div className="prov-review" data-prov-review="">
+        <p className="muted small">
+          The <strong>owner signs</strong> each account&apos;s batches and that account&apos;s <strong>broadcaster submits</strong> them; Niyam holds
+          neither key. Rule changes need both keys and take effect immediately, with no waiting period.
+        </p>
+        <div className="acct-pair">
+          <section className="acct-box vault" aria-labelledby="rv-vault">
+            <h3 id="rv-vault">Vault</h3>
+            <p className="acct-role">every payment waits one day; rule changes need two keys</p>
+            <h4>Payees the Vault may pay</h4>
+            <p className="muted small">Keep it narrow: the Vault holds the bulk.</p>
+            {payeePool.length ? (
+              <ul className="weak">{payeePool.map((p) => (
+                <li key={p.id}><label><input type="checkbox" checked={vaultPayees.includes(p.id)} onChange={() => toggleVault(p.id)} /> <FullAddr a={p.subject} partners={partners} explorer={explorer} /> — paid {p.evidence.occurrences}×</label></li>
+              ))}</ul>
+            ) : <p className="muted">No payee is proposed or ticked.</p>}
+            {vault.error ? <Refused msg={vault.error} /> : (
+              <details className="signs" data-signs="vault">
+                <summary>Show exactly what the owner signs</summary>
+                {legend}
+                <BatchDiff review={vault.review!} rules={rules} explorer={explorer} partners={partners} />
+              </details>
+            )}
+          </section>
+
+          <section className="acct-box spend" aria-labelledby="rv-spend">
+            <h3 id="rv-spend">Spend</h3>
+            <p className="acct-role">no wait, listed payees only, no on-chain cap</p>
+            <h4>Pays</h4>
+            {proposed.length ? (
+              <ul className="weak">{proposed.map((p) => (
+                <li key={p.id}><FullAddr a={p.subject} partners={partners} explorer={explorer} /> — paid {p.evidence.occurrences}×</li>
+              ))}</ul>
+            ) : <p className="muted">No payee is proposed.</p>}
+            {weakPayees.length ? (
+              <>
+                <h4>Weak payees — not in any batch unless you tick them</h4>
+                <ul className="weak">{weakPayees.map((r) => (
+                  <li key={r.id}>
+                    <label><input type="checkbox" checked={ticked.includes(r.id)} onChange={() => toggle(r.id)} /> <FullAddr a={r.subject} partners={partners} explorer={explorer} /> — {r.evidence.occurrences}×, last {day(r.evidence.lastSeen)}</label>
+                    <div className="muted small"><Text s={r.reasons.join(' ')} partners={partners} /></div>
+                    <HazardNotes hazards={rb.hazards.filter((z) => lc(z.a) === lc(r.subject) || lc(z.b) === lc(r.subject))} self={r.subject} explorer={explorer} partners={partners} />
+                  </li>))}
+                </ul>
+              </>
+            ) : null}
+            <h4>Apps to tick — never in a batch unless you tick them</h4>
+            {rb.targets.length ? (
+              <ul className="weak">{rb.targets.map((r) => (
+                <li key={r.id}>
+                  <label><input type="checkbox" checked={ticked.includes(r.id)} onChange={() => toggle(r.id)} /> <FullAddr a={r.subject} partners={partners} explorer={explorer} /> · <code>{r.selector}</code>{signatureOf(r.selector!) ? ` ${signatureOf(r.selector!)!.split('(')[0]}` : ' (signature unknown: not encodable)'} — {r.evidence.occurrences}× {r.included ? '' : '(weak)'}</label>
+                  {ticked.includes(r.id) ? <p className="warn small target-caveat">{TARGET_CAVEAT}</p> : null}
+                </li>))}
+              </ul>
+            ) : <p className="muted small">None in this history.</p>}
+            {spend.enc?.notEncodable.length ? (
+              <>
+                <h4>Ticked but not encodable — left out of every batch</h4>
+                <ul className="muted small">{spend.enc.notEncodable.map((n) => {
+                  const r = rules.get(n.ruleId);
+                  return <li key={n.ruleId}>{r ? <><FullAddr a={r.subject} partners={partners} explorer={explorer} />{r.selector ? <> · <code>{r.selector}</code></> : null} — </> : null}{n.reason}</li>;
+                })}</ul>
+              </>
+            ) : null}
+            {spend.error ? <Refused msg={spend.error} /> : (
+              <details className="signs" data-signs="spend">
+                <summary>Show exactly what the owner signs</summary>
+                {legend}
+                <BatchDiff review={spend.review!} rules={rules} explorer={explorer} partners={partners} />
+              </details>
+            )}
+          </section>
+        </div>
+
+        {refused.length ? (
+          <div className="refused-box">
+            <h4>Look-alikes</h4>
+            <ul>{refused.map((z) => (
+              <li key={z.poison}><FullAddr a={z.poison!} partners={partners} explorer={explorer} /> <span className="refused-tag">refused — not in any batch</span></li>
+            ))}</ul>
+          </div>
+        ) : null}
+
+        <ul className="advisory-list muted small" aria-label="Advisory notes">
+          {rb.advisory.map((a) => (
+            <li key={a.id}>{a.kind === 'cap'
+              ? <>Payment-size flag at {a.evidence.totalValue ? `${(Number(BigInt(a.evidence.totalValue)) / 1e18).toFixed(6)} ETH` : '—'}: advisory only. <strong>Not enforced on-chain</strong>; neither account has a cap.</>
+              : <>Vault time lock: payments wait one day (set at mint, not by these batches).</>}</li>
+          ))}
+          {rb.revokes.length ? <li>{rb.revokes.length} token allowance(s) proposed for revocation: revoke them from your own wallet. Not in any batch.</li> : null}
+        </ul>
+      </div>
+    );
+  }
 
   return (
     <section className="review" aria-labelledby="review-h">

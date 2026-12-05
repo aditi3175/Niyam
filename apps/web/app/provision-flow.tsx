@@ -16,6 +16,7 @@ import { mintAccount, signPackage, packageToJson, auditPermissions, readRoles, w
 import type { Encoded } from '@niyam/encoder';
 import type { ReviewChoice } from './review-screen';
 import { short, kept } from './format';
+import { ProvStep } from './prov-step';
 
 /** Signatures in a package stay valid this long: the broadcaster must submit within it. */
 const PACKAGE_TTL_SEC = 3_600n;
@@ -28,7 +29,8 @@ interface State { address?: Address; mintHash?: string; signed?: boolean; audit?
 type Saved = { owner?: Address; roles: { vaultBroadcaster: string; spendBroadcaster: string; guardian: string }; acct: Record<Acct, State> };
 
 /** `remember`: keep the progress (keys named, accounts minted, packages signed) across a reload in this tab, under this key. */
-export function ProvisionFlow({ choice, network, remember }: { choice: ReviewChoice; network: string; remember?: string }) {
+/** `layout`: 'stepper' renders steps ② Mint and ③ Approve & read back of the /provision stepper (same controls, same order). */
+export function ProvisionFlow({ choice, network, remember, layout = 'list' }: { choice: ReviewChoice; network: string; remember?: string; layout?: 'list' | 'stepper' }) {
   // Rendered in the browser only (after the review reports its choice), so reading this tab's storage here is safe.
   const [saved] = useState(() => (remember ? kept.get<Saved>(`prov:${network}:${remember}`) : undefined));
   const net = NETWORKS[network as NetworkKey];
@@ -120,6 +122,84 @@ export function ProvisionFlow({ choice, network, remember }: { choice: ReviewCho
     </li>
   );
 
+  const rolesForm = (
+    <div className="roles-form">
+      {(['vaultBroadcaster', 'spendBroadcaster', 'guardian'] as const).map((f) => (
+        <label key={f}>{{ vaultBroadcaster: 'Vault broadcaster (a person, on a second device)', spendBroadcaster: 'Spend broadcaster (your own relayer key)', guardian: 'Guardian (recovery)' }[f]}
+          <input type="text" value={roles[f]} onChange={(e) => setRoles((r) => ({ ...r, [f]: e.target.value.trim() }))} placeholder="0x…" spellCheck={false} autoComplete="off" disabled={!!acct.vault.address} />
+        </label>
+      ))}
+      {owner && problems.length ? <ul className="warn small">{problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
+    </div>
+  );
+  const mintStep = (k: Acct, n: number) => step(n, `Mint ${k === 'vault' ? 'Vault' : 'Spend'}`, acct[k].address
+    ? <p>{k === 'vault' ? 'Vault' : 'Spend'}: <a href={`${net.explorer}/address/${acct[k].address}`} target="_blank" rel="noreferrer"><code title={acct[k].address}>{short(acct[k].address!)}</code></a> (one-day time lock; recovery = guardian)</p>
+    : <button type="button" className="primary" onClick={() => mint(k)} disabled={!!busy || !owner || problems.length > 0 || (k === 'spend' && !acct.vault.address)}>Mint {k === 'vault' ? 'Vault' : 'Spend'} from my wallet</button>);
+  const approveBody = (
+    <div>
+            {(['vault', 'spend'] as const).map((k) => (
+              <div key={k} className="prov-sign">
+                <button type="button" className="primary" onClick={() => sign(k)} disabled={!!busy || !acct[k].address || acct[k].signed}>
+                  {acct[k].signed ? `${k === 'vault' ? 'Vault' : 'Spend'} package downloaded` : `Sign ${enc[k]?.batches.length ?? 0} ${k === 'vault' ? 'Vault' : 'Spend'} batch(es)`}
+                </button>
+                {acct[k].signed ? <p className="muted small">The {k === 'vault' ? 'Vault' : 'Spend'} broadcaster submits it within one hour, in order: <code>pnpm submit-signed -- --file niyam-{k}-signed-….json</code></p> : null}
+              </div>
+            ))}
+    </div>
+  );
+  const readBackBody = (
+          <div>
+            {(['vault', 'spend'] as const).map((k) => (
+              <div key={k}>
+                <button type="button" onClick={() => readBack(k)} disabled={!!busy || !acct[k].signed}>Read back {k === 'vault' ? 'Vault' : 'Spend'}</button>
+                {acct[k].audit ? (acct[k].audit!.ok
+                  ? <p className="ok">Protected: the whitelist matches what you signed and no role holds native transfer, transfer, transferFrom or approve.</p>
+                  : <div className="error-box" role="alert"><p><strong>Not protected yet.</strong> {acct[k].audit!.notes.join(' · ')}</p></div>) : null}
+              </div>
+            ))}
+          </div>
+  );
+
+  const intro = (
+    <p className="muted small">
+      Mints on {net.name} ({net.chainId}), Niyam&apos;s deployment network, whatever network the history above came from. Your wallet becomes the owner of both accounts (self-owner mint) and signs every batch in the review.
+      Niyam holds no key. Each account&apos;s broadcaster submits what you signed; for the Vault, use a second device or a second person.
+    </p>
+  );
+  const status = (mine: (label: string) => boolean) => (
+    <>
+      {busy && mine(busy) ? <p className="muted" aria-live="polite">{busy}… confirm in your wallet.</p> : null}
+      {error && mine(error) ? <div className="error-box" role="alert"><p>{error}</p></div> : null}
+    </>
+  );
+  const isMint = (l: string) => /^(Connect|Mint)/.test(l);
+
+  if (layout === 'stepper') {
+    const steps = [
+      step(1, 'Connect the owner wallet', owner
+        ? <p>Owner: <code title={owner}>{short(owner)}</code></p>
+        : <button type="button" className="primary" onClick={connect} disabled={!!busy || !ready}>Connect wallet</button>),
+      step(2, 'Name the other keys', rolesForm),
+      ...(['vault', 'spend'] as const).map((k, i) => mintStep(k, 3 + i)),
+      step(5, 'Approve both batches', approveBody),
+      step(6, 'Read back', readBackBody),
+    ];
+    return (
+      <>
+        <ProvStep n={2} title="Mint" done={!!acct.vault.address && !!acct.spend.address}>
+          {intro}
+          {!ready ? <p className="warn">Nothing to provision yet: the review must offer batches for both accounts.</p> : null}
+          <ol className="prov-steps">{steps.slice(0, 4)}</ol>
+          {status(isMint)}
+        </ProvStep>
+        <ProvStep n={3} title="Approve & read back" done={!!acct.vault.audit?.ok && !!acct.spend.audit?.ok}>
+          <ol className="prov-steps" start={5}>{steps.slice(4)}</ol>
+          {status((l) => !isMint(l))}
+        </ProvStep>
+      </>
+    );
+  }
+
   return (
     <section className="review" aria-labelledby="prov-h">
       <h2 id="prov-h">Provision: mint and protect your two accounts</h2>
@@ -132,43 +212,10 @@ export function ProvisionFlow({ choice, network, remember }: { choice: ReviewCho
         {step(1, 'Connect the owner wallet', owner
           ? <p>Owner: <code title={owner}>{short(owner)}</code></p>
           : <button type="button" className="primary" onClick={connect} disabled={!!busy || !ready}>Connect wallet</button>)}
-        {step(2, 'Name the other keys', (
-          <div className="roles-form">
-            {(['vaultBroadcaster', 'spendBroadcaster', 'guardian'] as const).map((f) => (
-              <label key={f}>{{ vaultBroadcaster: 'Vault broadcaster (a person, on a second device)', spendBroadcaster: 'Spend broadcaster (your own relayer key)', guardian: 'Guardian (recovery)' }[f]}
-                <input type="text" value={roles[f]} onChange={(e) => setRoles((r) => ({ ...r, [f]: e.target.value.trim() }))} placeholder="0x…" spellCheck={false} autoComplete="off" disabled={!!acct.vault.address} />
-              </label>
-            ))}
-            {owner && problems.length ? <ul className="warn small">{problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
-          </div>
-        ))}
-        {(['vault', 'spend'] as const).map((k, i) => step(3 + i, `Mint ${k === 'vault' ? 'Vault' : 'Spend'}`, acct[k].address
-          ? <p>{k === 'vault' ? 'Vault' : 'Spend'}: <a href={`${net.explorer}/address/${acct[k].address}`} target="_blank" rel="noreferrer"><code title={acct[k].address}>{short(acct[k].address!)}</code></a> (one-day time lock; recovery = guardian)</p>
-          : <button type="button" className="primary" onClick={() => mint(k)} disabled={!!busy || !owner || problems.length > 0 || (k === 'spend' && !acct.vault.address)}>Mint {k === 'vault' ? 'Vault' : 'Spend'} from my wallet</button>))}
-        {step(5, 'Approve both batches', (
-          <div>
-            {(['vault', 'spend'] as const).map((k) => (
-              <div key={k} className="prov-sign">
-                <button type="button" className="primary" onClick={() => sign(k)} disabled={!!busy || !acct[k].address || acct[k].signed}>
-                  {acct[k].signed ? `${k === 'vault' ? 'Vault' : 'Spend'} package downloaded` : `Sign ${enc[k]?.batches.length ?? 0} ${k === 'vault' ? 'Vault' : 'Spend'} batch(es)`}
-                </button>
-                {acct[k].signed ? <p className="muted small">The {k === 'vault' ? 'Vault' : 'Spend'} broadcaster submits it within one hour, in order: <code>pnpm submit-signed -- --file niyam-{k}-signed-….json</code></p> : null}
-              </div>
-            ))}
-          </div>
-        ))}
-        {step(6, 'Read back', (
-          <div>
-            {(['vault', 'spend'] as const).map((k) => (
-              <div key={k}>
-                <button type="button" onClick={() => readBack(k)} disabled={!!busy || !acct[k].signed}>Read back {k === 'vault' ? 'Vault' : 'Spend'}</button>
-                {acct[k].audit ? (acct[k].audit!.ok
-                  ? <p className="ok">Protected: the whitelist matches what you signed and no role holds native transfer, transfer, transferFrom or approve.</p>
-                  : <div className="error-box" role="alert"><p><strong>Not protected yet.</strong> {acct[k].audit!.notes.join(' · ')}</p></div>) : null}
-              </div>
-            ))}
-          </div>
-        ))}
+        {step(2, 'Name the other keys', rolesForm)}
+        {(['vault', 'spend'] as const).map((k, i) => mintStep(k, 3 + i))}
+        {step(5, 'Approve both batches', approveBody)}
+        {step(6, 'Read back', readBackBody)}
       </ol>
       {busy ? <p className="muted" aria-live="polite">{busy}… confirm in your wallet.</p> : null}
       {error ? <div className="error-box" role="alert"><p>{error}</p></div> : null}

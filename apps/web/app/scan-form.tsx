@@ -6,6 +6,7 @@ import type { Rulebook } from '@niyam/author';
 import { RulebookView } from './rulebook-view';
 import { ReviewScreen, type ReviewChoice } from './review-screen';
 import { ProvisionFlow } from './provision-flow';
+import { ProvStep } from './prov-step';
 import { ResultSummary, plantedOf } from './result-summary';
 import examplesJson from './examples.json';
 
@@ -207,21 +208,7 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
     </div>
   );
 
-  // /provision takes no address of its own: pasting one happens on the landing page.
-  const subject = result?.subject ?? (ADDRESS_RE.test(initialAddress) ? initialAddress : '');
-  const provisionEntry = subject ? (
-    <div className="examples prov-entry" data-prov-entry="loaded" aria-label="Pre-scanned examples">
-      <p>Rulebook for <code title={subject}>{short(subject)}</code> · <Link href="/">scan a different address</Link>, or switch example:</p>
-      {chips}
-    </div>
-  ) : (
-    <div className="examples prov-entry" data-prov-entry="empty" aria-label="Pre-scanned examples">
-      <p>Start with a scan, or pick an example:</p>
-      {chips}
-    </div>
-  );
-
-  const controls = provision ? provisionEntry : (
+  const controls = (
     <>
       <form ref={formRef} onSubmit={onSubmit} className="scan">
         <label htmlFor="address" className="sr-only">Address</label>
@@ -236,7 +223,7 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
       {hero ? <p className="readonly" data-readonly="">Read-only · no wallet · no signing</p> : null}
 
       <div className="examples" aria-label="Pre-scanned examples">
-        <p className="muted small">No address handy? Try a pre-scanned one, it loads instantly:</p>
+        <p className="muted small">{provision ? 'Or open a pre-scanned example:' : 'No address handy? Try a pre-scanned one, it loads instantly:'}</p>
         {chips}
       </div>
     </>
@@ -249,6 +236,68 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
     </details>
   ) : null;
 
+  /** /provision: back to the start card (the address bar goes back to /provision too). */
+  function clearScan() {
+    inflight.current?.abort();
+    inflight.current = null;
+    setBusy(false); setResult(null); setExample(null); setError(null); setChoice(null);
+    window.history.replaceState(window.history.state, '', window.location.pathname);
+  }
+
+  const status = (
+    <>
+      {busy && <p className="muted" aria-live="polite" data-progress>{PHASE_TEXT[phase] ?? `Reading full history from ${scanNet}…`} {elapsed}s · large histories can take a few minutes.</p>}
+      {error && <ScanErrorBox error={error} onRetry={() => (formRef.current ? formRef.current.requestSubmit() : void scan(result?.subject ?? address))} />}
+    </>
+  );
+
+  if (provision) {
+    const planted = result ? result.hazards.filter((z) => z.verdict === 'planted').length : 0;
+    const payees = result ? result.payees.filter((p) => p.included).length : 0;
+    const apps = result ? result.targets.length : 0;
+    const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+    return (
+      <section className="prov-flow">
+        {!result ? (
+          <>
+            <div className="start-card" data-prov-entry="empty">
+              <h2>Start from a scan</h2>
+              <p className="muted small">Paste the address whose history should become the rules. Read-only · no wallet · no signing.</p>
+              {controls}
+              {status}
+            </div>
+            <ol className="pstep-outline" aria-label="What follows a scan">
+              <li><span><strong>Review</strong> — Vault and Spend, and exactly what the owner signs</span></li>
+              <li><span><strong>Mint</strong> — both accounts, from your own wallet</span></li>
+              <li><span><strong>Approve &amp; read back</strong> — sign the batches, then check them on-chain</span></li>
+            </ol>
+          </>
+        ) : (
+          <>
+            <div className="prov-strip" data-prov-entry="loaded">
+              <p>
+                Rulebook for <code title={result.subject}>{short(result.subject)}</code>
+                {' · '}{plural(payees, 'payee')}{' · '}{plural(apps, 'app')} to tick{' · '}{plural(planted, 'look-alike')} refused
+              </p>
+              <p className="prov-strip-links">
+                <Link href={example ? `/?example=${example.id}` : `/?address=${result.subject}&network=${result.network}`}>See the full result →</Link>
+                <button type="button" className="linkish" onClick={clearScan}>change address</button>
+              </p>
+            </div>
+            {example && <p className="notice small" data-example-stamp>Example, not a live scan: {exampleStamp(example)}.</p>}
+            {result.blocked.length ? <p className="error-box" role="alert"><strong>History incomplete:</strong> no rules can be written from it. <Link href={example ? `/?example=${example.id}` : `/?address=${result.subject}&network=${result.network}`}>See the full result</Link>.</p> : null}
+            <ol className="pstepper">
+              <ProvStep n={1} title="Review" done={!!choice?.offerable}>
+                <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} remember={`${result.network}:${result.subject}:${result.tipBlock}`} layout="provision" />
+              </ProvStep>
+              {choice ? <ProvisionFlow key={result.subject} choice={choice} network="base-sepolia" remember={result.subject} layout="stepper" /> : null}
+            </ol>
+          </>
+        )}
+      </section>
+    );
+  }
+
   return (
     <section>
       {hero ? (
@@ -259,23 +308,9 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
       ) : controls}
 
       <div ref={resultRef} className="result-anchor">
-        {busy && <p className="muted" aria-live="polite" data-progress>{PHASE_TEXT[phase] ?? `Reading full history from ${scanNet}…`} {elapsed}s · large histories can take a few minutes.</p>}
-        {error && <ScanErrorBox error={error} onRetry={() => (formRef.current ? formRef.current.requestSubmit() : void scan(subject))} />}
+        {status}
         {example && <p className="notice small" data-example-stamp>Example, not a live scan: {exampleStamp(example)}.</p>}
-        {result && provision ? (
-          // /provision: what was read on the left, minting it on the right, side by side. The review stays open: it is what gets signed.
-          <div className="prov-split">
-            <div className="prov-split-read">
-              <ResultSummary rb={result} explorer={net.explorer} />
-              {fullRulebook}
-              <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} remember={`${result.network}:${result.subject}:${result.tipBlock}`} />
-            </div>
-            <div className="prov-split-mint">
-              {choice ? <ProvisionFlow key={result.subject} choice={choice} network="base-sepolia" remember={result.subject} /> : null}
-            </div>
-          </div>
-        ) : null}
-        {result && !provision ? (
+        {result ? (
           // the answer first; the detail folded, for anyone who wants to check it
           <>
             <ResultSummary rb={result} explorer={net.explorer} />
@@ -286,7 +321,7 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
             </details>
           </>
         ) : null}
-        {result && !provision ? (
+        {result ? (
           <div className="next-step">
             <p>Want these rules on your own accounts?</p>
             <Link className="btn primary" href={example ? `/provision?example=${example.id}` : `/provision?address=${result.subject}&network=${result.network}`}>Provision them from this rulebook →</Link>
