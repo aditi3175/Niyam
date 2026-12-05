@@ -758,3 +758,76 @@ button:active:not(:disabled) { transform: scale(0.97); }
 .site-head .lbl-short { display: none; }
 @media (max-width: 22.4rem) { .site-head .lbl-full { display: none; } .site-head .lbl-short { display: inline; } }
 @media (max-width: 22.4rem) { .site-head nav { gap: 0.6rem; padding-left: 0.75rem; padding-right: 0.75rem; } .site-head a.nav { font-size: 0.84rem; } }
+
+/* ── /how-it-works ───────────────────────────────────────────────────────────────────────────── */
+.how-steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.how-steps li { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 1.2rem 1.3rem 1.3rem; }
+.how-steps svg { width: 100%; max-width: 12rem; height: auto; display: block; margin: 0 auto 0.9rem; }
+.how-steps .ln { fill: var(--panel-2); stroke: var(--line); }
+.how-steps .lens, .how-steps .shield { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.how-steps .tick { fill: none; stroke: var(--ok); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.how-steps .cross { fill: none; stroke: var(--bad); stroke-width: 4; stroke-linecap: round; }
+.how-steps .ok-arrow { stroke: var(--ok); stroke-width: 3; }
+.how-steps strong { display: flex; align-items: center; gap: 0.55rem; font-size: 1.05rem; }
+.how-steps .n { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 0.8rem; font-weight: 800; }
+.how-steps p { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.92rem; }
+
+.acct-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.acct-card { border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 14px; background: var(--panel); padding: 1.2rem 1.3rem; min-width: 0; }
+.acct-card.spend { border-top-color: var(--ok); }
+.acct-card h3 { margin: 0 0 0.7rem; font-size: 1.25rem; }
+.acct-card h3 span { font-size: 0.85rem; font-weight: 500; color: var(--muted); margin-left: 0.4rem; }
+.acct-card ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.45rem; }
+.acct-card li { display: flex; gap: 0.6rem; align-items: baseline; font-size: 0.95rem; }
+.acct-card li i { font-style: normal; font-weight: 800; flex: none; width: 1rem; text-align: center; }
+.acct-card li.plus i { color: var(--ok); }
+.acct-card li.minus i { color: var(--accent); }
+.acct-card li.minus { color: color-mix(in srgb, var(--fg) 88%, var(--accent)); }
+
+.key-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem; margin-bottom: 1.4rem; }
+.key-card { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 1rem 1.1rem; min-width: 0; }
+.key-card h3 { margin: 0; font-size: 1.05rem; }
+.key-card .who { margin: 0.15rem 0 0.5rem; font-size: 0.8rem; color: var(--muted); }
+.key-card p { margin: 0; font-size: 0.9rem; }
+.key-card.none { border-style: dashed; }
+.can-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.can-table th, .can-table td { text-align: left; padding: 0.6rem 0.7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.can-table thead th { color: var(--muted); font-weight: 600; font-size: 0.82rem; }
+.can-table td:last-child { color: color-mix(in srgb, var(--fg) 88%, var(--bad)); }
+.proved { display: inline-flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; margin-left: 0.3rem; font-size: 0.82rem; }
+.proved a { color: var(--accent); }
+
+.wait-line { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.wait-line li { position: relative; padding: 2rem 1rem 0 0; display: grid; gap: 0.2rem; align-content: start; font-size: 0.9rem; min-width: 0; }
+.wait-line li::before { content: ''; position: absolute; top: 0.55rem; left: 0; right: 0; height: 3px; background: var(--line); }
+.wait-line li::after { content: ''; position: absolute; top: 0; left: 0; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--bg); border: 3px solid var(--accent); }
+.wait-line li.wait::before { background: var(--accent); height: 7px; top: 0.35rem; }
+.wait-line li.done::after { background: var(--ok); border-color: var(--ok); }
+.wait-line span { color: var(--muted); }
+.wait-line a { color: var(--accent); font-size: 0.85rem; }
+.wait-line small { font-size: 0.8rem; color: var(--muted); }
+
+.covers { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.7rem; font-size: 1rem; }
+.covers li { display: flex; gap: 0.8rem; align-items: baseline; }
+.covers i { font-style: normal; font-weight: 800; width: 1.4rem; height: 1.4rem; flex: none; display: inline-grid; place-items: center; border-radius: 50%; font-size: 0.8rem; }
+.covers .yes i { background: var(--ok-bg); color: var(--ok); }
+.covers .no i { background: var(--bad-bg); color: var(--bad); }
+.covers .info i { background: var(--panel-2); color: var(--accent); }
+.how-end { display: flex; flex-wrap: wrap; gap: 0.8rem; justify-content: center; padding: 3rem 0 1rem; }
+.how-end .btn:not(.primary) { border: 1px solid var(--line); border-radius: 999px; padding: 0.85rem 1.5rem; color: var(--fg); }
+.how-end .btn:not(.primary):hover { border-color: var(--accent); }
+
+@media (max-width: 56rem) {
+  .how-steps, .key-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .how-steps li:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 40rem) {
+  .how-steps, .acct-cards, .key-cards { grid-template-columns: minmax(0, 1fr); }
+  .wait-line { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
+  .wait-line li { padding: 0 0 0 2rem; }
+  .wait-line li::before { top: 1.3rem; bottom: -1.1rem; left: 0.45rem; right: auto; width: 3px; height: auto; }
+  .wait-line li.wait::before { width: 7px; left: 0.25rem; top: 1.3rem; height: auto; }
+  .wait-line li:last-child::before { display: none; }
+}
+.site-head a.nav, .site-head .brand { white-space: nowrap; }
+@media (max-width: 26rem) { .site-head .lbl-full { display: none; } .site-head .lbl-short { display: inline; } .site-head nav { gap: 0.7rem; } }

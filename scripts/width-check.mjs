@@ -7,11 +7,16 @@
  *   CHROME=/path/to/chrome node scripts/width-check.mjs
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const BASE = process.argv[2] ?? 'http://localhost:3000';
+const args = process.argv.slice(2);
+const shotsAt = args.indexOf('--shots');
+const SHOTS = shotsAt >= 0 ? args.splice(shotsAt, 2)[1] : null;
+const only = args.indexOf('--page');
+const ONLY = only >= 0 ? args.splice(only, 2)[1] : null;
+const BASE = args[0] ?? 'http://localhost:3000';
 const PAGES = ['/', '/how-it-works', '/proof', '/provision', '/provision?example=base-real-lookalike'];
 const WIDTHS = [320, 375, 768, 1024, 1440];
 const CANDIDATES = [
@@ -60,7 +65,7 @@ const evaluate = async (expr) => (await send('Runtime.evaluate', { expression: e
 await send('Page.enable');
 await send('Runtime.enable');
 let fails = 0;
-for (const path of PAGES) {
+for (const path of ONLY ? [ONLY] : PAGES) {
   const cells = [];
   for (const w of WIDTHS) {
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 768 });
@@ -76,8 +81,14 @@ for (const path of PAGES) {
       const wide = [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && getComputedStyle(e).position !== 'fixed')
         .filter((e) => !e.closest('.table-wrap, .matrix-wrap, pre, [data-scroll-x]'))
         .slice(0, 3).map((e) => e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : ''));
-      return { sw: document.documentElement.scrollWidth, navLines: tops.size, wide };
+      const wrapped = links.filter((a) => a.getClientRects().length > 1 || a.getBoundingClientRect().height > 2 * parseFloat(getComputedStyle(a).lineHeight || '20')).length;
+      return { sw: document.documentElement.scrollWidth, navLines: Math.max(tops.size, wrapped ? 2 : 1), wide };
     })()`);
+    if (SHOTS) {
+      const h = await evaluate('document.documentElement.scrollHeight');
+      const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: w, height: Math.min(h, 12000), scale: 1 } });
+      writeFileSync(join(SHOTS, `${path.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'home'}-${w}.png`), Buffer.from(shot.data, 'base64'));
+    }
     const ok = r.sw <= w && r.navLines <= 1;
     if (!ok) fails++;
     cells.push(`${w}:${ok ? 'ok' : `FAIL(sw ${r.sw}${r.navLines > 1 ? `, nav ${r.navLines} lines` : ''}${r.wide.length ? `, ${r.wide.join(' ')}` : ''})`}`);
