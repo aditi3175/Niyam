@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readHistory, approvalLogs, Rpc, CoverageError, kindOf, hasActivitySince, INTERNAL_NOT_COVERED, type FetchLike } from '../src/index';
+import { readHistory, approvalLogs, Rpc, CoverageError, kindOf, historyFingerprint, estimateCalls, SCAN_PHASES, INTERNAL_NOT_COVERED, type FetchLike } from '../src/index';
 
 const SUBJECT = '0x1111111111111111111111111111111111111111';
 const PAYEE = '0x2222222222222222222222222222222222222222';
@@ -179,22 +179,48 @@ test('kindOf: EOA, contract, EIP-7702 delegation', () => {
   assert.equal(kindOf(`0xef0100${'ab'.repeat(20)}`), 'delegated-eoa');
 });
 
-test('hasActivitySince: nonce or transfers decide freshness, and getLogs is never used (free-tier range cap)', async () => {
-  const stub = (nonceThen: number, nonceNow: number, transfers: number) => (async (_u: string, init: any) => {
+test('historyFingerprint: the nonce and the latest transfer each direction decide it; one round trip, no getLogs', async () => {
+  let requests = 0;
+  const stub = (nonce: number, outBlock: number | null, inBlock: number | null) => (async (_u: string, init: any) => {
+    requests++;
     const body = JSON.parse(init.body);
     const one = (r: any) => {
       if (r.method === 'eth_getLogs') throw new Error('getLogs must not be called');
+      const blk = (b: number | null) => ({ transfers: b === null ? [] : [{ blockNum: '0x' + b.toString(16) }] });
       const result = r.method === 'eth_blockNumber' ? '0x64'
-        : r.method === 'eth_getTransactionCount' ? '0x' + (r.params[1] === '0x64' ? nonceNow : nonceThen).toString(16)
-        : { transfers: Array.from({ length: transfers }, () => ({})) };
+        : r.method === 'eth_getTransactionCount' ? '0x' + nonce.toString(16)
+        : blk(r.params[0].fromAddress ? outBlock : inBlock);
+      if (r.method === 'alchemy_getAssetTransfers') { assert.equal(r.params[0].order, 'desc'); assert.equal(r.params[0].excludeZeroValue, false); }
       return { jsonrpc: '2.0', id: r.id, result };
     };
     const json = Array.isArray(body) ? body.map(one) : one(body);
     return { ok: true, status: 200, headers: { get: () => null }, json: async () => json };
   }) as any;
   const o = (f: any) => ({ apiKey: 'k', fetch: f, rpc: { sleep: async () => {}, callsPerSecond: 0 } });
-  assert.equal((await hasActivitySince(SUBJECT, 'base', 50, o(stub(3, 3, 0)))).active, false);
-  assert.equal((await hasActivitySince(SUBJECT, 'base', 50, o(stub(3, 4, 0)))).active, true, 'a reverted tx or approval moves the nonce');
-  assert.equal((await hasActivitySince(SUBJECT, 'base', 50, o(stub(3, 3, 1)))).active, true);
-  assert.equal((await hasActivitySince(SUBJECT, 'base', 100, o(stub(3, 3, 0)))).active, false);
+  const fp = async (...a: [number, number | null, number | null]) => (await historyFingerprint(SUBJECT, 'base', o(stub(...a)))).fingerprint;
+  const base = await fp(3, 90, 80);
+  assert.equal(requests, 1, 'one batched request');
+  assert.equal(await fp(3, 90, 80), base, 'same history, same fingerprint');
+  assert.notEqual(await fp(4, 90, 80), base, 'a reverted tx or approval moves the nonce');
+  assert.notEqual(await fp(3, 95, 80), base, 'a new outbound transfer');
+  assert.notEqual(await fp(3, 90, 99), base, 'a new inbound transfer, a dust or poisoning one included');
+  assert.equal(await fp(0, null, null), '0:-1:-1', 'an empty history still has one');
+  await assert.rejects(historyFingerprint(SUBJECT, 'toString' as any, o(stub(3, 90, 80))));
+});
+
+test('progress: every phase is reported once, in order, and the history is unchanged by listening', async () => {
+  const seen: string[] = [];
+  const a = await readHistory(SUBJECT, 'base', { apiKey: 'k', fetch: fakeAlchemy({ reverted: true }).fetch, ...fast, onProgress: (p) => seen.push(p) });
+  const b = await readHistory(SUBJECT, 'base', { apiKey: 'k', fetch: fakeAlchemy({ reverted: true }).fetch, ...fast });
+  assert.deepEqual(seen, [...SCAN_PHASES]);
+  const strip = (h: any) => ({ ...h, fetchedAt: '' });
+  assert.deepEqual(strip(a), strip(b));
+});
+
+test('a history estimated too large is refused before the slow phases, with the estimate', async () => {
+  const seen: string[] = [];
+  const e = await readHistory(SUBJECT, 'base', { apiKey: 'k', fetch: fakeAlchemy().fetch, ...fast, maxEstimatedCalls: 5, onProgress: (p) => seen.push(p) }).then(() => null, (x) => x);
+  assert.ok(e instanceof CoverageError && e.tooLarge && e.tooLarge.estimatedCalls > 5, String(e));
+  assert.deepEqual(seen, ['transfers'], 'refused right after the transfers, before any slow phase');
+  assert.ok(estimateCalls({ outbound: 1425, nonce: 1476, contract: false, counterparties: 120, pulls: 0, tip: 66_000_000 }) < 6_000);
 });

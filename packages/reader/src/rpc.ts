@@ -106,7 +106,10 @@ export class Rpc {
           throw e;
         }
         const backoff = Math.max(1000, this.baseDelayMs * 2 ** attempt) + Math.floor(Math.random() * this.baseDelayMs);
-        await this.sleep(retryAfterMs ?? backoff);
+        const wait = retryAfterMs ?? backoff;
+        // A throttle applies to the whole key, not this request: hold back every request still to start.
+        if (this.cps) this.nextFree = Math.max(this.nextFree, Date.now() + wait);
+        await this.sleep(wait);
         attempt++;
       }
     }
@@ -120,21 +123,25 @@ export class Rpc {
 
   /**
    * Many calls in JSON-RPC batches. Returns results in input order; an individual error becomes an RpcError
-   * in that slot rather than failing the whole batch.
+   * in that slot rather than failing the whole batch. Chunks go out concurrently: the per-second pacing still
+   * spaces them, but one chunk's network time no longer waits for the previous chunk's.
    */
   async batch<T = any>(calls: { method: string; params: unknown[] }[]): Promise<(T | RpcError)[]> {
     const out: (T | RpcError)[] = new Array(calls.length);
+    const chunks: Promise<void>[] = [];
     for (let i = 0; i < calls.length; i += this.batchSize) {
       const chunk = calls.slice(i, i + this.batchSize);
       const base = this.id + 1;
       this.id += chunk.length;
-      const json = await this.post(chunk.map((c, k) => ({ jsonrpc: '2.0', id: base + k, method: c.method, params: c.params })));
-      const byId = new Map<number, any>((Array.isArray(json) ? json : [json]).map((r: any) => [r.id, r]));
-      chunk.forEach((_, k) => {
-        const r = byId.get(base + k);
-        out[i + k] = !r ? new RpcError('missing response in batch') : r.error ? new RpcError(String(r.error.message), r.error.code) : (r.result as T);
-      });
+      chunks.push(this.post(chunk.map((c, k) => ({ jsonrpc: '2.0', id: base + k, method: c.method, params: c.params }))).then((json) => {
+        const byId = new Map<number, any>((Array.isArray(json) ? json : [json]).map((r: any) => [r.id, r]));
+        chunk.forEach((_, k) => {
+          const r = byId.get(base + k);
+          out[i + k] = !r ? new RpcError('missing response in batch') : r.error ? new RpcError(String(r.error.message), r.error.code) : (r.result as T);
+        });
+      }));
     }
+    await Promise.all(chunks);
     return out;
   }
 }

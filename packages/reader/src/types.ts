@@ -91,6 +91,8 @@ export interface History {
 
 /** Thrown when the history cannot be read at all, or would be silently partial. Never caught into a partial result. */
 export class CoverageError extends Error {
+  /** Set when the scan was refused up front because its estimated size cannot finish in the time allowed. */
+  tooLarge?: { estimatedCalls: number };
   constructor(message: string, readonly gaps: CoverageGap[] = []) {
     super(message);
     this.name = 'CoverageError';

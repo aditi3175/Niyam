@@ -47,12 +47,23 @@ export interface ReadOptions {
   maxRecoveryCalls?: number;
   /** Hard cap on getLogs calls per scan; ranges beyond it are recorded as gaps. */
   maxLogCalls?: number;
+  /** Called as each phase starts, so a caller can show real progress. Changes nothing in the result. */
+  onProgress?: (phase: ScanPhase) => void;
+  /**
+   * Refuse, before the slow phases, a history whose estimated JSON-RPC calls exceed this (a CoverageError with
+   * `tooLarge`), rather than run out of time halfway. Default: no limit.
+   */
+  maxEstimatedCalls?: number;
   /** Override the RPC URL (tests). */
   url?: string;
   /** Read history only up to this block (fixture recording, cache freshness). Default: latest. */
   toBlock?: number;
   rpc?: Partial<ConstructorParameters<typeof Rpc>[0]>;
 }
+
+/** The phases of one scan, in order. */
+export const SCAN_PHASES = ['transfers', 'missing', 'counterparties', 'calls', 'approvals'] as const;
+export type ScanPhase = (typeof SCAN_PHASES)[number];
 
 const hex = (n: number | bigint) => `0x${n.toString(16)}`;
 const num = (h: string) => Number(BigInt(h));
@@ -75,21 +86,27 @@ export async function readHistory(subjectIn: string, network: NetworkKey, opts: 
   const gaps: CoverageGap[] = [];
   const notes: string[] = [INTERNAL_NOT_COVERED, PERMIT_NOT_COVERED];
 
-  const chainId = num(await rpc.call<string>('eth_chainId'));
+  // Start-up: chain and tip in one request, then the subject's state at the tip in one more.
+  const strict = <T,>(v: T | RpcError): T => { if (v instanceof RpcError) throw v; return v; };
+  const head = await rpc.batch<string>([{ method: 'eth_chainId', params: [] }, ...(opts.toBlock === undefined ? [{ method: 'eth_blockNumber', params: [] }] : [])]);
+  const chainId = num(strict(head[0]!));
   if (chainId !== net.chainId) throw new CoverageError(`RPC returned chain ${chainId}, expected ${net.chainId}`);
-  const tip = opts.toBlock ?? num(await rpc.call<string>('eth_blockNumber'));
+  const tip = opts.toBlock ?? num(strict(head[1]!));
   const tipHex = hex(tip);
-  const [balance, nonceHex, subjectCode] = await Promise.all([
-    rpc.call<string>('eth_getBalance', [subject, tipHex]),
-    rpc.call<string>('eth_getTransactionCount', [subject, tipHex]),
-    rpc.call<Hex>('eth_getCode', [subject, tipHex]),
-  ]);
+  const [balance, nonceHex, subjectCode] = (await rpc.batch<string>([
+    { method: 'eth_getBalance', params: [subject, tipHex] },
+    { method: 'eth_getTransactionCount', params: [subject, tipHex] },
+    { method: 'eth_getCode', params: [subject, tipHex] },
+  ])).map(strict) as [string, string, Hex];
   const subjectKind = kindOf(subjectCode);
   const nonce = num(nonceHex);
 
-  // ── transfers ──────────────────────────────────────────────────────────────────────────────────
+  // ── transfers: both directions at once, each paged in order; folded outbound first, as before ─────
+  opts.onProgress?.('transfers');
   const raw = new Map<string, any>();
-  for (const dir of ['fromAddress', 'toAddress'] as const) {
+  let seen = 0;
+  const pages = async (dir: 'fromAddress' | 'toAddress') => {
+    const got: any[] = [];
     let pageKey: string | undefined;
     do {
       let r: any;
@@ -102,13 +119,19 @@ export async function readHistory(subjectIn: string, network: NetworkKey, opts: 
         throw new CoverageError(`Transfers (${dir === 'fromAddress' ? 'outbound' : 'inbound'}) could not be read: ${(e as Error).message}. Refusing a partial history.`,
           [{ source: 'transfers', fromBlock: 0, toBlock: tip, reason: (e as Error).message }]);
       }
-      for (const t of r.transfers ?? []) raw.set(t.uniqueId ?? `${t.hash}:${t.category}:${t.from}:${t.to}:${t.rawContract?.address}`, t);
-      if (raw.size > maxTransfers) {
-        throw new CoverageError(`History has more than ${maxTransfers.toLocaleString('en-US')} transfers. A scan would be partial, so it was refused.`,
-          [{ source: 'transfers', fromBlock: 0, toBlock: tip, reason: 'too large for one scan' }]);
-      }
+      got.push(...(r.transfers ?? []));
+      seen += (r.transfers ?? []).length;
+      if (seen > maxTransfers * 2) throw tooMany();
       pageKey = r.pageKey;
     } while (pageKey);
+    return got;
+  };
+  const tooMany = () => new CoverageError(`History has more than ${maxTransfers.toLocaleString('en-US')} transfers. A scan would be partial, so it was refused.`,
+    [{ source: 'transfers', fromBlock: 0, toBlock: tip, reason: 'too large for one scan' }]);
+  const [outPages, inPages] = await Promise.all([pages('fromAddress'), pages('toAddress')]);
+  for (const t of [...outPages, ...inPages]) {
+    raw.set(t.uniqueId ?? `${t.hash}:${t.category}:${t.from}:${t.to}:${t.rawContract?.address}`, t);
+    if (raw.size > maxTransfers) throw tooMany();
   }
 
   const outboundHashes = new Set<string>();
@@ -133,10 +156,21 @@ export async function readHistory(subjectIn: string, network: NetworkKey, opts: 
   }
   if (creations) notes.push(`${creations} contract-creation transaction(s) excluded from transfers.`);
 
+  // ── size: an upper estimate of the calls still to come, so a scan that cannot finish says so now ──
+  const est = estimateCalls({ outbound: outboundHashes.size, nonce, contract: subjectKind === 'contract', counterparties: new Set(transfers.flatMap((t) => [t.from, t.to, t.token ?? t.to].map((a) => a.toLowerCase()))).size, tip,
+    pulls: transfers.filter((t) => t.kind === 'erc20' && t.direction === 'out').length });
+  if (opts.maxEstimatedCalls !== undefined && est > opts.maxEstimatedCalls) {
+    const e = new CoverageError(`This history is too large to scan here: about ${est.toLocaleString('en-US')} provider calls (${nonce.toLocaleString('en-US')} transactions sent, ${transfers.length.toLocaleString('en-US')} transfers).`,
+      [{ source: 'transfers', fromBlock: 0, toBlock: tip, reason: 'too large for one scan' }]);
+    e.tooLarge = { estimatedCalls: est };
+    throw e;
+  }
+
   // ── completeness: an EOA's nonce is the number of transactions it sent ─────────────────────────
   // The Transfers API omits reverted transactions. Find every omitted one (bisecting the nonce over blocks),
   // fetch it, and fold it in. Only what still cannot be explained becomes a gap.
   const recovered: { tx: any; timestamp: number }[] = [];
+  opts.onProgress?.('missing');
   if (subjectKind !== 'contract' && outboundHashes.size !== nonce) {
     const outBlocks = [...raw.values()].filter((t) => same(t.from, subject) && t.category === 'external')
       .reduce((m, t) => m.set(t.hash.toLowerCase(), num(t.blockNum)), new Map<string, number>());
@@ -161,6 +195,7 @@ export async function readHistory(subjectIn: string, network: NetworkKey, opts: 
   transfers.sort((a, b) => a.blockNumber - b.blockNumber || a.hash.localeCompare(b.hash));
   for (const t of transfers) if (t.kind === 'erc20') t.initiatedBySubject = outboundHashes.has(t.hash.toLowerCase());
 
+  opts.onProgress?.('counterparties');
   // ── counterparty kinds ─────────────────────────────────────────────────────────────────────────
   const counterparties: Record<Address, AccountKind> = {};
   const addrs = new Set<Address>();
@@ -168,6 +203,7 @@ export async function readHistory(subjectIn: string, network: NetworkKey, opts: 
   for (const x of recovered) if (x.tx.to && !same(x.tx.to, subject)) addrs.add(getAddress(x.tx.to));
   await classify([...addrs]);
 
+  opts.onProgress?.('calls');
   // ── calls: transactions the subject sent to contracts ────────────────────────────────────────
   const outList = [...outboundHashes];
   const known = new Map(recovered.map((x) => [x.tx.hash.toLowerCase(), x.tx]));
@@ -196,6 +232,7 @@ export async function readHistory(subjectIn: string, network: NetworkKey, opts: 
   });
   calls.sort((a, b) => a.blockNumber - b.blockNumber);
 
+  opts.onProgress?.('approvals');
   // ── approvals: candidate (token, spender) pairs, each confirmed with a live allowance() ─────────
   const ownerTopic = pad32(subject).toLowerCase();
   const isApproval = (l: any) => l.topics?.length === 3 && l.topics[0] === APPROVAL_TOPIC && l.topics[1].toLowerCase() === ownerTopic; // 4 topics = ERC-721
@@ -269,6 +306,17 @@ export async function readHistory(subjectIn: string, network: NetworkKey, opts: 
 }
 
 /**
+ * An upper estimate of the JSON-RPC calls a scan makes after its transfers are read: a transaction and a
+ * receipt per outbound transaction, a code lookup per counterparty, a receipt per token pull, and for each
+ * omitted transaction a binary search over the returned blocks plus a bisection between two of them.
+ */
+export function estimateCalls(x: { outbound: number; nonce: number; contract: boolean; counterparties: number; pulls: number; tip: number }): number {
+  const missing = x.contract ? 0 : Math.max(0, x.nonce - x.outbound);
+  const perMissing = Math.ceil(Math.log2(x.outbound + 2)) + Math.ceil(Math.log2(Math.max(2, x.tip / Math.max(1, x.outbound))));
+  return 2 * x.outbound + x.counterparties + x.pulls + missing * perMissing + 10;
+}
+
+/**
  * Approval logs for `owner` over [0, tip], in chunks. A chunk the provider rejects is split in half until
  * `minSpan`; a chunk that still fails, or any range left when the call budget runs out, becomes a gap.
  */
@@ -312,26 +360,31 @@ export function mergeGaps(gs: CoverageGap[]): CoverageGap[] {
 /**
  * Locate transactions the subject sent that the transfer index did not return. deficit(b) = nonce after
  * block b − returned transactions up to b; it only grows, and it grows exactly in blocks holding an omitted
- * transaction. Checkpoints at every returned block (batched) find the intervals; bisection finds the blocks.
+ * transaction.
+ *
+ * Search: read the tip first, then binary-search the returned blocks (checkpoints) for the intervals where the
+ * deficit grows, then bisect each interval down to its blocks. Independent halves run concurrently. A history
+ * with a handful of omitted transactions costs O(k·log n) reads instead of one per returned block. If the
+ * reads ever contradict "only grows" (a provider inconsistency), that stretch falls back to reading every
+ * checkpoint in it, which is the original method, so the result never depends on the shortcut.
  */
 export async function recoverMissing(rpc: Rpc, subject: Address, returned: Set<string>, outBlocks: number[], tip: number, maxCalls: number) {
   let calls = 0;
   const nonceAt = new Map<number, number>();
   const cum = (b: number) => { let lo = 0, hi = outBlocks.length; while (lo < hi) { const m = (lo + hi) >> 1; if (outBlocks[m]! <= b) lo = m + 1; else hi = m; } return lo; };
   const load = async (bs: number[]) => {
-    const need = [...new Set(bs)].filter((b) => !nonceAt.has(b));
+    const need = [...new Set(bs)].filter((b) => b >= 0 && !nonceAt.has(b));
+    if (!need.length) return;
     calls += Math.ceil(need.length / rpc.batchSize);
     const r = await rpc.batch<string>(need.map((b) => ({ method: 'eth_getTransactionCount', params: [subject, hex(b)] })));
     need.forEach((b, i) => { const v = r[i]; if (!(v instanceof RpcError) && v) nonceAt.set(b, num(v)); });
   };
   const deficit = (b: number) => (b < 0 ? 0 : (nonceAt.get(b) ?? NaN) - cum(b));
   const cps = [...new Set([...outBlocks, tip])].sort((a, b) => a - b);
-  await load(cps);
+  const at = (i: number) => (i < 0 ? -1 : cps[i]!);
   const blocks: { block: number; k: number }[] = [];
   let unresolved = 0;
-  const intervals: [number, number, number, number][] = [];
-  let prev = -1;
-  for (const c of cps) { if (deficit(c) > deficit(prev)) intervals.push([prev + 1, c, deficit(prev), deficit(c)]); prev = c; }
+
   const bisect = async (lo: number, hi: number, dl: number, dh: number): Promise<void> => {
     if (!(dh > dl)) return;
     if (lo === hi) { blocks.push({ block: lo, k: dh - dl }); return; }
@@ -341,13 +394,36 @@ export async function recoverMissing(rpc: Rpc, subject: Address, returned: Set<s
     await load([mid]);
     const dm = deficit(mid);
     if (!Number.isFinite(dm)) { unresolved += dh - dl; return; }
-    await bisect(lo, mid, dl, dm);
-    await bisect(mid + 1, hi, dm, dh);
+    await Promise.all([bisect(lo, mid, dl, dm), bisect(mid + 1, hi, dm, dh)]);
   };
-  for (const [lo, hi, dl, dh] of intervals) {
-    if (!Number.isFinite(dl) || !Number.isFinite(dh)) { unresolved += Math.max(0, (Number.isFinite(dh) ? dh : 0) - (Number.isFinite(dl) ? dl : 0)); continue; }
-    await bisect(lo, hi, dl, dh);
-  }
+  /** The original method, for checkpoints i..j: read every one, bisect each interval where the deficit grows. */
+  const linear = async (i: number, j: number) => {
+    const idx = Array.from({ length: j - i }, (_, k) => i + 1 + k);
+    await load(idx.map(at));
+    const intervals: [number, number, number, number][] = [];
+    let prev = at(i);
+    for (const k of idx) { const c = at(k); if (deficit(c) > deficit(prev)) intervals.push([prev + 1, c, deficit(prev), deficit(c)]); prev = c; }
+    await Promise.all(intervals.map(([lo, hi, dl, dh]) => {
+      if (!Number.isFinite(dl) || !Number.isFinite(dh)) { unresolved += Math.max(0, (Number.isFinite(dh) ? dh : 0) - (Number.isFinite(dl) ? dl : 0)); return null; }
+      return bisect(lo, hi, dl, dh);
+    }));
+  };
+  /** Checkpoints i < j with deficit(i) = di < deficit(j) = dj: find where between them it grows. */
+  const seg = async (i: number, j: number, di: number, dj: number): Promise<void> => {
+    if (j === i + 1) return bisect(at(i) + 1, at(j), di, dj);
+    const m = (i + j) >> 1;
+    await load([at(m)]);
+    const dm = deficit(at(m));
+    if (!Number.isFinite(dm) || dm < di || dm > dj) return linear(i, j);
+    await Promise.all([dm > di ? seg(i, m, di, dm) : null, dj > dm ? seg(m, j, dm, dj) : null]);
+  };
+
+  await load([tip]);
+  const dTip = deficit(tip);
+  if (!Number.isFinite(dTip) || dTip < 0) await linear(-1, cps.length - 1);
+  else if (dTip > 0) await seg(-1, cps.length - 1, 0, dTip);
+
+  blocks.sort((a, b) => a.block - b.block);
   const found: { tx: any; timestamp: number }[] = [];
   let authorizations = 0;
   const full = await rpc.batch<any>(blocks.map((b) => ({ method: 'eth_getBlockByNumber', params: [hex(b.block), true] })));
@@ -370,19 +446,20 @@ export function kindOf(code: Hex | null | undefined): AccountKind {
 }
 
 /**
- * Cheap freshness probe for caching: has anything touched `subject` after `afterBlock`?
- * Three calls: one inbound and one outbound transfer page (max 1) and one Approval getLogs.
+ * A history's fingerprint, for caching: the subject's nonce and the block of its latest outbound and inbound
+ * transfer. Any transaction the subject sends (approvals and reverted ones included) moves the nonce; any
+ * transfer in either direction (tokens pulled by a spender included) moves a latest block. Same fingerprint,
+ * same history. Four cheap calls in one round trip; no getLogs (free tiers cap its range).
  */
-export async function hasActivitySince(subjectIn: string, network: NetworkKey, afterBlock: number, opts: ReadOptions): Promise<{ active: boolean; tip: number }> {
+export async function historyFingerprint(subjectIn: string, network: NetworkKey, opts: ReadOptions): Promise<{ fingerprint: string; tip: number }> {
+  if (!Object.hasOwn(NETWORKS, network)) throw new Error(`unknown network ${String(network).slice(0, 40)}`);
   const subject = getAddress(subjectIn);
   const rpc = new Rpc({ url: opts.url ?? alchemyUrl(network, opts.apiKey), fetch: opts.fetch, ...opts.rpc });
-  const tip = num(await rpc.call<string>('eth_blockNumber'));
-  if (tip <= afterBlock) return { active: false, tip };
-  const q = (dir: string) => rpc.call<any>('alchemy_getAssetTransfers', [{ fromBlock: hex(afterBlock + 1), toBlock: hex(tip), [dir]: subject, category: ['external', 'erc20'], excludeZeroValue: false, maxCount: '0x1' }]);
-  // Any transaction the subject sent (approvals and reverted ones included) moves its nonce; transfers in either
-  // direction catch the rest (including tokens pulled by a spender). No getLogs: free tiers cap its range.
-  const nonce = (b: number | 'latest') => rpc.call<string>('eth_getTransactionCount', [subject, b === 'latest' ? hex(tip) : hex(b)]);
-  const [a, b, n0, n1] = await Promise.all([q('fromAddress'), q('toAddress'), nonce(afterBlock), nonce('latest')]);
-  return { active: (a.transfers?.length ?? 0) + (b.transfers?.length ?? 0) > 0 || num(n0) !== num(n1), tip };
+  const last = (dir: string) => ({ method: 'alchemy_getAssetTransfers', params: [{ fromBlock: '0x0', toBlock: 'latest', [dir]: subject, category: ['external', 'erc20'], excludeZeroValue: false, maxCount: '0x1', order: 'desc' }] });
+  const r = await rpc.batch<any>([{ method: 'eth_blockNumber', params: [] }, { method: 'eth_getTransactionCount', params: [subject, 'latest'] }, last('fromAddress'), last('toAddress')]);
+  for (const v of r) if (v instanceof RpcError || v == null) throw v instanceof RpcError ? v : new RpcError('empty response');
+  const [tip, nonce, out, inb] = r as [string, string, any, any];
+  const blk = (x: any) => (x.transfers?.[0]?.blockNum ? num(x.transfers[0].blockNum) : -1);
+  return { fingerprint: `${num(nonce)}:${blk(out)}:${blk(inb)}`, tip: num(tip) };
 }
 
