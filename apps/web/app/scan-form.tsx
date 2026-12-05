@@ -6,7 +6,7 @@ import type { Rulebook } from '@niyam/author';
 import { RulebookView } from './rulebook-view';
 import { ReviewScreen, type ReviewChoice } from './review-screen';
 import { ProvisionFlow } from './provision-flow';
-import { ProvStep } from './prov-step';
+import { ProvStep, ProvChart, statesOf } from './prov-step';
 import { appsLine } from './counts';
 import { ResultSummary, plantedOf } from './result-summary';
 import examplesJson from './examples.json';
@@ -128,6 +128,10 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
   const [example, setExample] = useState<Example | null>(first);
   const [error, setError] = useState<ScanError | null>(null);
   const [choice, setChoice] = useState<ReviewChoice | null>(null);
+  // /provision: Review is done only when the owner says so; mint and approve report what actually happened
+  const [reviewed, setReviewed] = useState(false);
+  const [progress, setProgress] = useState({ minted: false, approved: false });
+  useEffect(() => { setReviewed(false); setProgress({ minted: false, approved: false }); }, [result]);
   const inflight = useRef<AbortController | null>(null);
   const resultRef = useRef<HTMLDivElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -253,6 +257,7 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
   );
 
   if (provision) {
+    const states = statesOf([reviewed, progress.minted, progress.approved]);
     const planted = result ? result.hazards.filter((z) => z.verdict === 'planted').length : 0;
     const payees = result ? result.payees.filter((p) => p.included).length : 0;
     const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -266,11 +271,7 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
               {controls}
               {status}
             </div>
-            <ol className="pstep-outline" aria-label="What follows a scan">
-              <li><span><strong>Review</strong> — Vault and Spend, and exactly what the owner signs</span></li>
-              <li><span><strong>Mint</strong> — both accounts, from your own wallet</span></li>
-              <li><span><strong>Approve &amp; read back</strong> — sign the batches, then check them on-chain</span></li>
-            </ol>
+            <div className="pflow-muted" aria-label="What follows a scan"><ProvChart states={['later', 'later', 'later']} /></div>
           </>
         ) : (
           <>
@@ -286,11 +287,18 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
             </div>
             {example && <p className="notice small" data-example-stamp>Example, not a live scan: {exampleStamp(example)}.</p>}
             {result.blocked.length ? <p className="error-box" role="alert"><strong>History incomplete:</strong> no rules can be written from it. <Link href={example ? `/?example=${example.id}` : `/?address=${result.subject}&network=${result.network}`}>See the full result</Link>.</p> : null}
+            <ProvChart states={states} />
             <ol className="pstepper">
-              <ProvStep n={1} title="Review" done={!!choice?.offerable}>
-                <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} remember={`${result.network}:${result.subject}:${result.tipBlock}`} layout="provision" />
+              <ProvStep n={1} title="Review" state={states[0]!} line={reviewed ? 'You checked both accounts and what the owner signs' : 'Check both accounts, then confirm'}>
+                <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={(c) => { setChoice(c); setReviewed(false); }} remember={`${result.network}:${result.subject}:${result.tipBlock}`} layout="provision" />
+                <div className="review-ok">
+                  <button type="button" className="primary" onClick={() => setReviewed(true)} disabled={reviewed || !choice?.offerable}>{reviewed ? 'Reviewed' : 'Looks right'}</button>
+                  {!choice?.offerable ? <p className="why">Nothing to sign yet: the review must offer batches for both accounts.</p>
+                    : reviewed ? <p className="why">Changing a tick asks you to review again.</p> : null}
+                </div>
               </ProvStep>
-              {choice ? <ProvisionFlow key={result.subject} choice={choice} network="base-sepolia" remember={result.subject} layout="stepper" /> : null}
+              {choice ? <ProvisionFlow key={result.subject} choice={choice} network="base-sepolia" remember={result.subject} layout="stepper"
+                states={[states[1]!, states[2]!]} onProgress={setProgress} /> : null}
             </ol>
           </>
         )}

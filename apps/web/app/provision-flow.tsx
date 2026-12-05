@@ -16,7 +16,7 @@ import { mintAccount, signPackage, packageToJson, auditPermissions, readRoles, w
 import type { Encoded } from '@niyam/encoder';
 import type { ReviewChoice } from './review-screen';
 import { short, kept } from './format';
-import { ProvStep } from './prov-step';
+import { ProvStep, type StepState } from './prov-step';
 
 /** Signatures in a package stay valid this long: the broadcaster must submit within it. */
 const PACKAGE_TTL_SEC = 3_600n;
@@ -30,7 +30,11 @@ type Saved = { owner?: Address; roles: { vaultBroadcaster: string; spendBroadcas
 
 /** `remember`: keep the progress (keys named, accounts minted, packages signed) across a reload in this tab, under this key. */
 /** `layout`: 'stepper' renders steps ② Mint and ③ Approve & read back of the /provision stepper (same controls, same order). */
-export function ProvisionFlow({ choice, network, remember, layout = 'list' }: { choice: ReviewChoice; network: string; remember?: string; layout?: 'list' | 'stepper' }) {
+/** `states`: those two steps' status, decided by the page; `onProgress` reports what has actually happened here. */
+export function ProvisionFlow({ choice, network, remember, layout = 'list', states, onProgress }: {
+  choice: ReviewChoice; network: string; remember?: string; layout?: 'list' | 'stepper';
+  states?: [mint: StepState, approve: StepState]; onProgress?: (p: { minted: boolean; approved: boolean }) => void;
+}) {
   // Rendered in the browser only (after the review reports its choice), so reading this tab's storage here is safe.
   const [saved] = useState(() => (remember ? kept.get<Saved>(`prov:${network}:${remember}`) : undefined));
   const net = NETWORKS[network as NetworkKey];
@@ -116,6 +120,12 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list' }: { 
   // progress: which steps are finished, and the first unfinished one is the current step
   const done = [!!owner, !!owner && !problems.length && !!roles.guardian, !!acct.vault.address, !!acct.spend.address, !!acct.vault.signed && !!acct.spend.signed, !!acct.vault.audit?.ok && !!acct.spend.audit?.ok];
   const current = done.findIndex((d) => !d) + 1;
+  const minted = !!acct.vault.address && !!acct.spend.address;
+  const approved = !!acct.vault.audit?.ok && !!acct.spend.audit?.ok;
+  useEffect(() => { onProgress?.({ minted, approved }); }, [minted, approved]); // eslint-disable-line react-hooks/exhaustive-deps
+  const name = (k: Acct) => (k === 'vault' ? 'Vault' : 'Spend');
+  /** Why a button is disabled, in one line (nothing when it is enabled or busy). */
+  const why = (reason: string | false | undefined) => (reason && !busy ? <p className="why">{reason}</p> : null);
   const step = (n: number, title: string, body: React.ReactNode) => (
     <li key={n} data-step={n} className={done[n - 1] ? 'done' : n === current ? 'current' : 'later'}>
       <span className="dot" aria-hidden>{done[n - 1] ? '✓' : n}</span><h4>{title}</h4>{body}
@@ -132,9 +142,13 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list' }: { 
       {owner && problems.length ? <ul className="warn small">{problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
     </div>
   );
-  const mintStep = (k: Acct, n: number) => step(n, `Mint ${k === 'vault' ? 'Vault' : 'Spend'}`, acct[k].address
+  const mintBody = (k: Acct) => (acct[k].address
     ? <p>{k === 'vault' ? 'Vault' : 'Spend'}: <a href={`${net.explorer}/address/${acct[k].address}`} target="_blank" rel="noreferrer"><code title={acct[k].address}>{short(acct[k].address!)}</code></a> (one-day time lock; recovery = guardian)</p>
-    : <button type="button" className="primary" onClick={() => mint(k)} disabled={!!busy || !owner || problems.length > 0 || (k === 'spend' && !acct.vault.address)}>Mint {k === 'vault' ? 'Vault' : 'Spend'} from my wallet</button>);
+    : <>
+      <button type="button" className="primary" onClick={() => mint(k)} disabled={!!busy || !owner || problems.length > 0 || (k === 'spend' && !acct.vault.address)}>Mint {k === 'vault' ? 'Vault' : 'Spend'} from my wallet</button>
+      {why(!owner ? 'Connect the owner wallet first.' : problems.length ? 'Name three different keys first (above).' : k === 'spend' && !acct.vault.address && 'Mint the Vault first.')}
+    </>);
+  const mintStep = (k: Acct, n: number) => step(n, `Mint ${name(k)}`, mintBody(k));
   const approveBody = (
     <div>
             {(['vault', 'spend'] as const).map((k) => (
@@ -142,6 +156,7 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list' }: { 
                 <button type="button" className="primary" onClick={() => sign(k)} disabled={!!busy || !acct[k].address || acct[k].signed}>
                   {acct[k].signed ? `${k === 'vault' ? 'Vault' : 'Spend'} package downloaded` : `Sign ${enc[k]?.batches.length ?? 0} ${k === 'vault' ? 'Vault' : 'Spend'} batch(es)`}
                 </button>
+                {why(!acct[k].address && `Mint the ${name(k)} first.`)}
                 {acct[k].signed ? <p className="muted small">The {k === 'vault' ? 'Vault' : 'Spend'} broadcaster submits it within one hour, in order: <code>pnpm submit-signed -- --file niyam-{k}-signed-….json</code></p> : null}
               </div>
             ))}
@@ -152,6 +167,7 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list' }: { 
             {(['vault', 'spend'] as const).map((k) => (
               <div key={k}>
                 <button type="button" onClick={() => readBack(k)} disabled={!!busy || !acct[k].signed}>Read back {k === 'vault' ? 'Vault' : 'Spend'}</button>
+                {why(!acct[k].signed && `Sign the ${name(k)} batches first.`)}
                 {acct[k].audit ? (acct[k].audit!.ok
                   ? <p className="ok">Protected: the whitelist matches what you signed and no role holds native transfer, transfer, transferFrom or approve.</p>
                   : <div className="error-box" role="alert"><p><strong>Not protected yet.</strong> {acct[k].audit!.notes.join(' · ')}</p></div>) : null}
@@ -175,25 +191,28 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list' }: { 
   const isMint = (l: string) => /^(Connect|Mint)/.test(l);
 
   if (layout === 'stepper') {
-    const steps = [
-      step(1, 'Connect the owner wallet', owner
-        ? <p>Owner: <code title={owner}>{short(owner)}</code></p>
-        : <button type="button" className="primary" onClick={connect} disabled={!!busy || !ready}>Connect wallet</button>),
-      step(2, 'Name the other keys', rolesForm),
-      ...(['vault', 'spend'] as const).map((k, i) => mintStep(k, 3 + i)),
-      step(5, 'Approve both batches', approveBody),
-      step(6, 'Read back', readBackBody),
-    ];
+    // plain sub-headings: the page's three steps are the only numbers
+    const sub = (title: string, isDone: boolean, body: React.ReactNode) => (
+      <div key={title} className={`psub${isDone ? ' is-done' : ''}`}><h3>{isDone ? <span className="psub-ok" aria-label="done">✓ </span> : null}{title}</h3>{body}</div>
+    );
+    const [mintState, approveState] = states ?? ['later', 'later'];
     return (
       <>
-        <ProvStep n={2} title="Mint" done={!!acct.vault.address && !!acct.spend.address}>
+        <ProvStep n={2} title="Mint" state={mintState}
+          line={minted ? <>Vault <code>{short(acct.vault.address!)}</code> · Spend <code>{short(acct.spend.address!)}</code></> : 'Connect your wallet, name the other keys, mint both accounts'}>
           {intro}
           {!ready ? <p className="warn">Nothing to provision yet: the review must offer batches for both accounts.</p> : null}
-          <ol className="prov-steps">{steps.slice(0, 4)}</ol>
+          {sub('Connect the owner wallet', done[0]!, owner
+            ? <p>Owner: <code title={owner}>{short(owner)}</code></p>
+            : <><button type="button" className="primary" onClick={connect} disabled={!!busy || !ready}>Connect wallet</button>{why(!ready && 'The review must offer batches for both accounts first.')}</>)}
+          {sub('Name the other keys', done[1]!, rolesForm)}
+          {(['vault', 'spend'] as const).map((k) => sub(`Mint ${name(k)}`, !!acct[k].address, mintBody(k)))}
           {status(isMint)}
         </ProvStep>
-        <ProvStep n={3} title="Approve & read back" done={!!acct.vault.audit?.ok && !!acct.spend.audit?.ok}>
-          <ol className="prov-steps" start={5}>{steps.slice(4)}</ol>
+        <ProvStep n={3} title="Approve & read back" state={approveState}
+          line={approved ? 'Both accounts read back: protected' : 'The owner signs both batches, then you read them back'}>
+          {sub('Approve both batches', done[4]!, approveBody)}
+          {sub('Read back', done[5]!, readBackBody)}
           {status((l) => !isMint(l))}
         </ProvStep>
       </>

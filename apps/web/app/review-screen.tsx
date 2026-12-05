@@ -7,7 +7,8 @@ import {
   type Encoded, type Review, type ReviewItem, type Profile,
 } from '@niyam/encoder';
 import { AddrDiff, closest } from './addr-diff';
-import { kept, clean } from './format';
+import { kept, clean, short } from './format';
+import { appsLine } from './counts';
 
 const day = (s: number) => (s ? new Date(s * 1000).toISOString().slice(0, 10) : '—');
 const lc = (s: string) => s.toLowerCase();
@@ -105,10 +106,8 @@ export function ReviewScreen({ rb, explorer, initialTicked = [], initialVaultPay
         </p>
         <div className="acct-pair">
           <section className="acct-box vault" aria-labelledby="rv-vault">
-            <h3 id="rv-vault">Vault</h3>
-            <p className="acct-role">every payment waits one day; rule changes need two keys</p>
-            <h4>Payees the Vault may pay</h4>
-            <p className="muted small">Keep it narrow: the Vault holds the bulk.</p>
+            <h3 id="rv-vault">Vault <span className="acct-role">every payment waits one day; rule changes need two keys</span></h3>
+            <h4>Payees the Vault may pay <span className="muted small">· keep it narrow: the Vault holds the bulk</span></h4>
             {payeePool.length ? (
               <ul className="weak">{payeePool.map((p) => (
                 <li key={p.id}><label><input type="checkbox" checked={vaultPayees.includes(p.id)} onChange={() => toggleVault(p.id)} /> <FullAddr a={p.subject} partners={partners} explorer={explorer} /> — paid {p.evidence.occurrences}×</label></li>
@@ -124,8 +123,7 @@ export function ReviewScreen({ rb, explorer, initialTicked = [], initialVaultPay
           </section>
 
           <section className="acct-box spend" aria-labelledby="rv-spend">
-            <h3 id="rv-spend">Spend</h3>
-            <p className="acct-role">no wait, listed payees only, no on-chain cap</p>
+            <h3 id="rv-spend">Spend <span className="acct-role">no wait, listed payees only, no on-chain cap</span></h3>
             <h4>Pays</h4>
             {proposed.length ? (
               <ul className="weak">{proposed.map((p) => (
@@ -144,15 +142,18 @@ export function ReviewScreen({ rb, explorer, initialTicked = [], initialVaultPay
                 </ul>
               </>
             ) : null}
-            <h4>Apps to tick — never in a batch unless you tick them</h4>
             {rb.targets.length ? (
+              <details className="apps-fold" data-apps-fold="">
+              <summary>Apps (optional) · {appsLine(rb)}</summary>
+              <p className="muted small">Never in a batch unless you tick them.</p>
               <ul className="weak">{rb.targets.map((r) => (
                 <li key={r.id}>
                   <label><input type="checkbox" checked={ticked.includes(r.id)} onChange={() => toggle(r.id)} /> <FullAddr a={r.subject} partners={partners} explorer={explorer} /> · <code>{r.selector}</code>{signatureOf(r.selector!) ? ` ${signatureOf(r.selector!)!.split('(')[0]}` : ' (signature unknown: not encodable)'} — {r.evidence.occurrences}× {r.included ? '' : '(weak)'}</label>
                   {ticked.includes(r.id) ? <p className="warn small target-caveat">{TARGET_CAVEAT}</p> : null}
                 </li>))}
               </ul>
-            ) : <p className="muted small">None in this history.</p>}
+              </details>
+            ) : <p className="muted small apps-none">Apps: none in this history.</p>}
             {spend.enc?.notEncodable.length ? (
               <>
                 <h4>Ticked but not encodable — left out of every batch</h4>
@@ -173,12 +174,12 @@ export function ReviewScreen({ rb, explorer, initialTicked = [], initialVaultPay
         </div>
 
         {refused.length ? (
-          <div className="refused-box">
-            <h4>Look-alikes</h4>
-            <ul>{refused.map((z) => (
-              <li key={z.poison}><FullAddr a={z.poison!} partners={partners} explorer={explorer} /> <span className="refused-tag">refused — not in any batch</span></li>
-            ))}</ul>
-          </div>
+          <ul className="refused-box" aria-label="Look-alikes">{refused.map((z) => (
+            <li key={z.poison} data-refused-lookalike="">
+              <span>Look-alike <code title={z.poison}>{short(z.poison!)}</code> — <span className="refused-tag">refused, not in any batch</span></span>
+              <details><summary>Full address</summary><FullAddr a={z.poison!} partners={partners} explorer={explorer} /></details>
+            </li>
+          ))}</ul>
         ) : null}
 
         <ul className="advisory-list muted small" aria-label="Advisory notes">
