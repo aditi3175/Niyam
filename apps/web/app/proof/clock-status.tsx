@@ -31,25 +31,6 @@ export function ClockStatus({ txId, vault, recorded }: { txId: string; vault: st
   return <span className="muted">{recorded ? `${recorded} (recorded) · checking…` : 'PENDING at request · checking live…'}</span>;
 }
 
-/** How far through its one-day lock a clock is, ticking live. Server render: an empty bar. */
-export function ReleaseBar({ release, lock = 86_400 }: { release: number; lock?: number }) {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now() / 1000);
-    const id = setInterval(() => setNow(Date.now() / 1000), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const left = now === null ? null : Math.max(0, release - now);
-  const pct = left === null ? 0 : Math.min(100, 100 * (1 - left / lock));
-  const h = left === null ? '' : left === 0 ? 'lock elapsed' : `${Math.floor(left / 3600)}h ${String(Math.floor((left % 3600) / 60)).padStart(2, '0')}m ${String(Math.floor(left % 60)).padStart(2, '0')}s left`;
-  return (
-    <div className="release" aria-hidden="true">
-      <div className="bar"><span style={{ width: `${pct}%` }} /></div>
-      <span className="left">{h}</span>
-    </div>
-  );
-}
-
 /**
  * Both clocks on one 24-hour axis: each lock runs from request to release; the line marks now. Server render: the
  * tracks without the marker.

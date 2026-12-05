@@ -88,15 +88,6 @@ export const NETWORKS: Record<NetworkKey, NetworkConfig> = {
   },
 };
 
-export const SUPPORTED_CHAIN_IDS = [8453, 84532] as const;
-export type SupportedChainId = (typeof SUPPORTED_CHAIN_IDS)[number];
-
-export function networkByChainId(chainId: number): NetworkConfig {
-  const n = Object.values(NETWORKS).find((x) => x.chainId === chainId);
-  if (!n) throw new Error(`Niyam does not support chain ${chainId}`);
-  return n;
-}
-
 export function rpcUrl(n: NetworkConfig): string {
   const override = typeof process !== 'undefined' ? process.env[`NIYAM_RPC_${n.chainId}`] : undefined;
   return override || n.rpcUrl;

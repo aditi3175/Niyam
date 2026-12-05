@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { decodeAbiParameters, encodeAbiParameters, keccak256, parseAbiParameters, toBytes, toFunctionSelector, type Hex } from 'viem';
 import { ROLES as SDK_ROLES, GuardConfigActionType, RoleConfigActionType, TxAction, GUARD_CONTROLLER_FUNCTION_SELECTORS as GC } from '@bloxchain/sdk';
-import { authorRulebook, type Rulebook } from '@niyam/author';
+import { authorRulebook } from '@niyam/author';
 import {
   encodeRulebook, reviewBatches, encodeActions, EncodeRefused, FORBIDDEN_SELECTORS, SYSTEM_SELECTORS, NIYAM_PAY_SELECTOR, ROLES, GAS,
   KNOWN_SIGNATURES, type Encoded,

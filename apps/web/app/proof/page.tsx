@@ -4,7 +4,6 @@ import { PROOF, REFUSED_ATTEMPTS, type ProofGroup, type ProofRow } from '../proo
 import { short, shorten, utc, ist } from '../format';
 import { ClockStatus, ClockTimeline } from './clock-status';
 import { Fortress, KeyMap, outcome, type Actor } from './diagrams';
-import { StepPops } from './step-pops';
 import { HashOpen } from './hash-open';
 
 export const metadata: Metadata = {
@@ -140,7 +139,6 @@ export default function ProofPage() {
   });
   return (
     <main id="main" className="wide proof-page">
-      <StepPops />
       <HashOpen />
       <header className="doc-head">
         <div>

@@ -63,7 +63,7 @@ async function recoverMissingReference(rpc: Rpc, subject: Address, returned: Set
 
 
 /** A chain where the subject sent `returned` (in the index) and `missing` (omitted) transactions. */
-function chain(returnedBlocks: number[], missingBlocks: number[], tip: number, lie?: { block: number; by: number }) {
+function chain(returnedBlocks: number[], missingBlocks: number[], _tip: number, lie?: { block: number; by: number }) {
   let counts = 0;
   const fetch: FetchLike = async (_u, init) => {
     const body = JSON.parse(init.body);
