@@ -1,5 +1,6 @@
 import type { ProofGroup, ProofRow } from '../proof-data';
 import { SvgStage } from '../deva-overlay';
+import { SafeAnim, type Frame, type Slot } from './safes';
 
 /* ── shared: what a step's result means ─────────────────────────────────────────────────────── */
 
@@ -127,76 +128,25 @@ export function Fortress({ groups }: { groups: ProofGroup[] }) {
 export type Actor = { name: string; kind: string; role: string | null; vault: boolean; spend: boolean; refused: { id: string; err: string }[]; note?: string };
 
 const SLOTS = [
-  { role: 'OWNER', label: 'Owner', cls: 'owner', dx: -104 },
-  { role: 'BROADCASTER', label: 'Broadcaster', cls: 'broad', dx: 0 },
-  { role: 'RECOVERY', label: 'Guardian', cls: 'rec', dx: 104 },
+  { role: 'OWNER', label: 'Owner', cls: 'owner' },
+  { role: 'BROADCASTER', label: 'Broadcaster', cls: 'broad' },
+  { role: 'RECOVERY', label: 'Guardian', cls: 'rec' },
 ] as const;
 
-/** A safe seen from the front: three keyholes, one per role. The loop turns each key alone (refused), then two together (opens). */
-function Safe({ k, title, sub, ok, actors }: { k: 'vault' | 'spend'; title: string; sub: string; ok: [string, string]; actors: Actor[] }) {
-  const x = 170, y = 170;
+/** A safe's loop, from the roles table: every key holder alone (refused, with its proof steps), then owner + broadcaster. */
+function safeOf(k: 'vault' | 'spend', title: string, sub: string, ok: string, actors: Actor[]) {
   const holder = (role: string) => actors.find((a) => a[k] && a.role === role);
-  return (
-    <div className={`safe-col ${k}`}>
-      <p className="s-title">{title}</p>
-      <p className="s-sub">{sub}</p>
-      <svg viewBox="0 6 340 300" role="img" aria-label={`${title}: any key turned alone is refused; ${ok[0].toLowerCase()} ${ok[1]}.`}>
-    <g className={`safe ${k}`}>
-      {SLOTS.map((sl) => {
-        const a = holder(sl.role);
-        if (!a?.refused.length) return null;
-        return (
-          <g key={sl.role} className={`flash ${sl.cls}`}>
-            <text x={x} y={y - 140}><tspan className="fx">✕ </tspan>{a.name} alone</text>
-            <text x={x} y={y - 116}>{a.refused.map((r) => r.id).join(' · ')}</text>
-          </g>
-        );
-      })}
-      <g className="flash okmsg">
-        <text x={x} y={y - 140}>✓ {ok[0]}</text>
-        <text x={x} y={y - 116}>{ok[1]}</text>
-      </g>
-      <g className="body">
-        <rect x={x - 150} y={y - 100} width="300" height="214" rx="18" className="safe-shell" />
-        <rect x={x - 128} y={y + 114} width="34" height="10" rx="3" className="foot" />
-        <rect x={x + 94} y={y + 114} width="34" height="10" rx="3" className="foot" />
-        <g className="inside">
-          {[0, 1, 2].map((i) => <rect key={i} x={x - 60} y={y + 30 - i * 26} width="120" height="20" rx="4" />)}
-        </g>
-        <g className="door" style={{ transformOrigin: `${x - 132}px ${y}px` }}>
-          <rect x={x - 132} y={y - 84} width="264" height="182" rx="12" className="plate" />
-          <rect x={x - 140} y={y - 50} width="10" height="26" rx="3" className="hinge" />
-          <rect x={x - 140} y={y + 46} width="10" height="26" rx="3" className="hinge" />
-          <g className="dial" style={{ transformOrigin: `${x}px ${y - 38}px` }}>
-            <circle cx={x} cy={y - 38} r="28" />
-            {Array.from({ length: 12 }, (_, i) => {
-              const t = (i * Math.PI) / 6;
-              return <line key={i} x1={x + 20 * Math.cos(t)} y1={y - 38 + 20 * Math.sin(t)} x2={x + 25 * Math.cos(t)} y2={y - 38 + 25 * Math.sin(t)} />;
-            })}
-            <line x1={x} y1={y - 38} x2={x} y2={y - 56} className="needle" />
-          </g>
-          {SLOTS.map((sl) => {
-            const a = holder(sl.role);
-            const hx = x + sl.dx, hy = y + 26;
-            return (
-              <g key={sl.role} className={`slot ${sl.cls}${a ? '' : ' empty'}`}>
-                <circle cx={hx} cy={hy} r="17" className="ring" />
-                <g className="key2" style={{ transformOrigin: `${hx}px ${hy}px` }}>
-                  <g className="key" style={{ transformOrigin: `${hx}px ${hy}px` }}>
-                    <rect x={hx - 5} y={hy - 15} width="10" height="30" rx="5" />
-                    <circle cx={hx} cy={hy - 7} r="2" className="eye" />
-                  </g>
-                </g>
-                <text x={hx} y={hy + 44} className="s-who">{sl.label}</text>
-              </g>
-            );
-          })}
-        </g>
-      </g>
-    </g>
-      </svg>
-    </div>
-  );
+  const slots: Slot[] = SLOTS.map((sl) => ({ cls: sl.cls, label: sl.label, held: !!holder(sl.role) }));
+  const frames: Frame[] = [
+    ...SLOTS.flatMap((sl): Frame[] => {
+      const a = holder(sl.role);
+      return a?.refused.length ? [{ turned: [sl.cls], open: false, tone: 'bad', caption: `✕ ${a.name} alone · refused (${a.refused.map((r) => r.id).join(' · ')})` }] : [];
+    }),
+    { turned: ['owner', 'broad'], open: true, tone: 'ok', caption: `✓ Owner + broadcaster · ${ok}` },
+    { turned: [], open: false, tone: 'rest', caption: 'Each key alone, then two together.' },
+  ];
+  const label = `${title}: ${frames.filter((f) => f.tone !== 'rest').map((f) => f.caption.slice(2)).join('; ')}.`;
+  return <SafeAnim id={k} title={title} sub={sub} slots={slots} frames={frames} label={label} />;
 }
 
 export function KeyMap({ actors }: { actors: Actor[] }) {
@@ -204,8 +154,8 @@ export function KeyMap({ actors }: { actors: Actor[] }) {
   return (
     <figure className="keys" data-reveal>
       <div className="keys-row">
-        <Safe k="vault" title="Vault" sub="the big money · opens a day later" ok={['Owner + broadcaster:', 'opens after one day']} actors={actors} />
-        <Safe k="spend" title="Spend" sub="routine payments to listed payees" ok={['Owner + broadcaster:', 'pays a listed payee']} actors={actors} />
+        {safeOf('vault', 'Vault', 'the big money · opens a day later', 'opens after one day', actors)}
+        {safeOf('spend', 'Spend', 'routine payments to listed payees', 'pays a listed payee', actors)}
       </div>
       {none.map((a) => (
         <p key={a.name} className="nokey"><span className="nokey-mark" aria-hidden>⌀</span> <strong>{a.name}</strong>: no key · no role · can’t turn either</p>

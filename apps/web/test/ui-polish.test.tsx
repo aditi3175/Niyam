@@ -13,7 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { encodeRulebook, reviewBatches } from '@niyam/encoder';
 import { ProvenStrip } from '../app/proven-strip';
 import ProofPage from '../app/proof/page';
-import { PROOF } from '../app/proof-data';
+import { PROOF, REFUSED_ATTEMPTS } from '../app/proof-data';
 import { RulebookView } from '../app/rulebook-view';
 import { ReviewScreen } from '../app/review-screen';
 import { ProvisionFlow } from '../app/provision-flow';
@@ -163,4 +163,36 @@ test('home stats render their final numbers at once (no count-up), and the guard
   assert.match(src('page.tsx'), /guard on Base Sepolia/);
   assert.match(src('opengraph-image.tsx'), /guard on Base Sepolia/);
   assert.match(src('layout.tsx'), /Niyam — pay only who you’ve paid before/);
+});
+
+test('/proof steps: summary chips add up to the header, groups start closed, every step and anchor kept', () => {
+  const html = renderToStaticMarkup(<ProofPage />);
+  const groups = [...html.matchAll(/<details([^>]*) id="([a-z]+)" class="step-group"/g)];
+  assert.deepEqual(groups.map((m) => m[2]), PROOF.groups.map((g) => g.id), 'one group each, in order');
+  for (const [, attrs, id] of groups) assert.ok(!/\bopen\b/.test(attrs!), `${id} starts closed`);
+  const chips = [...html.matchAll(/<li class="is-(bad|ok|info)"><a href="#([a-z]+)"><b>(\d+)<\/b>/g)];
+  const sum = (tone?: string) => chips.filter((c) => !tone || c[1] === tone).reduce((n, c) => n + Number(c[3]), 0);
+  const rows = PROOF.groups.flatMap((g) => g.rows);
+  assert.equal(sum(), rows.length, 'chips cover every row');
+  assert.equal(sum('bad'), REFUSED_ATTEMPTS, 'refused chips add up to the header’s refused count');
+  assert.equal(rows.filter((r) => r.source.startsWith('proof-')).length, PROOF.run.steps, 'the proof-run rows are the header’s steps');
+  assert.ok(text(html).includes(`${PROOF.run.steps} steps on-chain`));
+  for (const r of rows) assert.ok(html.includes(`id="step-${r.id}"`), `anchor step-${r.id}`);
+  assert.match(text(html), /Refused: not on the rulebook/);
+  const row3b = html.match(/<li id="step-3b"[\s\S]*?<\/li>/)![0];
+  const visible = row3b.replace(/<details class="sr-more">[\s\S]*<\/details>/, '');
+  assert.doesNotMatch(visible, /TargetNotWhitelisted|basescan/, 'the code and tx sit inside Details');
+  assert.match(row3b, /<details class="sr-more">[\s\S]*TargetNotWhitelisted[\s\S]*basescan/);
+  for (const id of ['keys', 'steps', 'clocks']) assert.match(html, new RegExp(`id="${id}"`));
+});
+
+test('/proof safes: captions in HTML above each safe, each key alone refused with its step ids, no relayer', () => {
+  const html = renderToStaticMarkup(<ProofPage />);
+  const keys = html.match(/<figure class="keys"[\s\S]*?<\/figure>/)![0];
+  assert.doesNotMatch(keys, /<text/, 'no SVG text in the safes');
+  const flat = keys.replace(/<[^>]+>/g, '');
+  assert.ok(flat.includes('✕ Owner alone · refused (3g)'));
+  assert.ok(flat.includes('✓ Owner + broadcaster · opens after one day'));
+  assert.doesNotMatch(text(keys), /relayer|OWNER Owner/i);
+  assert.equal((keys.match(/class="safe-col (vault|spend)" role="img" aria-label="[^"]+"/g) ?? []).length, 2);
 });

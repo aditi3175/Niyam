@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { PROOF, REFUSED_ATTEMPTS, type ProofRow } from '../proof-data';
+import { PROOF, REFUSED_ATTEMPTS, type ProofGroup, type ProofRow } from '../proof-data';
 import { short, shorten, utc, ist } from '../format';
 import { ClockStatus, ClockTimeline } from './clock-status';
 import { Fortress, KeyMap, outcome, type Actor } from './diagrams';
 import { StepPops } from './step-pops';
+import { HashOpen } from './hash-open';
 
 export const metadata: Metadata = {
   title: 'Proof on Base Sepolia',
@@ -39,7 +40,28 @@ const txOf = (link?: string) => link?.match(/\/tx\/(0x[0-9a-fA-F]{64})/)?.[1];
 const shortTx = (h: string) => `${h.slice(0, 10)}…${h.slice(-6)}`;
 const MARK: Record<State, string> = { ok: '✓', refused: '✕', info: '·' };
 
-/** One proof step as a row: status, id, result, and its transaction. The full record opens in place. */
+/** What a step's result means, in plain words (the error name and record status come from proof-data). */
+const PLAIN: Record<string, string> = {
+  TargetNotWhitelisted: 'Refused: not on the rulebook',
+  NoPermission: 'Refused: wrong role for this call',
+  SignerNotAuthorized: 'Refused: not the owner’s signature',
+  InvalidSignature: 'Refused: invalid signature',
+  InvalidSignatureLength: 'Refused: invalid signature',
+  NotSupported: 'Refused: call not supported',
+  InvalidPayment: 'Refused: payment not allowed',
+  ResourceNotFound: 'Refused: no such request',
+  OnlyCallableByContract: 'Refused: rules change only through governance',
+  COMPLETED: 'Completed',
+  PENDING: 'Waiting on the one-day lock',
+  CANCELLED: 'Cancelled before release',
+  FAILED: 'Recorded as failed; nothing moved',
+  success: 'Succeeded',
+  'documented, not executed': 'Not run, by design',
+  recorded: 'Recorded',
+};
+const plainOf = (r: ProofRow) => { const o = outcome(r.actual); return PLAIN[o] ?? (stateOf(r) === 'refused' ? `Refused: ${o}` : o); };
+
+/** One proof step: mark, id and what happened. The error code, transaction and who/what open under Details. */
 function Step({ r }: { r: ProofRow }) {
   const st = stateOf(r);
   const tx = txOf(r.link);
@@ -47,21 +69,41 @@ function Step({ r }: { r: ProofRow }) {
     <li id={`step-${r.id}`} data-proof-row={r.id} className={`step-row is-${st}`}>
       <span className="sr-mark" aria-hidden>{MARK[st]}</span>
       <code className="sr-id">{r.id}</code>
-      <span className="sr-out" title={r.actual.startsWith('not run') ? NOT_RUN_TIP : undefined}>
-        <span className="sr-only">{st === 'refused' ? 'Refused: ' : st === 'ok' ? 'Passed: ' : 'Note: '}</span>{outcome(r.actual)}
-      </span>
-      {tx ? <a className="sr-tx" href={r.link} target="_blank" rel="noreferrer" title={tx}>{shortTx(tx)} ↗</a> : r.link ? <a className="sr-tx" href={r.link} target="_blank" rel="noreferrer">Basescan ↗</a> : <span className="sr-tx none">no tx</span>}
+      <span className="sr-out" title={r.actual.startsWith('not run') ? NOT_RUN_TIP : undefined}>{plainOf(r)}</span>
       <details className="sr-more">
         <summary>Details<span className="sr-only"> for step {r.id}</span></summary>
         <dl>
+          <dt>Result</dt><dd><code>{shorten(r.actual)}</code></dd>
           <dt>Tried</dt><dd>{shorten(r.what)}</dd>
           <dt>Who</dt><dd>{shorten(r.who)}</dd>
           <dt>Expected</dt><dd>{shorten(r.expected)}</dd>
-          <dt>Actual</dt><dd><code>{shorten(r.actual)}</code></dd>
+          <dt>Transaction</dt><dd>{tx ? <a href={r.link} target="_blank" rel="noreferrer" title={tx}>{shortTx(tx)} ↗</a> : r.link ? <a href={r.link} target="_blank" rel="noreferrer">Basescan ↗</a> : 'none'}</dd>
         </dl>
       </details>
     </li>
   );
+}
+
+/** The summary row: per group, how many steps were refused and how many were not, in that group's words. */
+const CHIP: Record<string, [refused: string, other: string]> = {
+  allowed: ['refused', 'allowed'],
+  refused: ['look-alike refused', 'look-alike'],
+  bypass: ['bypass refused', 'bypass notes'],
+  rules: ['one-key refused', 'rule-change notes'],
+  guardian: ['guardian refused', 'guardian notes'],
+  cancel: ['cancel refused', 'cancel steps'],
+  other: ['setup refused', 'setup and findings'],
+};
+function chipsOf(groups: ProofGroup[]) {
+  return groups.flatMap((g) => {
+    const refused = g.rows.filter((r) => g.id !== 'other' && stateOf(r) === 'refused').length;
+    const rest = g.rows.length - refused;
+    const [rl, ol] = CHIP[g.id] ?? ['refused', g.title.toLowerCase()];
+    return [
+      ...(refused ? [{ id: g.id, n: refused, label: rl, tone: 'bad' }] : []),
+      ...(rest ? [{ id: g.id, n: rest, label: ol, tone: g.id === 'allowed' ? 'ok' : 'info' }] : []),
+    ];
+  });
 }
 
 /** Holds column of the README table → which account each actor has a key on. */
@@ -81,6 +123,12 @@ export default function ProofPage() {
   const head = groups.filter((g) => g.id !== 'other');
   const other = groups.find((g) => g.id === 'other');
   const byId = new Map(groups.flatMap((g) => g.rows).map((r) => [r.id, r]));
+  const ordered = [...head, ...(other ? [other] : [])];
+  const allRows = ordered.flatMap((g) => g.rows);
+  const fromRun = allRows.filter((r) => r.source.startsWith('proof-')).length;
+  const extra = allRows.length - fromRun;
+  const extraRuns = [...new Set(allRows.filter((r) => !r.source.startsWith('proof-')).map((r) => r.source.split('-')[0]!))];
+  const chips = chipsOf(ordered);
   const actors: Actor[] = who.rows.map((r) => {
     const k = keysOf(r[2] ?? '');
     const name = plain(r[0] ?? '').replace(/\s*\(.*\)$/, '');
@@ -93,6 +141,7 @@ export default function ProofPage() {
   return (
     <main id="main" className="wide proof-page">
       <StepPops />
+      <HashOpen />
       <header className="doc-head">
         <div>
           <p className="kicker">Proof · Base Sepolia (84532)</p>
@@ -143,16 +192,20 @@ export default function ProofPage() {
       </section>
 
       <section id="steps" className="fig" aria-labelledby="steps-h">
-        <div className="fig-head"><h2 id="steps-h"><span className="sec-n" aria-hidden>४</span>Every step</h2><p>Each step with its transaction. Open Details for what was tried, by whom.</p></div>
+        <div className="fig-head"><h2 id="steps-h"><span className="sec-n" aria-hidden>४</span>Every step</h2>
+          <p>{allRows.length} rows: the {fromRun} steps of the proof run{extra ? `, plus ${extra} from the ${extraRuns.join(' and ')} runs` : ''}. Open a group to see its steps.</p></div>
+        <ul className="step-chips" aria-label="Steps by result">
+          {chips.map((c) => <li key={`${c.id}-${c.tone}`} className={`is-${c.tone}`}><a href={`#${c.id}`}><b>{c.n}</b> {c.label}</a></li>)}
+        </ul>
         <div className="step-groups">
-          {[...head, ...(other ? [other] : [])].map((g) => (
-            <div key={g.id} id={g.id} className="step-group" role="group" aria-labelledby={`${g.id}-h`}>
-              <div className="step-group-head">
+          {ordered.map((g) => (
+            <details key={g.id} id={g.id} className="step-group">
+              <summary>
                 <h3 id={`${g.id}-h`}>{g.title} <span className="step-count">{g.rows.length}</span></h3>
-                <p>{g.note}</p>
-              </div>
-              <ul className="step-rows">{g.rows.map((r) => <Step key={r.id} r={r} />)}</ul>
-            </div>
+                <span className="sg-note">{g.note}</span>
+              </summary>
+              <ul className="step-rows" aria-labelledby={`${g.id}-h`}>{g.rows.map((r) => <Step key={r.id} r={r} />)}</ul>
+            </details>
           ))}
         </div>
       </section>
