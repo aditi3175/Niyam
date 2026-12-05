@@ -1,5 +1,5 @@
 import { NETWORKS } from '@niyam/config';
-import { ScanForm } from './scan-form';
+import { ScanBox } from './scan-form';
 import { ProvenStrip } from './proven-strip';
 import { GuardDiagram } from './guard-diagram';
 import { CountUp } from './motion';
@@ -14,10 +14,12 @@ export default function Home() {
   ];
   return (
     <main className="home">
-      <ScanForm
-        networks={Object.values(NETWORKS).map((n) => ({ key: n.key, name: n.name, explorer: n.explorer }))}
-        heroArt={<GuardDiagram />}
-        hero={<>
+      <header className="hero">
+        <div className="hero-art">
+          <p className="wordmark" lang="hi" aria-hidden="true">नियम</p>
+          <GuardDiagram />
+        </div>
+        <div className="hero-copy">
           <p className="kicker" data-reveal>niyam (Sanskrit): rule, discipline, a rule kept</p>
           <h1 data-reveal style={{ ['--d' as string]: 1 }}>Rules your account keeps, <em>even when you don&rsquo;t.</em></h1>
           <p className="sub" data-reveal style={{ ['--d' as string]: 2 }}>
@@ -27,8 +29,12 @@ export default function Home() {
           <p className="powered" data-reveal style={{ ['--d' as string]: 2 }}>
             Enforced on-chain by a <a href="https://bloxchain.app/" target="_blank" rel="noreferrer">Bloxchain</a> BasicAccount guard on Base
           </p>
-        </>}
-        afterHero={<>
+          <div data-reveal style={{ ['--d' as string]: 3 }}>
+            <ScanBox networks={Object.values(NETWORKS).map((n) => ({ key: n.key, name: n.name, explorer: n.explorer }))} />
+          </div>
+        </div>
+      </header>
+      <>
           <ul className="stats" aria-label="The proof in numbers">
             {stats.map((s, i) => (
               <li key={s.label} data-reveal style={{ ['--d' as string]: i }}>
@@ -46,8 +52,7 @@ export default function Home() {
               <strong>Base Sepolia (84532)</strong>. No wallet is needed to scan, and nothing is written.
             </p>
           </details>
-        </>}
-      />
+      </>
 
     </main>
   );

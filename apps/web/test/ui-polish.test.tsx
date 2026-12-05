@@ -17,7 +17,7 @@ import { PROOF } from '../app/proof-data';
 import { RulebookView } from '../app/rulebook-view';
 import { ReviewScreen } from '../app/review-screen';
 import { ProvisionFlow } from '../app/provision-flow';
-import { EXAMPLES } from '../app/scan-form';
+import { EXAMPLES } from '../app/scan-data';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -69,8 +69,8 @@ const poisoning = EXAMPLES.find((x) => x.id === 'base-real-lookalike')!;
 test('one नियम wordmark: the home hero holds it, the header keeps the plain name', () => {
   const nav = readFileSync(join(ROOT, 'apps/web/app/nav.tsx'), 'utf8');
   assert.ok(!/[ऀ-ॿ]/.test(nav.replace(/\/\*[\s\S]*?\*\//g, '')), 'no Devanagari in the header');
-  const form = readFileSync(join(ROOT, 'apps/web/app/scan-form.tsx'), 'utf8');
-  assert.equal(form.split('>नियम<').length - 1, 1, 'the wordmark is rendered once, in the hero');
+  const home = readFileSync(join(ROOT, 'apps/web/app/page.tsx'), 'utf8');
+  assert.equal(home.split('>नियम<').length - 1, 1, 'the wordmark is rendered once, in the hero');
   assert.ok(!/<h1>Niyam<\/h1>/.test(readFileSync(join(ROOT, 'apps/web/app/page.tsx'), 'utf8')));
 });
 

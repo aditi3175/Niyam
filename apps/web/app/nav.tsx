@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 export const GITHUB_URL = 'https://github.com/aditi3175/Niyam';
-const LINKS = [['/', 'Scan'], ['/proof', 'Proof'], ['/provision', 'Provision']] as const;
+const LINKS = [['/proof', 'Proof']] as const;
 
 /** The header keeps the plain name; the नियम wordmark lives once, in the home hero. */
 export function Nav() {
