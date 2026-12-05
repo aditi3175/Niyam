@@ -48,7 +48,7 @@ function Drawing({ id, slots, f }: { id: string; slots: Slot[]; f: Frame }) {
 }
 
 /** A caption with its step ids kept whole (never broken at their hyphen). */
-const Cap = ({ text }: { text: string }) => <>{text.split(/(\d[a-z]?(?:-[a-z0-9]+)*)/).map((p, i) => (i % 2 ? <span key={i} className="nobr">{p}</span> : p))}</>;
+const Cap = ({ text }: { text: string }) => <span>{text.split(/(\d[a-z]?(?:-[a-z0-9]+)*)/).map((p, i) => (i % 2 ? <span key={i} className="nobr">{p}</span> : p))}</span>;
 
 const Labels = ({ slots }: { slots: Slot[] }) => (
   <div className="safe-labels" aria-hidden="true">

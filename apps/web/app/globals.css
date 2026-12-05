@@ -1084,3 +1084,51 @@ ul.refused-box li { display: grid; gap: 0.2rem; }
 ul.refused-box details summary { cursor: pointer; font-size: 0.88rem; color: var(--muted); }
 .pc-t, .pc-s { grid-column: 2; min-width: 0; }
 @media (max-width: 47.99rem) { .pstep-line { padding-left: 0; } }
+
+/* one measure for home, How it works and /provision: use the space beside the sidebar */
+.shell-content > main.home, .shell-content > main.hiw, .shell-content > main.prov-page { max-width: 78rem; }
+.home .sub, .home .powered, .hiw-scope, .hiw-fig figcaption { max-width: 46rem; }
+
+/* ── motion: every page moves a little; all of it is off with reduced motion ──────────────── */
+@keyframes settle { from { opacity: 0.35; transform: translateY(14px); } }
+@keyframes draw { from { stroke-dashoffset: 90; } }
+@keyframes dash-x { to { background-position: 20px 0; } }
+@keyframes dash-y { to { background-position: 0 20px; } }
+@keyframes breathe { 50% { transform: scale(1.05); filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--accent) 35%, transparent)); } }
+@keyframes x-pop { 0% { transform: scale(0.4); } 60% { transform: scale(1.35); } 100% { transform: none; } }
+@keyframes nudge { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+@keyframes cur-glow { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 10%, transparent); } }
+@keyframes open-down { from { opacity: 0; transform: translateY(-6px); } }
+.motion [data-reveal].settle { animation: settle 0.55s cubic-bezier(0.2, 0.7, 0.3, 1) both; animation-delay: calc(min(var(--d, 0), 3) * 50ms); }
+.motion details[open] > :not(summary):not(.pop) { animation: open-down 0.3s ease-out; }
+/* hover: things you can use respond */
+.pv, .pc, .acct-box, .hiw-out li, .step-chips a, .hiw-chips li, .lookalike, details.step-group > summary { transition: opacity 0.4s ease-out, transform 0.3s ease-out, box-shadow 0.2s, border-color 0.2s, background 0.2s; }
+.pv:hover { transform: translateY(-4px); box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--fg) 45%, transparent); }
+.hiw-out li:hover { transform: translateX(4px); }
+.step-chips a:hover, .hiw-chips li:hover { transform: translateY(-2px); }
+details.step-group > summary:hover { background: color-mix(in srgb, var(--panel) 70%, transparent); }
+button, .btn { transition: transform 0.15s, background 0.2s, box-shadow 0.2s, border-color 0.2s; }
+button:hover:not(:disabled), .btn:hover { transform: translateY(-1px); }
+button:active:not(:disabled), .btn:active { transform: translateY(1px); }
+/* home: the proven row draws its line and icons */
+.motion .pv-row::before { transform: scaleX(0); transform-origin: left; transition: transform 0.9s cubic-bezier(0.3, 0.7, 0.3, 1) 0.25s; }
+.motion .pv-row.in::before { transform: none; }
+.pv-icon circle, .pv-icon path, .pv-icon rect { stroke-dasharray: 90; }
+.motion .pv.in .pv-icon circle { animation: draw 0.8s ease-out 0.1s both; }
+.motion .pv.in .pv-icon path, .motion .pv.in .pv-icon rect { animation: draw 0.6s ease-out 0.55s both; }
+.motion .pv.bad.in .pv-word { animation: nudge 0.5s ease-in-out 0.9s; }
+/* how it works: flowing arrows, a breathing guard, rows that slide in */
+.motion .hiw-arrow, .motion .pc + .pc::before { background: repeating-linear-gradient(90deg, var(--faint) 0 6px, transparent 6px 10px); background-size: 20px 2px; animation: dash-x 0.9s linear infinite; border-top-color: transparent; }
+.motion .pc + .pc::before { height: 2px; top: calc(50% - 1px); }
+.motion .hiw-shield { animation: breathe 2.8s ease-in-out infinite; }
+.motion .hiw-out li[data-reveal]:not(.in) { transform: translateX(-14px); }
+.motion .hiw-out li.bad.in .hiw-mark { display: inline-block; animation: x-pop 0.5s ease-out 0.45s both; }
+.motion .hiw-out li.bad.in { animation: nudge 0.5s ease-in-out 0.8s; }
+/* provision: the current step breathes */
+.motion .pc.is-current { animation: cur-glow 2.4s ease-in-out infinite; }
+@media (max-width: 47.99rem) {
+  .motion .pv-row::before { transform: scaleY(0); transform-origin: top; }
+  .motion .pv-row.in::before { transform: none; }
+  .motion .hiw-arrow, .motion .pc + .pc::before { background: repeating-linear-gradient(180deg, var(--faint) 0 6px, transparent 6px 10px); background-size: 2px 20px; animation-name: dash-y; }
+  .motion .pc + .pc::before { width: 2px; height: 1.4rem; top: -1.4rem; border-left-color: transparent; }
+}

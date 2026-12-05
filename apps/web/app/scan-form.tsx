@@ -106,6 +106,15 @@ export function ScanErrorBox({ error, onRetry }: { error: ScanError; onRetry?: (
   );
 }
 
+/** True once per document: it was loaded by a reload of the URL now in the address bar. */
+let reloadSeen = false;
+function reloadedHere(): boolean {
+  if (reloadSeen) return false;
+  reloadSeen = true;
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  return nav?.type === 'reload' && new URL(nav.name).href === window.location.href;
+}
+
 /**
  * The scan, the rulebook and the review. With `provision`, the provisioning flow follows the review (/provision);
  * otherwise the review ends with a link there carrying the same address or example.
@@ -182,6 +191,15 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
   // Back to what the address bar says after a reload or from a shared link: ?example= opens it, ?address= scans it again.
   // Read in the browser, so both pages stay statically served (/provision's server already passes ?example= in).
   useEffect(() => {
+    // Landing page only: a reload starts over (no result, top of the page). Only when this document was reloaded at
+    // this very URL, so a link into /?example= from another page still opens the result.
+    if (!provision && reloadedHere()) {
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+      window.history.scrollRestoration = 'manual';
+      window.scrollTo(0, 0);
+      if (document.readyState !== 'complete') window.addEventListener('load', () => window.scrollTo(0, 0), { once: true });
+      return;
+    }
     if (first) return;
     const q = new URLSearchParams(window.location.search);
     const x = EXAMPLES.find((e) => e.id === q.get('example'));
