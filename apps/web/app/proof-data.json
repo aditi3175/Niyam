@@ -596,5 +596,46 @@
    },
    "source": "provision-84532-2026-12-04T15-05-04-158Z.json"
   }
- ]
+ ],
+ "provisionGas": {
+  "source": "provision-84532-2026-12-04T15-05-04-158Z.json",
+  "mints": [
+   {
+    "what": "Mint Vault",
+    "gas": 16152485,
+    "link": "https://sepolia.basescan.org/tx/0x4ab3a43c93e9e9239caab94d8e871d84bdb2bb67e20c85471838408b716671e9"
+   },
+   {
+    "what": "Mint Spend",
+    "gas": 16152485,
+    "link": "https://sepolia.basescan.org/tx/0x503a21b444758a6211ee7aa0b66ffcb3a906d28aa5e45d511486039bbb61a0b5"
+   }
+  ],
+  "batches": [
+   {
+    "what": "Vault",
+    "gas": 1260909,
+    "link": "https://sepolia.basescan.org/tx/0x5b9e8120587d187c51e4a424cbbc6eca39643999c8b460be24de4368c3c671b7"
+   },
+   {
+    "what": "Vault",
+    "gas": 832504,
+    "link": "https://sepolia.basescan.org/tx/0xc9b5b680a3aa24059509768ddafddc77a130255a0a1eff01e03899e9d7550aed"
+   },
+   {
+    "what": "Spend",
+    "gas": 1769696,
+    "link": "https://sepolia.basescan.org/tx/0x6658bdc03095ae0cc1df0e2389e7704c27eb251bdf0abbd94c6332958bfdd13b"
+   },
+   {
+    "what": "Spend",
+    "gas": 1216205,
+    "link": "https://sepolia.basescan.org/tx/0xc9a2cde46d923bee7257f72df09a1dc638b99df2627978e4fc2c9e64e8e9bc6b"
+   }
+  ],
+  "payees": {
+   "vault": 1,
+   "spend": 4
+  }
+ }
 }

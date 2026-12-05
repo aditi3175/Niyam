@@ -92,6 +92,18 @@ const hero = {
   rules: { title: 'No single key can change the rules', result: `${ruleTries.filter((r) => r.ok && /^reverted/.test(r.actual)).length} of ${ruleTries.length} one-key attempts reverted: owner alone, broadcaster alone, guardian`, link: '/proof#rules' },
 };
 
+// ── provisioning gas, measured: what minting one account cost, and the rule batches the broadcasters submitted ──
+type ProvStep = { id: string; title: string; gasUsed?: string; link?: string };
+const provSteps: ProvStep[] = prov.steps;
+const gasOf = (id: string) => provSteps.filter((s) => s.id === id && s.gasUsed).map((s) => ({ what: s.title.split(':')[0]!, gas: Number(s.gasUsed), link: s.link }));
+const provisionGas = {
+  source: provFile,
+  mints: gasOf('2-mint'),
+  batches: gasOf('3-batch'),
+  payees: { vault: prov.vault.payees.length, spend: prov.spend.payees.length },
+};
+if (provisionGas.mints.length !== 2) throw new Error('provisioning evidence: expected two mints');
+
 const data = {
   sources: [proofFile, provFile, ...cancelFiles, ...clockFiles, 'README.md#who-holds-what'],
   run: { at: proof.startedAt, packages: proof.packages, network: proof.network, steps: steps.length, failed: steps.filter((s) => s.verdict === 'FAIL').length },
@@ -105,6 +117,7 @@ const data = {
   hero,
   groups,
   clocks,
+  provisionGas,
 };
 const text = JSON.stringify(data, null, 1) + '\n';
 

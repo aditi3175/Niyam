@@ -18,7 +18,9 @@ export interface ProofData {
   hero: { allowed: HeroCard; refused: HeroCard; rules: HeroCard };
   groups: ProofGroup[];
   clocks: Clock[];
+  provisionGas: { source: string; mints: GasStep[]; batches: GasStep[]; payees: { vault: number; spend: number } };
 }
+export type GasStep = { what: string; gas: number; link?: string };
 
 export const PROOF = raw as unknown as ProofData;
 

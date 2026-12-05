@@ -263,6 +263,7 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
             <div className="prov-split-read">
               <ResultSummary rb={result} explorer={net.explorer} />
               {fullRulebook}
+              <p className="notice small" data-untick="">Before signing: untick any Vault payee, and tick only the held-back payees and apps you want. Proposed payees always go to Spend.</p>
               <ReviewScreen key={`${result.subject}:${result.tipBlock}`} rb={result} explorer={net.explorer} onChange={setChoice} remember={`${result.network}:${result.subject}:${result.tipBlock}`} />
             </div>
             <div className="prov-split-mint">
