@@ -266,7 +266,7 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
       {hero ? <p className="readonly" data-readonly="">Read-only · no wallet · no signing</p> : null}
 
       <div className="examples" aria-label="Pre-scanned examples">
-        <p className="muted small">{provision ? 'Or open a pre-scanned example:' : 'No address handy? Try a pre-scanned one, it loads instantly:'}</p>
+        <p className="muted small">{provision ? 'Or open a pre-scanned example:' : 'No address handy? Open a pre-scanned example:'}</p>
         {chips}
       </div>
     </>

@@ -1078,3 +1078,4 @@ a[href*="basescan.org"][target="_blank"]:not(.ext)::after { content: "\00a0↗";
   .pstep-body .error-box { animation: nudge 0.45s ease-in-out; }
 }
 .addr-row a.addr::after { content: none; } /* a full address breaks anywhere: its arrow would sit alone on a line; the card has its own tx ↗ and Copy */
+.home .stats-runs { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.88rem; }

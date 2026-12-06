@@ -46,7 +46,7 @@ export function ProvenStrip() {
         </li>
       </ol>
       <p className="home-agent"><Link href="/proof#agent">Your agent can ask. Only you can pay. →</Link></p>
-      <p className="pv-all"><Link href="/proof#steps">All {PROOF.run.steps} steps →</Link></p>
+      <p className="pv-all"><Link href="/proof#steps">Every step →</Link></p>
     </section>
   );
 }

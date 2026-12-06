@@ -88,7 +88,7 @@ export function RulebookView({ rb, explorer, cache, shownAbove = [] }: { rb: Rul
             {r.planted?.map((x) => (
               <p key={x.address} className="planted">A look-alike of this address, <Addr a={x.address} explorer={explorer} />, was planted in your history on {day(x.firstSeen)}, tx <Txs hashes={[x.tx]} explorer={explorer} />. It is excluded.</p>
             ))}
-            {mostlyTokens(r) ? <p className="scope-note">Whitelisted for ETH payments via Niyam. Token payments to this address are not enforced.</p> : null}
+            {mostlyTokens(r) ? <p className="scope-note">On the rulebook for ETH payments via Niyam. Token payments to this address are not enforced.</p> : null}
           </>} />
       </Section>
 
@@ -219,8 +219,8 @@ export function LookalikeCards({ hazards, payees, explorer }: { hazards: Hazard[
                   <div className="addr-row"><a href={`${explorer}/address/${a}`} target="_blank" rel="noreferrer" className="addr" title={a}><AddrDiff a={a} other={other} /></a> <CopyAddr a={a} /></div>
                   <p className="meta">
                     first appeared {day(firstSeen)}
-                    {firstTx && !firstTx.startsWith('0xdead') ? <> · <a href={`${explorer}/tx/${firstTx}`} target="_blank" rel="noreferrer">tx <code>{firstTx.slice(0, 10)}</code></a></> : null}
                     {sd?.payments ? <> · {eth(sd.paidWei)} paid</> : null}
+                    {firstTx && !firstTx.startsWith('0xdead') ? <> · first tx: <a className="ext" href={`${explorer}/tx/${firstTx}`} target="_blank" rel="noreferrer" title={firstTx}>Basescan ↗</a></> : null}
                   </p>
                 </div>
               );

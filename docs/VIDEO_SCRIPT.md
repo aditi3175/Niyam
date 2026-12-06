@@ -153,7 +153,7 @@ Open the look-alike row on Basescan: **TargetNotWhitelisted**. (ENFORCEMENT_FIND
 - Do **not** say rule changes wait a day. They don't; they need two keys.
 - Do **not** say an AI or a model judges or writes rules. The rulebook is computed; no model is used.
 - Do **not** mention a watcher or verdicts. It was cut.
-- Do **not** call Niyam a relayer or say an agent broadcasts. The Spend relayer is the user's own process; the Vault
+- Do **not** call Niyam a relayer or say an agent broadcasts. The Spend broadcaster is the user's own process; the Vault
   broadcaster is a person. Niyam holds no key.
 - Do **not** say "Base" for the accounts without "Sepolia". The scan reads Base mainnet; the accounts are on Base Sepolia.
 - Do **not** show a `FAILED` record as a refusal. A refusal is a reverted transaction.

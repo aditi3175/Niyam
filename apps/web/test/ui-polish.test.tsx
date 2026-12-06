@@ -40,7 +40,7 @@ test('the home strip is three connected tiles from the evidence: paid, refused, 
   const n = PROOF.hero.rules.result.match(/(\d+) of (\d+)/)!;
   assert.ok(t.includes(`(${n[1]} of ${n[2]} refused)`), 'the one-key count comes from the evidence');
   assert.match(html, /href="\/proof#keys"/);
-  assert.ok(t.includes(`All ${PROOF.run.steps} steps`));
+  assert.ok(t.includes('Every step →'));
   assert.doesNotMatch(t, /TargetNotWhitelisted|record COMPLETED|NoPermission/, 'no error codes or record lines on home');
   const pair = [...html.matchAll(/<code class="pv-addr" title="(0x[0-9a-fA-F]{40})">([\s\S]*?)<\/code>/g)];
   assert.deepEqual(pair.map((m) => m[1]), [PROOF.proofAccount.payee, PROOF.proofAccount.lookalike]);
@@ -174,9 +174,11 @@ test('/proof steps: summary chips add up to the header, groups start closed, eve
   const sum = (tone?: string) => chips.filter((c) => !tone || c[1] === tone).reduce((n, c) => n + Number(c[3]), 0);
   const rows = PROOF.groups.flatMap((g) => g.rows);
   assert.equal(sum(), rows.length, 'chips cover every row');
-  assert.equal(sum('bad'), REFUSED_ATTEMPTS, 'refused chips add up to the header’s refused count');
-  assert.equal(rows.filter((r) => r.source.startsWith('proof-')).length, PROOF.run.steps, 'the proof-run rows are the header’s steps');
-  assert.ok(text(html).includes(`${PROOF.run.steps} steps on-chain`));
+  const proofRun = PROOF.runs.find((r) => r.id === 'proof')!;
+  assert.equal(sum('bad'), REFUSED_ATTEMPTS, 'refused chips add up to the proof run’s refusals');
+  assert.equal(REFUSED_ATTEMPTS, proofRun.refused);
+  assert.equal(rows.filter((r) => r.source.startsWith('proof-')).length, proofRun.steps, 'the proof-run rows are that run’s steps');
+  assert.ok(text(html).includes(`${PROOF.totals.steps} steps on-chain`), 'the headline counts every run');
   for (const r of rows) assert.ok(html.includes(`id="step-${r.id}"`), `anchor step-${r.id}`);
   assert.match(text(html), /Refused: not on the rulebook/);
   const row3b = html.match(/<li id="step-3b"[\s\S]*?<\/li>/)![0];

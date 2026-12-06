@@ -185,7 +185,7 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
                 <button type="button" onClick={() => readBack(k)} disabled={!!busy || !owner || !acct[k].signed}>Read back {k === 'vault' ? 'Vault' : 'Spend'}</button>
                 {why(!acct[k].signed ? `Sign the ${name(k)} batches first.` : !owner && 'Connect the owner wallet first.')}
                 {acct[k].audit ? (acct[k].audit!.ok
-                  ? <p className="ok">Protected: the whitelist matches what you signed and no role holds native transfer, transfer, transferFrom or approve.</p>
+                  ? <p className="ok">Protected: the rulebook matches what you signed and no role holds native transfer, transfer, transferFrom or approve.</p>
                   : <div className="error-box" role="alert"><p><strong>Not protected yet.</strong> {acct[k].audit!.notes.join(' · ')}</p></div>) : null}
               </div>
             ))}

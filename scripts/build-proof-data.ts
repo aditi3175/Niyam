@@ -77,7 +77,7 @@ const groups = [
   { id: 'allowed', title: 'Allowed', note: 'A listed payee, an owner signature: the payment goes through.', rows: allowed },
   { id: 'refused', title: 'Refused: the look-alike', note: 'Same owner, valid signature, one character off. The account reverts.', rows: [fromStep(step('3b'))] },
   { id: 'bypass', title: 'Bypass attempts: all refused', note: 'Every other route for ETH to leave the account.', rows: bypass },
-  { id: 'rules', title: 'Who can change the rules', note: 'One key acting alone tries to add the look-alike to the whitelist.', rows: rules },
+  { id: 'rules', title: 'Who can change the rules', note: 'One key acting alone tries to add the look-alike to the rulebook.', rows: rules },
   { id: 'guardian', title: 'Guardian', note: 'The guardian can recover the account, never spend from it.', rows: guardian },
   { id: 'cancel', title: 'Cancelled before release', note: 'Review before settle: a time-locked Vault payment is cancelled before release.', rows: cancel },
   { id: 'other', title: 'Setup and other findings', note: 'Mint, funding, batches, read-backs, and the contract-payee finding (outer tx succeeds, record FAILED, nothing moves).', rows: other },
@@ -115,8 +115,22 @@ const hero = {
   rules: { title: 'No single key can change the rules', result: `${ruleTries.filter((r) => r.ok && /^reverted/.test(r.actual)).length} of ${ruleTries.length} one-key attempts reverted: owner alone, broadcaster alone, guardian`, link: '/proof#rules' },
 };
 
+// ── every recorded on-chain run, and the totals the home stats and the /proof headline show ──────────────────
+// A refusal is a step that passed because the account reverted it: in the proof run, every group but the setup
+// notes (the same rule as the /proof step chips); in the agent proof, its PASS steps that reverted.
+const reverted = (actual: string) => /^reverted/.test(actual);
+const runs = [
+  { id: 'proof', name: 'the proof run', at: proof.startedAt as string, file: proofFile, steps: steps.length, failed: steps.filter((s) => s.verdict === 'FAIL').length,
+    refused: groups.filter((g) => g.id !== 'other').flatMap((g) => g.rows).filter((r) => r.source === proofFile && r.ok && reverted(r.actual)).length },
+  { id: 'agent', name: 'the run with your agent', at: agentRun.startedAt as string, file: agentFile, steps: agentRun.steps.length, failed: agentRun.steps.filter((s: Step) => s.verdict === 'FAIL').length,
+    refused: agentRun.steps.filter((s: Step) => s.verdict === 'PASS' && reverted(s.actual)).length },
+];
+const totals = { runs: runs.length, steps: runs.reduce((n, r) => n + r.steps, 0), failed: runs.reduce((n, r) => n + r.failed, 0), refused: runs.reduce((n, r) => n + r.refused, 0) };
+
 const data = {
   sources: [proofFile, provFile, ...cancelFiles, ...clockFiles, agentFile, ...(agentApproveFile ? [agentApproveFile] : []), 'README.md#who-holds-what', `docs/survey/${surveyFile}`],
+  runs,
+  totals,
   run: { at: proof.startedAt, packages: proof.packages, network: proof.network, steps: steps.length, failed: steps.filter((s) => s.verdict === 'FAIL').length },
   proofAccount: { address: proof.addresses.account, link: proof.addresses.accountLink, roles: { OWNER: proof.addresses.OWNER, BROADCASTER: proof.addresses.BROADCASTER, GUARDIAN: proof.addresses.GUARDIAN }, payee: proof.addresses.payee, lookalike: proof.addresses.lookalike },
   accounts: {

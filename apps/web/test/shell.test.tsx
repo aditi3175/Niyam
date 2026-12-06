@@ -10,7 +10,7 @@ import { basename, dirname, join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Home from '../app/page';
 import { metadata as notFoundMeta } from '../app/not-found';
-import { PROOF, REFUSED_ATTEMPTS } from '../app/proof-data';
+import { PROOF, RUNS_LINE } from '../app/proof-data';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..', 'app');
 const tsx = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? tsx(p) : p.endsWith('.tsx') ? [p] : []; });
@@ -28,11 +28,28 @@ test('shell classes are prefixed and used only by the shell', () => {
   assert.ok(!/(^|[\s,}])\.(side|shell|content|skip)(?![\w-])/m.test(shellCss), 'no unprefixed shell selector');
 });
 
-test('home stats come from proof-data and say "attempts refused", like /proof', () => {
+test('home stats and the /proof headline: totals across every recorded run, and the runs named', async () => {
+  // the totals are the sums of the recorded runs, and each run's own counts come from its evidence file
+  assert.ok(PROOF.runs.length >= 2, 'the proof run and the agent proof');
+  const sum = (k: 'steps' | 'failed' | 'refused') => PROOF.runs.reduce((n, r) => n + r[k], 0);
+  assert.deepEqual(PROOF.totals, { runs: PROOF.runs.length, steps: sum('steps'), failed: sum('failed'), refused: sum('refused') });
+  const root = join(APP, '..', '..', '..');
+  for (const r of PROOF.runs) {
+    const ev = JSON.parse(readFileSync(join(root, 'docs', 'onchain', r.file), 'utf8'));
+    assert.equal(r.steps, ev.steps.length, `${r.id}: steps`);
+    assert.equal(r.failed, ev.steps.filter((s: { verdict: string }) => s.verdict === 'FAIL').length, `${r.id}: failed`);
+  }
   const html = renderToStaticMarkup(<Home />);
   assert.match(html, /attempts refused/);
   assert.ok(!/attacks refused/.test(html));
-  for (const n of [PROOF.run.steps, PROOF.run.failed, REFUSED_ATTEMPTS]) assert.ok(html.includes(`>${n}<`), `stat ${n}`);
+  for (const n of [PROOF.totals.steps, PROOF.totals.failed, PROOF.totals.refused]) assert.ok(html.includes(`>${n}<`), `stat ${n}`);
+  const t = text(html);
+  assert.ok(t.includes(`Across ${PROOF.totals.runs} on-chain runs on Base Sepolia: ${RUNS_LINE}.`), 'home names the runs');
+  for (const r of PROOF.runs) assert.ok(RUNS_LINE.includes(`${r.name} (${r.at.slice(0, 10)})`));
+  const { default: ProofPage } = await import('../app/proof/page');
+  const p = text(renderToStaticMarkup(<ProofPage />));
+  assert.ok(p.includes(`${PROOF.totals.steps} steps on-chain. ${PROOF.totals.failed} failed.`));
+  assert.ok(p.includes(`${PROOF.totals.refused} attempts refused by the account itself, across ${PROOF.totals.runs} runs: ${RUNS_LINE}.`), '/proof names both runs');
 });
 
 test('the 404 page is titled "Not found" (rendered as "Not found · Niyam" by the layout template)', () => {

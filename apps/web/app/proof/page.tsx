@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { pageMeta } from '../page-meta';
 import type { ReactNode } from 'react';
-import { PROOF, REFUSED_ATTEMPTS, type ProofGroup, type ProofRow } from '../proof-data';
+import { PROOF, RUNS_LINE, type ProofGroup, type ProofRow } from '../proof-data';
 import { short, shorten, utc, ist } from '../format';
 import { ClockStatus, ClockTimeline } from './clock-status';
 import { Fortress, KeyMap, outcome, type Actor } from './diagrams';
@@ -191,11 +191,11 @@ export default function ProofPage() {
       <header className="doc-head">
         <div>
           <p className="kicker">Proof · Base Sepolia (84532)</p>
-          <h1>{run.steps} steps on-chain. <em>{run.failed} failed.</em></h1>
-          <p className="sub">{REFUSED_ATTEMPTS} attempts refused by the account itself. Follow each one to where it ended.</p>
+          <h1>{PROOF.totals.steps} steps on-chain. <em>{PROOF.totals.failed} failed.</em></h1>
+          <p className="sub">{PROOF.totals.refused} attempts refused by the account itself, across {PROOF.totals.runs} runs: {RUNS_LINE}. Follow each one to where it ended.</p>
         </div>
         <dl className="facts">
-          <dt>Run</dt><dd>{run.at.slice(0, 16).replace('T', ' ')} UTC</dd>
+          <dt>Runs</dt><dd>{PROOF.runs.map((r, i) => <span key={r.id}>{i ? ' · ' : ''}{r.at.slice(0, 16).replace('T', ' ')} UTC ({r.name.replace(/^the /, '')})</span>)}</dd>
           <dt>Contracts</dt><dd><code>@bloxchain/contracts {run.packages.contracts}</code></dd>
           <dt>Accounts</dt>
           <dd>

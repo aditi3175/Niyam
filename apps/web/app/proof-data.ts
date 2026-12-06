@@ -8,7 +8,12 @@ export type Clock = {
   approval: { status: string; link: string; by: string; at: string } | null;
 };
 export type HeroCard = { title: string; result: string; link: string; sender?: string };
+/** One recorded on-chain run (docs/onchain): its own steps, failures and refusals. */
+export type Run = { id: string; name: string; at: string; file: string; steps: number; failed: number; refused: number };
 export interface ProofData {
+  /** Every recorded run, oldest first; `totals` adds them up. Home and the /proof headline show the totals. */
+  runs: Run[];
+  totals: { runs: number; steps: number; failed: number; refused: number };
   sources: string[];
   run: { at: string; packages: { sdk: string; contracts: string }; network: { key: string; chainId: number; explorer: string }; steps: number; failed: number };
   proofAccount: { address: string; link: string; roles: Record<string, string>; payee: string; lookalike: string };
@@ -30,6 +35,12 @@ export interface ProofData {
 }
 
 export const PROOF = raw as unknown as ProofData;
+
+/** "the proof run (2026-12-04) and the agent proof (2026-12-06)": every recorded run, by name and UTC date. */
+export const RUNS_LINE = (() => {
+  const parts = PROOF.runs.map((r) => `${r.name} (${r.at.slice(0, 10)})`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? '';
+})();
 
 /** Attempts the account itself refused (a revert), across every group but setup. Home and /proof both show this. */
 export const REFUSED_ATTEMPTS = PROOF.groups

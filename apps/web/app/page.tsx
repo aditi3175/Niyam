@@ -1,15 +1,16 @@
 import { NETWORKS } from '@niyam/config';
 import { ScanForm } from './scan-form';
 import { ProvenStrip } from './proven-strip';
-import { PROOF, REFUSED_ATTEMPTS } from './proof-data';
+import { PROOF, RUNS_LINE } from './proof-data';
 import { PairBlock } from './pair-block';
 import { GITHUB_URL } from './links';
 
 export default function Home() {
   const stats = [
-    { n: PROOF.run.steps, label: 'steps on-chain' },
-    { n: PROOF.run.failed, label: 'failed' },
-    { n: REFUSED_ATTEMPTS, label: 'attempts refused', hot: true },
+    // totals across every recorded on-chain run (proof-data.totals), named in the line under the stats
+    { n: PROOF.totals.steps, label: 'steps on-chain' },
+    { n: PROOF.totals.failed, label: 'failed' },
+    { n: PROOF.totals.refused, label: 'attempts refused', hot: true },
     { n: 0, label: 'keys held by Niyam' },
   ];
   return (
@@ -30,6 +31,7 @@ export default function Home() {
               </li>
             ))}
           </ul>
+          <p className="stats-runs">Across {PROOF.totals.runs} on-chain runs on Base Sepolia: {RUNS_LINE}.</p>
           <p className="powered">
             Enforced on-chain by a <a href="https://bloxchain.app/" target="_blank" rel="noreferrer">Bloxchain</a> account on Base Sepolia.
           </p>

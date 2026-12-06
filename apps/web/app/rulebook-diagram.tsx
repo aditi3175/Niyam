@@ -74,7 +74,7 @@ export function RulebookDiagram({ rb }: { rb: Rulebook }) {
         ))}
       </ul>
       <figcaption>
-        <span className="k"><i className="s-ok">✓</i> allowed</span><span className="k"><i className="s-tick">☐</i> only if you tick it</span><span className="k"><i className="s-bad">✕</i> refused on-chain</span><span className="k"><i className="s-held">–</i> left out</span>
+        <span className="k"><i className="s-ok">✓</i> allowed</span><span className="k"><i className="s-tick">☐</i> only if you tick it</span><span className="k"><i className="s-bad">✕</i> refused on-chain</span>{lanes.some((l) => l.kind === 'held') ? <span className="k"><i className="s-held">–</i> left out</span> : null}
       </figcaption>
     </figure>
   );

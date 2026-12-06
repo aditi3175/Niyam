@@ -9,6 +9,32 @@
   "README.md#who-holds-what",
   "docs/survey/poisoning-2026-12-04.json"
  ],
+ "runs": [
+  {
+   "id": "proof",
+   "name": "the proof run",
+   "at": "2026-12-04T13:06:50.875Z",
+   "file": "proof-84532-2026-12-04T13-06-50-875Z.json",
+   "steps": 37,
+   "failed": 0,
+   "refused": 24
+  },
+  {
+   "id": "agent",
+   "name": "the run with your agent",
+   "at": "2026-12-06T00:13:55.264Z",
+   "file": "agent-proof-84532-2026-12-06T00-13-55-264Z.json",
+   "steps": 17,
+   "failed": 0,
+   "refused": 6
+  }
+ ],
+ "totals": {
+  "runs": 2,
+  "steps": 54,
+  "failed": 0,
+  "refused": 30
+ },
  "run": {
   "at": "2026-12-04T13:06:50.875Z",
   "packages": {
@@ -96,7 +122,7 @@
     "software",
     "**no key, no role, no funds**",
     "reads history, proposes the rulebook, renders the review",
-    "anything on-chain. Niyam never runs a relayer or holds a broadcaster key (ARCHITECTURE §8 invariant 1)"
+    "anything on-chain. Niyam never runs a broadcaster or holds a broadcaster key (ARCHITECTURE §8 invariant 1)"
    ]
   ],
   "note": "The **Vault broadcaster stays human.** Only the Spend broadcaster is automated, and it is the user's own process, not Niyam's. This follows the sponsor's guidance against an agent holding the Broadcaster role to skip review: the Vault is where review happens, and no agent holds the Broadcaster role there; an agent may at most request a payment ([ENFORCEMENT_FINDINGS §10](docs/ENFORCEMENT_FINDINGS.md#10-a-governed-agent-can-request-cannot-pay)). "
@@ -324,7 +350,7 @@
   {
    "id": "rules",
    "title": "Who can change the rules",
-   "note": "One key acting alone tries to add the look-alike to the whitelist.",
+   "note": "One key acting alone tries to add the look-alike to the rulebook.",
    "rows": [
     {
      "id": "3g",
