@@ -951,7 +951,7 @@ ul.refused-box details summary { cursor: pointer; font-size: 0.88rem; color: var
 .home .sub, .home .powered, .hiw-scope, .hiw-fig figcaption { max-width: 46rem; }
 
 /* ── motion: every page moves a little; all of it is off with reduced motion ──────────────── */
-@keyframes settle { from { opacity: 0.35; transform: translateY(14px); } }
+@keyframes settle { from { transform: translateY(12px); } } /* move only: whatever is in view at load is never faded */
 @keyframes draw { from { stroke-dashoffset: 90; } }
 @keyframes dash-x { to { background-position: 20px 0; } }
 @keyframes dash-y { to { background-position: 0 20px; } }
@@ -1039,3 +1039,41 @@ a[href*="basescan.org"][target="_blank"]:not(.ext)::after { content: "\00a0↗";
 .hero .scan button.is-secondary { background: transparent; color: var(--accent); border-color: var(--accent); }
 .hero .scan button.is-secondary:hover:not(:disabled) { background: var(--panel-2); border-color: var(--accent-hover); color: var(--accent-hover); }
 .home .trust { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.95rem; }
+
+/* ── Motion, product pass. Above the fold nothing is hidden or faded: every entrance here only moves (transform),
+   in plain CSS from the first paint, before any JavaScript, so the first view is readable at once. Fading reveals
+   are only for content below the fold (motion.tsx). Nothing moves under prefers-reduced-motion. ── */
+@keyframes enter-up { from { transform: translateY(14px); } }
+@keyframes enter-left { from { transform: translateX(-12px); } }
+@keyframes open-down { from { transform: translateY(-8px); } }
+@keyframes mark-pop { 0% { transform: scale(0.5); } 60% { transform: scale(1.2); } 100% { transform: none; } }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 30%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* home and /provision: the first view rises into place, line by line */
+  .hero > *, .prov-page .page-hero > * { animation: enter-up 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) backwards; }
+  .hero > :nth-child(2), .prov-page .page-hero > :nth-child(2) { animation-delay: 70ms; }
+  .hero > :nth-child(3), .prov-page .page-hero > :nth-child(3) { animation-delay: 140ms; }
+  .hero > :nth-child(4) { animation-delay: 210ms; }
+  .hero > :nth-child(n + 5) { animation-delay: 280ms; }
+  /* the kept / refused pair slides in after the headline; the ✕ lands last */
+  .pair-block p { animation: enter-left 0.55s cubic-bezier(0.2, 0.7, 0.3, 1) backwards; }
+  .pair-block .kept { animation-delay: 320ms; }
+  .pair-block .refused { animation-delay: 440ms; }
+  .pair-block .pb-mark { display: inline-block; }
+  .pair-block .refused .pb-mark { animation: mark-pop 0.45s ease-out 0.75s backwards; }
+  /* a scan result: its parts follow one another */
+  .result-anchor > * { animation: enter-up 0.45s ease-out backwards; }
+  .result-anchor > :nth-child(2) { animation-delay: 60ms; }
+  .result-anchor > :nth-child(n + 3) { animation-delay: 120ms; }
+  /* buttons lift a little under the pointer */
+  button.primary, .btn.primary, .hero .scan button { transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s, filter 0.15s; }
+  button.primary:hover:not(:disabled), .btn.primary:hover, .hero .scan button:hover:not(:disabled) {
+    transform: translateY(-1px); box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 22%, transparent); }
+  /* /provision steps: an opening step unfolds, the current one breathes, a finished one ticks */
+  .pstep details[open] > .pstep-body { animation: open-down 0.35s ease-out; }
+  .pstep.is-current .pstep-n { animation: ring 2.2s ease-out infinite; }
+  .pstep.is-done .pstep-n { animation: mark-pop 0.45s ease-out; }
+  .owner-line, .prov-sign > p, .pstep-body .ok, .roles-form .warn li { animation: enter-left 0.35s ease-out backwards; }
+  .pstep-body .error-box { animation: nudge 0.45s ease-in-out; }
+}

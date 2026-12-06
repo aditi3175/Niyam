@@ -5,7 +5,10 @@ import Link from 'next/link';
 import type { Rulebook } from '@niyam/author';
 import { RulebookView } from './rulebook-view';
 import { ReviewScreen, type ReviewChoice } from './review-screen';
-import { ProvisionFlow } from './provision-flow';
+import dynamic from 'next/dynamic';
+// The wallet, mint and signing code (viem, the Bloxchain SDK) loads only once the review is confirmed on /provision:
+// it renders after a choice exists, in the browser only, so no other page downloads it.
+const ProvisionFlow = dynamic(() => import('./provision-flow').then((m) => m.ProvisionFlow), { ssr: false, loading: () => <p className="muted small">Loading the wallet steps…</p> });
 import { ProvStep, ProvChart, statesOf } from './prov-step';
 import { appsLine } from './counts';
 import { kept } from './format';

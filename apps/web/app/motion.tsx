@@ -8,11 +8,13 @@ const AUTO = [
   '.page-hero', '.doc-head', '.reading > h1', '.fig-head', '.pv', '.pv-all', '.hiw > section', '.hiw-out li', '.hiw-chips li',
   '.hiw-scope', '.read-end', '.step-chips li', 'details.step-group', '.clock-list li', '.safe-col', '.pc', '.pstep', '.acct-box',
   '.start-card', '.prov-strip', '.lookalike', '.rbd', '.fort-list li', '.refused-box li',
+  '.home .powered', '.home .trust', '.home-agent', '.home .scope', '.roles-form', '.prov-sign',
 ].join(', ');
 
 /**
  * Scroll reveal for `[data-reveal]` and the AUTO blocks. Content is visible without JavaScript: elements are only
- * hidden once this has mounted (html.motion). Anything already on screen is never hidden: it settles in place.
+ * hidden once this has mounted (html.motion), and only below the fold. Anything already on screen is never hidden or
+ * faded: it settles in place with a small move (the settle keyframes are transform-only).
  */
 export function Motion() {
   const path = usePathname();
