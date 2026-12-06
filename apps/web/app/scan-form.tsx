@@ -13,8 +13,7 @@ import { ResultSummary, plantedOf } from './result-summary';
 import examplesJson from './examples.json';
 
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
-/** /api/scan's maxDuration (300 s); the server answers its own timeout at 280 s, so that normally comes first. */
-/** The server answers within 285 s (maxDuration 300); the page waits a little longer than that. */
+/** /api/scan's maxDuration (300 s): the server answers its own timeout at 280 s, so that normally comes first. */
 /** What each streamed step of a live scan is doing, in plain words. */
 export const PHASE_TEXT: Record<string, string> = {
   fingerprint: 'Checking for new activity…', transfers: 'Reading payments…', missing: 'Finding missed transactions…',
@@ -27,7 +26,7 @@ export const EXAMPLES_HINT = 'Try one of the pre-scanned examples above: they lo
 
 type Net = { key: string; name: string; explorer: string };
 type ScanResult = Rulebook & { cache?: { hit: boolean; coveredBlock: number; checkedBlock: number } };
-export type ScanError = { error: string; gaps?: { source: string; fromBlock: number; toBlock: number; reason: string }[]; coverageError?: boolean; hint?: boolean };
+export type ScanError = { error: string; gaps?: { source: string; fromBlock: number; toBlock: number; reason: string }[]; coverageError?: boolean; rateLimited?: boolean; hint?: boolean };
 export type Example = { id: string; label: string; blurb: string; recordedAt: string; tipBlock: number; rulebook: Rulebook };
 export type ScanOutcome = { ok: true; result: ScanResult } | { ok: false; error: ScanError };
 
@@ -91,6 +90,7 @@ export async function runScan(address: string, network: string, opts: { fetch?: 
 function errorTitle(e: ScanError): string {
   if (e.coverageError) return 'Coverage error — no partial rulebook is shown.';
   if (e.error === TIMEOUT_MESSAGE) return 'The scan took too long.';
+  if (e.rateLimited) return 'Live scans are paused for a few minutes.';
   if (!e.hint) return 'That address can’t be scanned.';
   return 'The scan didn’t finish.';
 }
@@ -101,8 +101,8 @@ export function ScanErrorBox({ error, onRetry }: { error: ScanError; onRetry?: (
       <p className="err-title"><strong>{errorTitle(error)}</strong></p>
       <p>{error.error}</p>
       {error.gaps?.length ? <ul>{error.gaps.map((g, i) => <li key={i}>{g.source}: blocks {g.fromBlock.toLocaleString('en-US')}–{g.toBlock.toLocaleString('en-US')} — {g.reason}</li>)}</ul> : null}
-      {error.hint ? <p>{EXAMPLES_HINT}</p> : null}
-      {onRetry && error.hint ? <button type="button" className="primary" onClick={onRetry}>Try again</button> : null}
+      {error.hint && !error.rateLimited ? <p>{EXAMPLES_HINT}</p> : null}
+      {onRetry && error.hint && !error.rateLimited ? <button type="button" className="primary" onClick={onRetry}>Try again</button> : null}
     </div>
   );
 }

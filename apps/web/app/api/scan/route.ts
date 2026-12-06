@@ -19,6 +19,7 @@ import { NETWORKS, type NetworkKey } from '@niyam/config';
 import { readEnvKey } from '@niyam/config/server-env';
 import { readHistory, historyFingerprint, CoverageError, type ScanPhase } from '@niyam/reader';
 import { authorRulebook, type Rulebook } from '@niyam/author';
+import { clientIp, takeLiveScan, RATE_LIMIT_MESSAGE } from './limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -67,7 +68,10 @@ async function throughDataCache(key: string[], compute: () => Promise<Rulebook>)
   }
 }
 
+class RateLimited extends Error {}
+
 function errorEvent(e: unknown, apiKey: string): Extract<ScanEvent, { error: string }> {
+  if (e instanceof RateLimited) return { error: RATE_LIMIT_MESSAGE, status: 429, rateLimited: true };
   // Coverage messages are Niyam's own sentences, but one can quote a provider message: never let the key through.
   if (e instanceof CoverageError) return { error: e.message.split(apiKey).join('…'), status: 422, gaps: e.gaps, coverageError: true, ...(e.tooLarge ? { tooLarge: true } : {}) };
   // Anything else stays in the server log only: a raw fetch or provider message can carry the request URL, key included.
@@ -75,7 +79,7 @@ function errorEvent(e: unknown, apiKey: string): Extract<ScanEvent, { error: str
   return { error: 'Scan failed: the history provider could not be read. Try again, or open one of the examples.', status: 502 };
 }
 
-async function scan(address: string, network: NetworkKey, apiKey: string, emit: (e: ScanEvent) => void): Promise<Extract<ScanEvent, { result: unknown }>> {
+async function scan(address: string, network: NetworkKey, apiKey: string, ip: string, emit: (e: ScanEvent) => void): Promise<Extract<ScanEvent, { result: unknown }>> {
   const rpc = { callsPerSecond: CALLS_PER_SECOND };
   emit({ phase: 'fingerprint' });
   const { fingerprint, tip } = await historyFingerprint(address, network, { apiKey, rpc });
@@ -84,6 +88,8 @@ async function scan(address: string, network: NetworkKey, apiKey: string, emit: 
 
   const mem = memory.get(key);
   if (mem) { emit({ phase: 'cached' }); return { result: { ...mem, cache: info(mem, true) } }; }
+  // past the memory cache: this is a live scan, and it counts against the caller's allowance
+  if (!takeLiveScan(ip)) throw new RateLimited();
 
   let p = inflight.get(key);
   if (!p) {
@@ -116,10 +122,11 @@ export async function POST(req: Request) {
   const apiKey = readEnvKey('ALCHEMY_API_KEY');
   if (!apiKey) return NextResponse.json({ error: 'The live scan is not configured on this server (ALCHEMY_API_KEY is missing).' }, { status: 503 });
 
+  const ip = clientIp(req);
   const run = (emit: (e: ScanEvent) => void) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     return Promise.race([
-      scan(address, network, apiKey, emit).catch((e) => errorEvent(e, apiKey)),
+      scan(address, network, apiKey, ip, emit).catch((e) => errorEvent(e, apiKey)),
       new Promise<typeof TIMEOUT>((r) => { timer = setTimeout(() => r(TIMEOUT), ANSWER_BY_MS); }),
     ]).finally(() => clearTimeout(timer));
   };

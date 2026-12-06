@@ -5,7 +5,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { POST } from '../app/api/scan/route';
+import { LIVE_SCANS_PER_WINDOW, RATE_LIMIT_MESSAGE, WINDOW_MS, takeLiveScan } from '../app/api/scan/limit';
+import { runScan, ScanErrorBox, type ScanError } from '../app/scan-form';
 
 const FAKE_KEY = 'alch_TEST_never_a_real_key_0123456789';
 const ADDRESS = '0xf8a3079F8CE0882725C12B17AAC36680a47925a8';
@@ -102,4 +105,42 @@ test('streamed scan: a provider failure ends the stream with the fixed message, 
     globalThis.fetch = realFetch; console.error = realError;
     delete process.env.ALCHEMY_API_KEY;
   }
+});
+
+test('rate limit: 8 live scans per IP per 10 minutes; memory-cache hits are free; other IPs unaffected', async () => {
+  process.env.ALCHEMY_API_KEY = FAKE_KEY;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = quietProvider().fetch;
+  const from = (ip: string, address: string) => POST(new Request('http://localhost/api/scan', { method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': `${ip}, 10.0.0.1` }, body: JSON.stringify({ address, network: 'base' }) }));
+  const addr = (i: number) => `0x${(0xbeef00 + i).toString(16).padStart(40, '0')}`;
+  try {
+    for (let i = 0; i < LIVE_SCANS_PER_WINDOW; i++) assert.equal((await from('203.0.113.7', addr(i))).status, 200, `live scan ${i + 1}`);
+    const over = await from('203.0.113.7', addr(99));
+    assert.equal(over.status, 429);
+    assert.deepEqual(await over.json(), { error: RATE_LIMIT_MESSAGE, rateLimited: true });
+    assert.equal((await from('203.0.113.7', addr(0))).status, 200, 'a memory-cache hit is not charged');
+    assert.equal((await from('198.51.100.2', addr(99))).status, 200, 'the limit is per IP (first x-forwarded-for entry)');
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.ALCHEMY_API_KEY;
+  }
+});
+
+test('rate limit: the window slides', () => {
+  const t0 = 1_000_000;
+  for (let i = 0; i < LIVE_SCANS_PER_WINDOW; i++) assert.ok(takeLiveScan('192.0.2.9', t0 + i));
+  assert.equal(takeLiveScan('192.0.2.9', t0 + WINDOW_MS - 1), false);
+  assert.ok(takeLiveScan('192.0.2.9', t0 + WINDOW_MS), 'the oldest scan has left the window');
+});
+
+test('the page shows a 429 calmly: its own title, the message, no Try again', async () => {
+  const body = `${JSON.stringify({ phase: 'fingerprint' })}\n${JSON.stringify({ error: RATE_LIMIT_MESSAGE, status: 429, rateLimited: true })}\n`;
+  const fake = (async () => new Response(body, { status: 200, headers: { 'content-type': 'application/x-ndjson' } })) as unknown as typeof fetch;
+  const out = await runScan(ADDRESS, 'base', { fetch: fake });
+  assert.ok(!out.ok && out.error.rateLimited);
+  const html = renderToStaticMarkup(<ScanErrorBox error={(out as { ok: false; error: ScanError }).error} onRetry={() => {}} />);
+  assert.match(html, /Live scans are paused for a few minutes\./);
+  assert.ok(html.includes('open one of the pre-scanned examples'));
+  assert.doesNotMatch(html, /Try again</);
 });
