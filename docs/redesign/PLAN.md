@@ -11,7 +11,7 @@ Every number on the site keeps coming from a data file, never typed into a page:
 | 37 steps, 0 failed | `proof-data.json` → `run.steps`, `run.failed` |
 | 24 refused | `REFUSED_ATTEMPTS` (1 look-alike + 15 bypass + 6 one-key + 2 guardian rows, all `reverted`) |
 | 6 of 6 one-key attempts | `proof-data.json` → `groups[rules]`, rows 3g, 3h-1..3, 3i-1..2 |
-| 0 keys held by Niyam | `who.rows[Authoring agent]` → "no key, no role, no funds" |
+| 0 keys held by Niyam | `who.rows[Niyam]` → "no key, no role, no funds" |
 | payee / look-alike pair (proof) | `proofAccount.payee`, `proofAccount.lookalike` |
 | real Base look-alike pair | `examples.json` → `base-real-lookalike` hazard (120 payments vs 0) |
 | every scan number | the live scan, or the example's recorded scan |

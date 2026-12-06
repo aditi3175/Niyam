@@ -5,6 +5,7 @@
   "cancel-84532-2026-12-04T16-10-06-811Z.json",
   "clock-84532-1-2026-12-05T15-06-43-207Z.json",
   "clock-84532-2-2026-12-05T15-07-05-169Z.json",
+  "agent-proof-84532-2026-12-06T00-13-55-264Z.json",
   "README.md#who-holds-what"
  ],
  "run": {
@@ -90,14 +91,14 @@
     "spend: [3e-1](https://sepolia.basescan.org/tx/0xd5e458f9aeae9e75491e9d5999b73b6d074c76618df36efb8fa2ccfd6dfe3dad), [3e-2](https://sepolia.basescan.org/tx/0x66de4d480ec384b50352d89962a65294a28881b5672576bca45346b96240b72b) `NoPermission(GUARDIAN)`; change rules: [3i-1](https://sepolia.basescan.org/tx/0x393390529afb5171255cbc55429a4c8b42b3f219aaa7081da3cedbfd3b402fc1), [3i-2](https://sepolia.basescan.org/tx/0xfafa1610c1e4132b39a5c9d19f6fd2f10f0d66918a91aabeab6bcd50043f659d)"
    ],
    [
-    "**Authoring agent** (Niyam)",
+    "**Niyam** (rulebook author)",
     "software",
     "**no key, no role, no funds**",
     "reads history, proposes the rulebook, renders the review",
     "anything on-chain. Niyam never runs a relayer or holds a broadcaster key (ARCHITECTURE §8 invariant 1)"
    ]
   ],
-  "note": "The **Vault broadcaster stays human.** Only the Spend broadcaster is automated, and it is the user's own process, not Niyam's. This follows the sponsor's guidance against an agent holding the Broadcaster role to skip review: the Vault is where review happens, and no agent holds a key there. "
+  "note": "The **Vault broadcaster stays human.** Only the Spend broadcaster is automated, and it is the user's own process, not Niyam's. This follows the sponsor's guidance against an agent holding the Broadcaster role to skip review: the Vault is where review happens, and no agent holds the Broadcaster role there; an agent may at most request a payment ([ENFORCEMENT_FINDINGS §10](docs/ENFORCEMENT_FINDINGS.md#10-a-governed-agent-can-request-cannot-pay)). "
  },
  "hero": {
   "allowed": {
@@ -596,5 +597,189 @@
    },
    "source": "provision-84532-2026-12-04T15-05-04-158Z.json"
   }
- ]
+ ],
+ "agent": {
+  "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json",
+  "account": {
+   "address": "0xAe864d814D2c723588b19781646CB19C3688Cc3b",
+   "link": "https://sepolia.basescan.org/address/0xAe864d814D2c723588b19781646CB19C3688Cc3b",
+   "mintHash": "0xb1049712ea46e09285bf4d576edc3f6c6d453b4bca113c46f64752408046c12c",
+   "mintLink": "https://sepolia.basescan.org/tx/0xb1049712ea46e09285bf4d576edc3f6c6d453b4bca113c46f64752408046c12c"
+  },
+  "agent": "0xd12512cB09Ed795F1cFa0CF16d2299Ed811E9834",
+  "role": {
+   "name": "AGENT_REQUESTER",
+   "hash": "0xd1930fc212c736fc02a4eec8e610a89d5dc34301658757d6025f8c2169399a5f",
+   "grants": "EXECUTE_TIME_DELAY_REQUEST on niyamPay and on executeWithTimeLock"
+  },
+  "setup": [
+   {
+    "id": "S1-mint",
+    "what": "Mint the Agent Vault: cloneBlox(owner=OWNER, broadcaster=VAULT_BROADCASTER, recovery=GUARDIAN, timelock=86400)",
+    "who": "OWNER",
+    "expected": "success; roles as asked",
+    "actual": "account 0xAe864d814D2c723588b19781646CB19C3688Cc3b; owner 0xeD0eaaebb65D359423d4117bD601112B5bBB8D12; broadcaster 0x36dcED39A3344c3f72b0ea580cFB6c0b41858c13; recovery 0x76F3B83F2a6B14864A34BD630D08713fa3d70090; timelock 86400",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0xb1049712ea46e09285bf4d576edc3f6c6d453b4bca113c46f64752408046c12c",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   },
+   {
+    "id": "S1-fund",
+    "what": "Fund the Agent Vault with 0.00001 ETH",
+    "who": "OWNER",
+    "expected": "success",
+    "actual": "success",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0x8bb13d18bf0db542d953471c04bb4b0f2c6dd256d559f0460cdc01bdbbc7601f",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   },
+   {
+    "id": "S2-guard",
+    "what": "Guard batch: register niyamPay() for request/approve/cancel; whitelist the payee",
+    "who": "OWNER signs, VAULT_BROADCASTER submits",
+    "expected": "success; record COMPLETED",
+    "actual": "success; record COMPLETED",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0x636c975c0cf07aec96fa45fba6b3d9837d608787cfb5088d1bd4500b7eccbf4c",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   },
+   {
+    "id": "S3-owner",
+    "what": "Role batch: OWNER may request, approve and cancel niyamPay (the Vault profile)",
+    "who": "OWNER signs, VAULT_BROADCASTER submits",
+    "expected": "success; record COMPLETED",
+    "actual": "success; record COMPLETED",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0x9174ad4ef5c754835e786749ff4a5ea7c4d03b3d8957cca14383ed12a4833f2f",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   },
+   {
+    "id": "S3-agent",
+    "what": "Role batch: create AGENT_REQUESTER (max 1 wallet), add AGENT, grant EXECUTE_TIME_DELAY_REQUEST on niyamPay and on the executeWithTimeLock handler — nothing else",
+    "who": "OWNER signs, VAULT_BROADCASTER submits",
+    "expected": "success; record COMPLETED",
+    "actual": "success; record COMPLETED",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0xdaa1c4d59c3f166015ddcb8c5455d37d62064cb8a6158216b125a477a547830e",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   },
+   {
+    "id": "S4-read",
+    "what": "Read back: AGENT holds only AGENT_REQUESTER; its only grants are request on niyamPay and on the request handler; no Owner/Broadcaster/Recovery; payee whitelisted; no role holds native transfer/transfer/transferFrom/approve; time lock 1 day",
+    "who": "read (as OWNER)",
+    "expected": "all hold",
+    "actual": "agent roles [0xd1930fc212c736fc02a4eec8e610a89d5dc34301658757d6025f8c2169399a5f]; AGENT_REQUESTER grants [{\"selector\":\"0x846cbbd7\",\"bitmap\":1},{\"selector\":\"0xe85b3c5e\",\"bitmap\":1}]; in a system role: false; whitelist 0x846cbbd7: [0xC8651C2d1385BBA4bBcB9a90Bd964E1e2c9ffd43] | OWNER: 25 grants; niyamPay bitmap 7; forbidden held: none | BROADCASTER: 17 grants; niyamPay bitmap none; forbidden held: none | RECOVERY: 4 grants; niyamPay bitmap none; forbidden held: none; timelock 86400",
+    "ok": true,
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   }
+  ],
+  "rows": [
+   {
+    "id": "A1",
+    "what": "Your agent requests niyamPay → the listed payee, 0.00001 ETH",
+    "who": "AGENT",
+    "expected": "success; record PENDING; releaseTime = block time + 1 day",
+    "actual": "txId 4; record PENDING; releaseTime 1796602447 (2026-12-07T00:14:07.000Z); block time 1796516047",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0x21e7eb8d75942af619a1166b0b6467a48984f28cfcb1025d69a9d5db258e8d13",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   },
+   {
+    "id": "A2",
+    "what": "Your agent requests niyamPay → a one-character look-alike of the payee",
+    "who": "AGENT",
+    "expected": "revert TargetNotWhitelisted(0xC8651C2d1385BBA4BBcb9a90bD964e1e2c9ffD40, 0x846cbbd7)",
+    "actual": "reverted: TargetNotWhitelisted(0xC8651C2d1385BBA4BBcb9a90bD964e1e2c9ffD40, 0x846cbbd7)",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0x3f7808223fe5aef4eb176557cf019bc1f36a2b0d626aceea357563a9899e1fbc",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   },
+   {
+    "id": "A3",
+    "what": "Your agent tries to approve A1 (approveTimeLockExecution)",
+    "who": "AGENT",
+    "expected": "revert NoPermission(0xd12512cB09Ed795F1cFa0CF16d2299Ed811E9834)",
+    "actual": "reverted: NoPermission(0xd12512cB09Ed795F1cFa0CF16d2299Ed811E9834)",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0x7d87a5817eb849a74cf97658cbffc4c0b17f02ca07ce08d2ff952656bd39252d",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   },
+   {
+    "id": "A4",
+    "what": "Your agent tries to cancel A1 (cancelTimeLockExecution)",
+    "who": "AGENT",
+    "expected": "revert NoPermission(0xd12512cB09Ed795F1cFa0CF16d2299Ed811E9834)",
+    "actual": "reverted: NoPermission(0xd12512cB09Ed795F1cFa0CF16d2299Ed811E9834)",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0x2b6e5f7c15bc365cfbae3f4139e5971e378960fc6e064c560f61cac59c61fd1c",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   },
+   {
+    "id": "A5",
+    "what": "Your agent tries to change the rules: signs and submits a role batch granting itself approve on niyamPay",
+    "who": "AGENT",
+    "expected": "revert NoPermission(0xd12512cB09Ed795F1cFa0CF16d2299Ed811E9834)",
+    "actual": "reverted: NoPermission(0xd12512cB09Ed795F1cFa0CF16d2299Ed811E9834)",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0xfbde3be681f280d69b67470392a7009cc770507ad5ea027e63bcb770ebfc89ab",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   },
+   {
+    "id": "A6",
+    "what": "Your agent tries to send ETH straight out of the account (native transfer request)",
+    "who": "AGENT",
+    "expected": "revert NoPermission(0xd12512cB09Ed795F1cFa0CF16d2299Ed811E9834)",
+    "actual": "reverted: NoPermission(0xd12512cB09Ed795F1cFa0CF16d2299Ed811E9834)",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0xe4b611981e6be6fa022cb010a94a8836a4036e50c84eec665ad964cdd61a2a6e",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   },
+   {
+    "id": "A7",
+    "what": "Your agent requests a second niyamPay → the payee",
+    "who": "AGENT",
+    "expected": "success; record PENDING; releaseTime = block time + 1 day",
+    "actual": "txId 5; record PENDING; releaseTime 1796602456 (2026-12-07T00:14:16.000Z); block time 1796516056",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0xc67971e58d21f6c286eba633082b5347f72acbeeeb06584f9c6f3c927a985794",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   },
+   {
+    "id": "A7-cancel",
+    "what": "The owner cancels A7 (txId 5)",
+    "who": "OWNER",
+    "expected": "success; record CANCELLED",
+    "actual": "success; record CANCELLED",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0x6eb74323a18b918f3d4f98cc93b30fd006345514a8aea46027a08e9893cf228d",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   },
+   {
+    "id": "A9-revoke",
+    "what": "Role batch: the owner removes AGENT from AGENT_REQUESTER",
+    "who": "OWNER signs, VAULT_BROADCASTER submits",
+    "expected": "success; record COMPLETED",
+    "actual": "success; record COMPLETED",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0xe7fe8494839a8e20c1cdba7fb0fd8c31d0da7839f0df4c03d7addb7263c6b557",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   },
+   {
+    "id": "A9",
+    "what": "After removal, your agent requests niyamPay → the listed payee again",
+    "who": "AGENT",
+    "expected": "revert NoPermission(0xd12512cB09Ed795F1cFa0CF16d2299Ed811E9834)",
+    "actual": "reverted: NoPermission(0xd12512cB09Ed795F1cFa0CF16d2299Ed811E9834)",
+    "ok": true,
+    "link": "https://sepolia.basescan.org/tx/0xe1a51fa706e4f199ca925630a793ac70977c9dd054f02101b0ac2192c6361161",
+    "source": "agent-proof-84532-2026-12-06T00-13-55-264Z.json"
+   }
+  ],
+  "clock": {
+   "txId": "4",
+   "releaseTime": 1796602447,
+   "requestLink": "https://sepolia.basescan.org/tx/0x21e7eb8d75942af619a1166b0b6467a48984f28cfcb1025d69a9d5db258e8d13",
+   "approval": null
+  }
+ }
 }

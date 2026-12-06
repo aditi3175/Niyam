@@ -31,7 +31,7 @@ Every number carries its provenance. Measurements are dated because they decay. 
    them. Read it before proposing one back.
 4. **[§13](#13-open-items-and-known-limits) is the limits.** Nothing in this file is allowed to claim more than §13 permits.
 5. **House rules this file obeys:** the judge-facing surface is built first, not last; the
-   refusal is the product; the agent never holds a key; a claim with no runnable proof is
+   refusal is the product; Niyam never holds a key; a claim with no runnable proof is
    not a claim.
 
 ---
@@ -122,7 +122,7 @@ Three reasons, all structural:
 
 > **Niyam can propose and it can refuse. It can never move value.**
 
-Concretely: the agent holds no key that the account honours for execution. It *authors* a
+Concretely: Niyam holds no key that the account honours for execution. It *authors* a
 policy, which the owner reviews in full and signs; the account then enforces it. Every state
 change is signed by a human-held role. "Refuse" means the **account** refuses: an on-chain
 revert, not a judgment by Niyam.
@@ -139,7 +139,7 @@ money. The worst it can do is propose a bad rulebook. The owner sees it in full 
 signing, and it takes effect only when the user's own broadcaster also submits it
 ([§4.2](#42-the-separation-that-makes-an-authored-policy-safe)).
 
-### 2.2 The agent's job is authorship, because authorship is the unoccupied half
+### 2.2 Niyam's job is authorship, because authorship is the unoccupied half
 
 Split the problem in two:
 
@@ -148,7 +148,7 @@ Split the problem in two:
 | **Enforcement** — the account refuses what is outside the rules | Solved. Bloxchain, Safe guards, exchange whitelists. |
 | **Authorship** — deciding what the rules should be | **Nobody does this.** Blank screen. |
 
-Niyam puts the agent on the unoccupied half: **an authoring agent that reads your history and
+Niyam takes the unoccupied half: **it reads your history and
 proposes a rulebook; the account enforces it.** That has three consequences the design
 depends on:
 
@@ -157,7 +157,7 @@ depends on:
    holding back anything doubtful. In this submission that is **deterministic**: computed
    evidence, fixed thresholds and look-alike detection ([§5](#5-the-author-policy-generation)).
    No model is used: every rationale on the page is template text built from the counts.
-2. It keeps the agent away from execution, satisfying [§2.1](#21-the-one-invariant).
+2. It keeps Niyam away from execution, satisfying [§2.1](#21-the-one-invariant).
 3. It produces the product's dopamine at **setup** rather than after an afternoon of
    configuration: paste an address, get a rulebook and a set of numbers off your own chain,
    in seconds.
@@ -287,13 +287,13 @@ The one exception is the **review screen**, where the owner checks what they are
 there every address is shown in full, and each character that differs from a look-alike in the
 history is highlighted. Truncation stays the rule for the scan summary, the docs and the video.
 
-### 2.6 Why Niyam is an agent and not a settings page
+### 2.6 Why Niyam reads your history instead of being a settings page
 
 Because the policy is read off your history, not typed in. Niyam **reads** an address's
 whole history, **decides what to propose** (which addresses are payees, which contracts are
 targets, which approvals are stale, which pairs are look-alikes, which rules are too weak to
 include without a tick) and **hands over** a complete, encoded proposal for the owner to sign.
-It is an authoring agent: it acts on your behalf in the one place where acting cannot move
+It is a rulebook author: it acts on your behalf in the one place where acting cannot move
 money, and it stops at the proposal. The account, not Niyam, does the refusing.
 
 Two further jobs were designed and are **not built (cut for time)**: judging each pending
@@ -1023,7 +1023,7 @@ with no delay, hooks, attached payments and the SDK `ROLES` bug. See
 Every serious account control — a recipient allowlist, a cooling-off period, a second key —
 already exists, free, in products people already use. Almost nobody switches them on, because
 switching them on means reconstructing your own financial history by hand in a settings tab.
-Niyam is **an authoring agent that reads your history and proposes a rulebook; the account
+Niyam **reads your history and proposes a rulebook; the account
 enforces it.** It computes the addresses you actually pay, the contracts you actually call, the
 approvals you forgot and the look-alike pairs already sitting in your history, and hands it to
 you as a reviewable diff. You mint two governed Bloxchain accounts, a time-locked Vault with a
@@ -1037,7 +1037,7 @@ Tokens are not covered: the Bloxchain guard does not enforce ERC-20 recipients.
 The prize's qualification requirements and all four of its listed directions mention
 revenue, users and business model **nowhere**; every criterion is about authority structure
 and the on-chain allowed/rejected demonstration. Manufacturing an income story would consume
-days of a three-day build and score zero — and the cheapest way to fake one is to let the agent
+days of a three-day build and score zero — and the cheapest way to fake one is to let Niyam
 act with its own key, which is the single pattern the sponsor's documentation tells builders
 not to design. Niyam prevents loss. The honest number at setup is exposure removed, in
 dollars, from the user's own chain data.
@@ -1053,7 +1053,7 @@ dollars, from the user's own chain data.
 | **Vault broadcaster** | **human**, on a second device or a second person | `BROADCASTER_ROLE` on the Vault; submits Vault actions | sign for the owner (3h-1, 3h-2, 3h-3) |
 | **Spend broadcaster** | an **automated relayer run by the user**, on their own machine with their own key (`scripts/demo.ts` is one) | `BROADCASTER_ROLE` on Spend; submits owner-signed routine payments | sign, or change rules (3h-1, 3h-2, 3h-3). Spend has no review step for it to skip |
 | **Guardian** | human | `RECOVERY_ROLE` | spend (3e-1, 3e-2); change rules (3i-1, 3i-2) |
-| **Authoring agent** (Niyam) | software | **nothing**: no key, no role, no funds | anything on-chain; Niyam never runs a relayer or holds a broadcaster key (§8 invariant 1) |
+| **Niyam** (rulebook author) | software | **nothing**: no key, no role, no funds | anything on-chain; Niyam never runs a relayer or holds a broadcaster key (§8 invariant 1) |
 
 The Vault broadcaster stays human, per the sponsor's guidance against an agent holding the Broadcaster role to skip
 review (§2.1). Only Spend, which has no review step, is relayed automatically, and by the user's own process.

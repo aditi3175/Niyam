@@ -18,6 +18,13 @@ export interface ProofData {
   hero: { allowed: HeroCard; refused: HeroCard; rules: HeroCard };
   groups: ProofGroup[];
   clocks: Clock[];
+  /** A governed agent (ENFORCEMENT_FINDINGS §10): requester-only role on its own Vault. */
+  agent: {
+    source: string; account: { address: string; link: string; mintHash: string; mintLink: string }; agent: string;
+    role: { name: string; hash: string; grants: string };
+    setup: ProofRow[]; rows: ProofRow[];
+    clock: { txId: string; releaseTime: number; requestLink: string; approval: { status: string; link: string; by: string } | null };
+  };
 }
 
 export const PROOF = raw as unknown as ProofData;

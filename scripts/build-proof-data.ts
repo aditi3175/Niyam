@@ -9,6 +9,8 @@
  *  - the newest Base Sepolia provisioning run that started both clocks (the same rule as scripts/demo.ts);
  *  - every cancel run (docs/onchain/cancel-84532-*.json, `pnpm demo cancel --record`);
  *  - every clock approval (docs/onchain/clock-84532-*.json, `pnpm demo beat3b|beat3c --record`);
+ *  - the newest complete agent proof (docs/onchain/agent-proof-84532-*.json, `pnpm agent-proof -- --record`) and its
+ *    approval, once recorded (docs/onchain/agent-approve-84532-*.json, `pnpm agent-proof approve -- --record`);
  *  - the "Who holds what" table in README.md, copied cell for cell.
  * Full addresses stay in the data; the page truncates them when it renders.
  */
@@ -29,6 +31,10 @@ if (!provFile) throw new Error('No Base Sepolia provisioning evidence with both 
 const prov = read(provFile);
 const cancelFiles = files.filter((f) => f.startsWith('cancel-84532-'));
 const clockFiles = files.filter((f) => f.startsWith('clock-84532-'));
+const agentFile = files.filter((f) => f.startsWith('agent-proof-84532-')).reverse().find((f) => { const j = read(f); return !j.stoppedReason && j.a1 && j.steps.every((x: any) => x.verdict === 'PASS'); });
+if (!agentFile) throw new Error('No complete agent-proof evidence (docs/onchain/agent-proof-84532-*.json).');
+const agentRun = read(agentFile);
+const agentApproveFile = files.filter((f) => f.startsWith('agent-approve-84532-')).reverse().find((f) => read(f).a8?.txId === agentRun.a1.txId);
 
 type Step = { id: string; title: string; sender: string; expected: string; actual: string; verdict: string; link?: string; notes?: string[] };
 const steps: Step[] = proof.steps;
@@ -73,6 +79,19 @@ const groups = [
   { id: 'other', title: 'Setup and other findings', note: 'Mint, funding, batches, read-backs, and the contract-payee finding (outer tx succeeds, record FAILED, nothing moves).', rows: other },
 ];
 
+// ── a governed agent: requester-only role (ENFORCEMENT_FINDINGS §10) ─────────────────────────────────
+const agentRow = (x: any): Row => ({ id: x.id, what: x.title, who: x.sender, expected: x.expected, actual: x.actual, ok: x.verdict === 'PASS', link: x.link, source: agentFile });
+const agentApproval = agentApproveFile ? read(agentApproveFile).a8 : null;
+const agent = {
+  source: agentFile,
+  account: agentRun.account,
+  agent: agentRun.roles.AGENT,
+  role: agentRun.roles.agentRole,
+  setup: agentRun.steps.filter((x: any) => /^S\d/.test(x.id)).map(agentRow),
+  rows: agentRun.steps.filter((x: any) => /^A\d/.test(x.id) && x.link).map(agentRow),
+  clock: { txId: agentRun.a1.txId, releaseTime: Number(agentRun.a1.releaseTime), requestLink: agentRun.a1.link, approval: agentApproval ? { status: agentApproval.status, link: agentApproval.link, by: 'OWNER' } : null },
+};
+
 // ── who holds what: the README table, cell for cell ──────────────────────────────────────────────
 const readme = readFileSync('README.md', 'utf8').replace(/\r\n/g, '\n');
 const sec = readme.split('\n## Who holds what\n')[1]?.split('\n## ')[0];
@@ -93,7 +112,7 @@ const hero = {
 };
 
 const data = {
-  sources: [proofFile, provFile, ...cancelFiles, ...clockFiles, 'README.md#who-holds-what'],
+  sources: [proofFile, provFile, ...cancelFiles, ...clockFiles, agentFile, ...(agentApproveFile ? [agentApproveFile] : []), 'README.md#who-holds-what'],
   run: { at: proof.startedAt, packages: proof.packages, network: proof.network, steps: steps.length, failed: steps.filter((s) => s.verdict === 'FAIL').length },
   proofAccount: { address: proof.addresses.account, link: proof.addresses.accountLink, roles: { OWNER: proof.addresses.OWNER, BROADCASTER: proof.addresses.BROADCASTER, GUARDIAN: proof.addresses.GUARDIAN }, payee: proof.addresses.payee, lookalike: proof.addresses.lookalike },
   accounts: {
@@ -105,6 +124,7 @@ const data = {
   hero,
   groups,
   clocks,
+  agent,
 };
 const text = JSON.stringify(data, null, 1) + '\n';
 
@@ -114,4 +134,4 @@ if (process.argv.includes('--check')) {
   process.exit(same ? 0 : 1);
 }
 writeFileSync(OUT, text);
-console.log(`wrote ${OUT}: ${groups.map((g) => `${g.id} ${g.rows.length}`).join(', ')}, clocks ${clocks.length}; from ${data.sources.join(', ')}`);
+console.log(`wrote ${OUT}: ${groups.map((g) => `${g.id} ${g.rows.length}`).join(', ')}, clocks ${clocks.length}, agent ${agent.rows.length}; from ${data.sources.join(', ')}`);

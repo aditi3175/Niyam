@@ -115,6 +115,47 @@ function keysOf(holds: string): { role: string | null; vault: boolean; spend: bo
 const plain = (md: string) => md.replace(/\*\*|`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
 /** At most n characters, cut at a word. */
 const clip = (t: string, n: number) => (t.length <= n ? t : `${t.slice(0, t.lastIndexOf(' ', n))}…`);
+/** The agent section's items: which run step, said plainly. Results come from proof-data. */
+const AGENT_ITEMS: { id: string; label: string }[] = [
+  { id: 'A1', label: 'Asks to pay a listed payee' },
+  { id: 'A2', label: 'Asks to pay a one-character look-alike' },
+  { id: 'A3', label: 'Approves its own request' },
+  { id: 'A4', label: 'Cancels a request' },
+  { id: 'A5', label: 'Changes the rules' },
+  { id: 'A6', label: 'Sends ETH straight out' },
+  { id: 'A7-cancel', label: 'Asks again: you cancel it' },
+  { id: 'A9', label: 'Asks after you remove it' },
+];
+
+function AgentProof() {
+  const { agent } = PROOF;
+  const byId = new Map(agent.rows.map((r) => [r.id, r]));
+  const items = AGENT_ITEMS.flatMap((it) => { const r = byId.get(it.id); return r ? [{ ...it, r }] : []; });
+  return (
+    <section id="agent" className="fig agent-proof" aria-labelledby="agent-h">
+      <div className="fig-head"><h2 id="agent-h">Your agent can ask. Only you can pay.</h2>
+        <p>Your agent holds one role on its own Vault (<a href={agent.account.link} target="_blank" rel="noreferrer"><code>{short(agent.account.address)}</code></a>): it may request a payment. The one-day lock, the approval and the rules stay with you.</p></div>
+      <ol className="agent-row">{items.map(({ id, label, r }) => {
+        const st = stateOf(r);
+        const tx = txOf(r.link);
+        return (
+          <li key={id} id={`agent-${id}`} className={`ag is-${st}`}>
+            <span className="ag-mark" aria-hidden>{MARK[st]}</span>
+            <span className="ag-t">{label}</span>
+            <span className="ag-r">{id === 'A1'
+              ? <><ClockStatus txId={agent.clock.txId} vault={agent.account.address} recorded={agent.clock.approval?.status} /> releases {ist(agent.clock.releaseTime)}</>
+              : plainOf(r)}</span>
+            {tx ? <a className="ag-tx" href={r.link} target="_blank" rel="noreferrer" title={tx}>Basescan<span className="sr-only">: {label}</span> ↗</a> : null}
+          </li>
+        );
+      })}</ol>
+      <details className="fine"><summary>Setup and exact results ({agent.setup.length + agent.rows.length} steps)</summary>
+        <ul className="step-rows">{[...agent.setup, ...agent.rows].map((r) => <Step key={r.id} r={r} />)}</ul>
+      </details>
+    </section>
+  );
+}
+
 const stepsIn = (md: string) => [...new Set([...md.matchAll(/\[([0-9a-z-]+)\]\(/g)].map((m) => m[1]!))];
 
 export default function ProofPage() {
@@ -158,6 +199,8 @@ export default function ProofPage() {
           <dt>Source</dt><dd>{PROOF.sources.length} files in <code>docs/onchain</code></dd>
         </dl>
       </header>
+
+      <AgentProof />
 
       <section className="fig" aria-labelledby="flow-h">
         <div className="fig-head"><h2 id="flow-h"><span className="sec-n" aria-hidden>१</span>Every attempt, aimed at the account</h2><p>Payments to a listed payee get in. Everything else stops at the check that refused it.</p></div>

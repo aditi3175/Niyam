@@ -1016,3 +1016,18 @@ button:active:not(:disabled), .btn:active { transform: translateY(1px); }
   .hiw-steps .pc:nth-child(3)::before, .hiw-steps .pc:nth-child(3)::after { display: block; }
 }
 .owner-line .linkish { margin-left: 0.4rem; }
+
+/* /proof: your agent can ask, only you can pay */
+.agent-row { list-style: none; padding: 0; margin: 1.2rem 0 0; display: grid; gap: 0.5rem; }
+.agent-row .ag { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto; grid-template-areas: "m t x" "m r r"; column-gap: 0.6rem; row-gap: 0.1rem; align-items: baseline;
+  padding: 0.65rem 0.9rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.agent-row .ag-mark { grid-area: m; font-weight: 700; font-size: 1.05rem; }
+.agent-row .ag-t { grid-area: t; font-weight: 600; }
+.agent-row .ag-r { grid-area: r; color: var(--muted); font-size: 0.9rem; }
+.agent-row .ag-tx { grid-area: x; font-size: 0.85rem; white-space: nowrap; }
+.agent-row .is-ok { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); } .agent-row .is-ok .ag-mark { color: var(--ok); }
+.agent-row .is-refused { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); } .agent-row .is-refused .ag-mark { color: var(--bad); }
+@media (min-width: 64rem) { .agent-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.motion .agent-row .ag { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.motion .agent-row .ag:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgb(0 0 0 / 0.06); }
+.home-agent { margin: 0.9rem 0 0; font-weight: 600; }

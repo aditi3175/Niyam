@@ -22,7 +22,8 @@
     "submit-signed": "tsx scripts/submit-signed.ts",
     "demo": "tsx scripts/demo.ts",
     "examples": "tsx scripts/build-examples.ts",
-    "proof-data": "tsx scripts/build-proof-data.ts"
+    "proof-data": "tsx scripts/build-proof-data.ts",
+    "agent-proof": "tsx scripts/agent-proof.ts"
   },
   "dependencies": {
     "@bloxchain/contracts": "catalog:",

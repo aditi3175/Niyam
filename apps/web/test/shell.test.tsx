@@ -65,10 +65,40 @@ test('How it works: three diagrams, each one labelled image; नियम is HTM
   const t = text(html);
   for (const s of ['in your rulebook', 'never proposed', 'only if you tick them', 'Read-only: no wallet, no signing.',
     'refused even with the owner’s signature', 'waits one day', 'no wait', 'owner + broadcaster, not time-locked', 'no key',
-    'no wallet · read-only', 'your wallet · Base Sepolia', 'owner signs · broadcaster submits', 'Niyam holds no key at any step.', 'The agent proposes (no key) · you sign · a separate key submits · the contract refuses the rest.', 'ETH only — ERC-20 isn’t enforced, it’s shown as a risk. Scans read Base mainnet; enforcement is on Base Sepolia.']) assert.ok(t.includes(s), s);
-  assert.doesNotMatch(t, /payment agent|two agents/i, 'the broadcaster is never called an agent');
+    'no wallet · read-only', 'your wallet · Base Sepolia', 'owner signs · broadcaster submits', 'Niyam holds no key at any step.', 'Niyam proposes the rules (no key) · you sign · a separate key submits · the contract refuses the rest.', 'can request, can’t pay', 'ETH only — ERC-20 isn’t enforced, it’s shown as a risk. Scans read Base mainnet; enforcement is on Base Sepolia.']) assert.ok(t.includes(s), s);
   assert.match(html, /href="\/proof#3b"/, 'the refused row links its proof step');
   assert.match(html, />Scan an address</);
   assert.match(html, />See the proof</);
   assert.ok(!/relayer/i.test(t));
+});
+
+/**
+ * One meaning for "agent": the user's own requester agent ("your agent", ENFORCEMENT_FINDINGS §10). Niyam is Niyam,
+ * never "the agent"; the broadcaster is never an agent.
+ */
+const NIYAM_AS_AGENT = /Niyam(?:['’]s)? (?:is )?(?:an? )?(?:authoring )?agent|authoring agent|the agent proposes|payment agent|two agents/i;
+test('framing: "agent" only ever means your agent; Niyam and the broadcaster are never called agents', async () => {
+  const { default: HowItWorks } = await import('../app/how-it-works/page');
+  const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&rsquo;/g, '’').replace(/\s+/g, ' ');
+  const root = join(APP, '..', '..', '..');
+  const pages = { home: text(renderToStaticMarkup(<Home />)), 'how-it-works': text(renderToStaticMarkup(<HowItWorks />)) };
+  for (const [name, t] of Object.entries(pages)) {
+    assert.doesNotMatch(t, NIYAM_AS_AGENT, name);
+    for (const m of t.matchAll(/\bagents?\b/gi)) assert.match(t.slice(Math.max(0, m.index! - 5), m.index), /your $/i, `${name}: "${t.slice(m.index! - 30, m.index! + 20)}"`);
+  }
+  for (const f of ['README.md', 'docs/VIDEO_SCRIPT.md']) assert.doesNotMatch(readFileSync(join(root, f), 'utf8').replace(/\s+/g, ' '), NIYAM_AS_AGENT, f);
+});
+
+test('/proof: "Your agent can ask. Only you can pay." — every item from proof-data, each with its Basescan link', async () => {
+  const { default: ProofPage } = await import('../app/proof/page');
+  const html = renderToStaticMarkup(<ProofPage />);
+  const sec = html.match(/<section id="agent"[\s\S]*?<\/section>/)?.[0] ?? '';
+  assert.match(sec, /Your agent can ask\. Only you can pay\./);
+  const items = sec.match(/<li id="agent-[^"]+" class="ag is-(ok|refused)"/g) ?? [];
+  assert.deepEqual(items.map((i) => i.match(/agent-([^"]+)/)![1]), ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7-cancel', 'A9']);
+  assert.equal((sec.match(/class="ag is-refused"/g) ?? []).length, 6, 'look-alike, approve, cancel, change rules, send ETH, after removal');
+  for (const r of PROOF.agent.rows.filter((x) => ['A2', 'A3', 'A4', 'A5', 'A6', 'A9'].includes(x.id))) assert.match(r.actual, /^reverted: (TargetNotWhitelisted|NoPermission)\(/, r.id);
+  assert.ok(sec.includes(`href="${PROOF.agent.rows.find((r) => r.id === 'A1')!.link}"`), 'A1 links its request');
+  assert.match(sec, /releases \d{4}-\d{2}-\d{2} \d{2}:\d{2} IST/);
+  assert.ok(PROOF.agent.clock.releaseTime > 0 && PROOF.agent.setup.every((r) => r.ok) && PROOF.agent.rows.every((r) => r.ok));
 });

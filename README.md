@@ -5,8 +5,8 @@
 **In one look**
 - Niyam reads an address's payment history and proposes rules the account itself enforces: pay only who you've paid
   before.
-- The agent proposes; you decide; the contract enforces. Niyam's authoring agent reads your history and prepares the
-  rule batches with no key and no role. You review every decoded call and sign as owner. A separate broadcaster key
+- Niyam proposes; you decide; the contract enforces. Niyam reads your history and prepares the rule batches with no
+  key and no role. You review every decoded call and sign as owner. A separate broadcaster key
   submits. The account itself refuses anything outside the rulebook — even with your signature
   ([proven on Base Sepolia](https://sepolia.basescan.org/tx/0xc3713cc8846e8d1189d3f870652ae05b123ead8177cac25ebdc769bd1d899513); [judge table](#judge-table--base-sepolia-84532)).
 - In [our survey of 40 active Base EOAs](docs/survey/poisoning-2026-12-04.md), 28 had a high-severity look-alike pair in
@@ -16,7 +16,7 @@
 
 Every serious account control — a recipient allowlist, a cooling-off period, a second key — already exists, free,
 in products people already use. Almost nobody switches them on, because switching them on means reconstructing your
-own financial history by hand in a settings tab. Niyam is **an authoring agent that reads your history and proposes a
+own financial history by hand in a settings tab. Niyam **reads your history and proposes a
 rulebook; the account enforces it.** Paste an address and Niyam computes the addresses you actually pay, the contracts
 you actually call, the approvals you forgot and the look-alike pairs already sitting in your history, and hands it to
 you as a reviewable diff. You mint two governed Bloxchain accounts from your own wallet: a time-locked **Vault** with a
@@ -58,7 +58,7 @@ Details in [ARCHITECTURE §3.8](ARCHITECTURE.md#38-our-own-measurement-address-p
 - **Safe**: open 2026 pull requests in `safe-global/safe-wallet-monorepo` adding a **recipient allowlist** policy. The
   control Niyam relies on is being shipped concurrently by the largest smart-account vendor.
 - **Zodiac (Gnosis Guild)**: the Delay Modifier plus Roles Modifier, with a documentation page titled *"Permission an AI
-  agent"* that queues an agent's actions behind a cancellable delay. That is why Niyam's agent never acts.
+  agent"* that queues an agent's actions behind a cancellable delay. That is why Niyam never acts.
 - **Bloxchain Protocol** (ParticleCS) provides the account, roles, target whitelists, time lock and meta-transaction
   machinery. Niyam implements none of it and extends no Account contract.
 - Also: OpenZeppelin `stellar-contracts` issue #1003 (`recipient_guard`); Harpie (requires access to your funds and wins
@@ -103,11 +103,12 @@ Five actors, four keys. Proofs a–i are the steps of [ENFORCEMENT_FINDINGS §7]
 | **Vault broadcaster** | a **human** on a second device, or a second person | `BROADCASTER_ROLE` on the Vault only | submits owner-signed Vault actions | sign for the owner: [3h-1](https://sepolia.basescan.org/tx/0xcd43a838acd2ed59885a5edd23aafccac1ec64e46a97cbb2067d0255d18cb47d) `SignerNotAuthorized`, [3h-2](https://sepolia.basescan.org/tx/0x9ceb3d10bd7d25352e76e6101640cc9917d57e891f2b5964529b9dd38544f481) no signature, [3h-3](https://sepolia.basescan.org/tx/0xc011c5a8e682265b8c5f731a271cb947c3b0b4c86ae90e3db30a7c2f005415de) forged `InvalidSignature` |
 | **Spend broadcaster** | an **automated relayer run by the user**, on their own machine with their own key (as `scripts/demo.ts` does) | `BROADCASTER_ROLE` on Spend only | submits owner-signed routine payments | sign, or change rules: [3h-1](https://sepolia.basescan.org/tx/0xcd43a838acd2ed59885a5edd23aafccac1ec64e46a97cbb2067d0255d18cb47d), [3h-2](https://sepolia.basescan.org/tx/0x9ceb3d10bd7d25352e76e6101640cc9917d57e891f2b5964529b9dd38544f481), [3h-3](https://sepolia.basescan.org/tx/0xc011c5a8e682265b8c5f731a271cb947c3b0b4c86ae90e3db30a7c2f005415de). Spend has no review step for it to skip |
 | **Guardian** | a human | `RECOVERY_ROLE` on both | starts recovery; after the one-day lock, takes over the Vault | spend: [3e-1](https://sepolia.basescan.org/tx/0xd5e458f9aeae9e75491e9d5999b73b6d074c76618df36efb8fa2ccfd6dfe3dad), [3e-2](https://sepolia.basescan.org/tx/0x66de4d480ec384b50352d89962a65294a28881b5672576bca45346b96240b72b) `NoPermission(GUARDIAN)`; change rules: [3i-1](https://sepolia.basescan.org/tx/0x393390529afb5171255cbc55429a4c8b42b3f219aaa7081da3cedbfd3b402fc1), [3i-2](https://sepolia.basescan.org/tx/0xfafa1610c1e4132b39a5c9d19f6fd2f10f0d66918a91aabeab6bcd50043f659d) |
-| **Authoring agent** (Niyam) | software | **no key, no role, no funds** | reads history, proposes the rulebook, renders the review | anything on-chain. Niyam never runs a relayer or holds a broadcaster key (ARCHITECTURE §8 invariant 1) |
+| **Niyam** (rulebook author) | software | **no key, no role, no funds** | reads history, proposes the rulebook, renders the review | anything on-chain. Niyam never runs a relayer or holds a broadcaster key (ARCHITECTURE §8 invariant 1) |
 
 The **Vault broadcaster stays human.** Only the Spend broadcaster is automated, and it is the user's own process, not
 Niyam's. This follows the sponsor's guidance against an agent holding the Broadcaster role to skip review: the Vault
-is where review happens, and no agent holds a key there.
+is where review happens, and no agent holds the Broadcaster role there; an agent may at most request a payment
+([ENFORCEMENT_FINDINGS §10](docs/ENFORCEMENT_FINDINGS.md#10-a-governed-agent-can-request-cannot-pay)).
 
 ## Prize directions → evidence
 
