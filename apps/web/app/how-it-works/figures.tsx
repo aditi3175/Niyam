@@ -51,7 +51,7 @@ export function KeepsFig() {
   const step = refusedStepId();
   return (
     <Fig id="keeps"
-      label={`A payment goes through the Niyam guard. Listed payee ${short(payee)}: paid. Look-alike ${short(lookalike)}: refused even with the owner's signature. Vault waits one day; Spend has no wait; a rule change needs owner and broadcaster and is not time-locked; Niyam holds no key; your agent can request a payment but can't pay.`}
+      label={`A payment goes through the account's guard. Listed payee ${short(payee)}: paid. Look-alike ${short(lookalike)}: refused even with the owner's signature. Vault waits one day; Spend has no wait; a rule change needs owner and broadcaster and is not time-locked; Niyam holds no key; your agent can request a payment but can't pay.`}
       caption="Niyam proposes the rules (no key) · you sign · a separate key submits · the contract refuses the rest.">
       <div className="hiw-line">
         <div className="hiw-box"><span className="hiw-k">payment</span><span>owner signs</span></div>
@@ -62,7 +62,7 @@ export function KeepsFig() {
           <li className="ok"><span className="hiw-mark">✓</span><span className="hiw-k">listed payee</span><code title={payee}>{short(payee)}</code><strong>paid</strong></li>
           <li className="bad"><span className="hiw-mark">✕</span><span className="hiw-k">look-alike</span><DiffShort a={lookalike} other={payee} />
             <strong>refused even with the owner&rsquo;s signature</strong>
-            {step ? <Link href={`/proof#${step}`}>step {step} →</Link> : null}</li>
+            {step ? <Link href={`/proof#${step}`}>see it refused →</Link> : null}</li>
         </ul>
       </div>
       <ul className="hiw-chips">

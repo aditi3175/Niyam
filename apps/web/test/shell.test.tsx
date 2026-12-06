@@ -104,3 +104,13 @@ test('/proof: "Your agent can ask. Only you can pay." — every item from proof-
   assert.ok(sec.includes('Removing your agent stops new requests. Requests already waiting stay until you approve or cancel them.'));
   assert.ok(PROOF.agent.clock.releaseTime > 0 && PROOF.agent.setup.every((r) => r.ok) && PROOF.agent.rows.every((r) => r.ok));
 });
+
+test('each sub-page shares its own title and description, with the site preview image', async () => {
+  for (const m of [await import('../app/how-it-works/page')]) {
+    const md = m.metadata as any;
+    assert.equal(md.openGraph.title, `${md.title} · Niyam`);
+    assert.equal(md.openGraph.description, md.description);
+    assert.equal(md.twitter.title, md.openGraph.title);
+    assert.equal(md.openGraph.images[0].url, '/opengraph-image');
+  }
+});

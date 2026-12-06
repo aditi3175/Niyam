@@ -1,11 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { HistoryFig, KeepsFig, StepsFig } from './figures';
+import { pageMeta } from '../page-meta';
 
-export const metadata: Metadata = {
-  title: 'How it works',
-  description: 'Niyam reads an address’s history, proposes the payees, and the account refuses everything else on-chain.',
-};
+export const metadata: Metadata = pageMeta('How it works', 'Niyam reads an address’s history, proposes the payees, and the account refuses everything else on-chain.');
 
 /** Three pictures: your history becomes the rules; the account keeps them; what you do. Every fact is one /proof shows. */
 export default function HowItWorks() {
