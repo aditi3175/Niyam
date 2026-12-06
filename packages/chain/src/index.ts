@@ -29,9 +29,17 @@ import type { NetworkConfig } from '@niyam/config';
 export { ROLES, NIYAM_PAY_SELECTOR, GC, GC_OPS, RBAC, RBAC_OPS, TxAction };
 export const NIYAM_PAY_OP_TYPE = keccak256(toBytes(NIYAM_PAY_OPERATION));
 
+/**
+ * The mint's gas limit: 2^24 = 16,777,216, the per-transaction gas cap of EIP-7825, which Base Sepolia enforces. A mint
+ * uses about 16.15M but needs about 16.6M *available* (the factory's nested init under EIP-150's 63/64 rule): with
+ * 16.5M it reverts OperationFailed(). So the limit is the cap itself, set explicitly on every mint (scripts and the
+ * /provision page alike), never left to a wallet's estimate plus padding.
+ */
+export const MINT_GAS_LIMIT = 16_777_216n;
+
 /** Explicit gas limits (the proof's). Nothing here calls eth_estimateGas. */
 export const GAS = {
-  mint: 16_777_216n, // catalog sendWithGasLimit
+  mint: MINT_GAS_LIMIT, // = the catalog sendWithGasLimit on capped networks
   fund: 100_000n,
   deploy: 200_000n,
   configBatch: 2_000_000n,
@@ -182,11 +190,15 @@ export async function submitBatch(ctx: Ctx, kind: 'guard' | 'role', meta: MetaTr
 }
 
 /** Self-owner mint (ARCHITECTURE §3.3): the wallet that sends it becomes the owner. */
+/**
+ * Mint with the explicit MINT_GAS_LIMIT. `precheck`: first simulate the same call, with the same gas, on `pub` (the
+ * page's public RPC), so a mint that would revert fails here with its decoded reason before the wallet is asked.
+ */
 export async function mintAccount(pub: PublicClient, ownerWallet: WalletClient, net: NetworkConfig, chain: Chain,
-  p: { owner: Address; broadcaster: Address; recovery: Address; timeLockPeriodSec: bigint }) {
-  const factory = new BasicFactory(pub, ownerWallet, net.contracts.BasicFactory, chain, GAS.mint);
+  p: { owner: Address; broadcaster: Address; recovery: Address; timeLockPeriodSec: bigint }, opts: { precheck?: boolean } = {}) {
+  const factory = new BasicFactory(pub, ownerWallet, net.contracts.BasicFactory, chain, MINT_GAS_LIMIT);
   const r = await factory.cloneBlox({ initialOwner: p.owner, broadcaster: p.broadcaster, recovery: p.recovery, timeLockPeriodSec: p.timeLockPeriodSec },
-    { from: p.owner, gas: GAS.mint, ...SEND });
+    { from: p.owner, gas: MINT_GAS_LIMIT, simulationMode: opts.precheck ? 'strict' : SEND.simulationMode });
   const receipt = await pub.waitForTransactionReceipt({ hash: r.hash, timeout: 180_000 });
   const account = factory.cloneAddressFromReceipt(receipt);
   return { hash: r.hash, receipt, account: account ? (account as Address) : undefined, factory };

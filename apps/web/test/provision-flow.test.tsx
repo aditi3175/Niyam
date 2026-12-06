@@ -39,3 +39,12 @@ test('connect: switches to Base Sepolia, adds it when the wallet does not know i
   const refused = { request: async ({ method }: { method: string }) => { if (method === 'eth_chainId') return '0x1'; throw Object.assign(new Error('User rejected'), { code: 4001 }); } };
   await assert.rejects(ensureChain(refused, net), /User rejected/);
 });
+
+test('an empty revert reason reads as a plain sentence, not "reverted with the following reason:" and nothing', async () => {
+  const { plainError } = await import('../app/provision-flow');
+  const empty = new Error('The contract function "cloneBlox" reverted with the following reason:\n\n\nContract Call:\n  address: 0xd0b7');
+  assert.match(plainError(empty), /^the wallet reports the transaction would fail, without a reason\. Nothing was sent\..*16,777,216/);
+  assert.match(plainError(new Error('The contract function "cloneBlox" reverted.\n\nDetails: x')), /without a reason/);
+  assert.equal(plainError(new Error('The contract function "cloneBlox" reverted with the following reason:\nRestrictedOwner\n')), 'The contract function "cloneBlox" reverted with the following reason: RestrictedOwner');
+  assert.equal(plainError(new Error('User rejected the request.\nDetails')), 'User rejected the request.');
+});

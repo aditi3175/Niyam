@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPublicClient, createWalletClient, custom, http, getAddress, isAddress, type Address, type Chain, type WalletClient } from 'viem';
 import { base, baseSepolia } from 'viem/chains';
 import { NETWORKS, rpcUrl, VAULT_MIN_TIMELOCK_SEC, type NetworkKey } from '@niyam/config';
-import { mintAccount, signPackage, packageToJson, auditPermissions, readRoles, walletSigner, NIYAM_PAY_SELECTOR, type Ctx } from '@niyam/chain';
+import { mintAccount, signPackage, packageToJson, auditPermissions, readRoles, walletSigner, NIYAM_PAY_SELECTOR, MINT_GAS_LIMIT, type Ctx } from '@niyam/chain';
 import type { Encoded } from '@niyam/encoder';
 import type { ReviewChoice } from './review-screen';
 import { short, kept } from './format';
@@ -74,7 +74,7 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
 
   async function run(label: string, f: () => Promise<void>) {
     setBusy(label); setError(undefined);
-    try { await f(); } catch (e) { setError(`${label}: ${String((e as Error)?.message ?? e).split('\n')[0]}`); } finally { setBusy(undefined); }
+    try { await f(); } catch (e) { setError(`${label}: ${plainError(e)}`); } finally { setBusy(undefined); }
   }
 
   const connect = () => run('Connect', async () => {
@@ -103,7 +103,8 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
 
   const mint = (k: Acct) => run(`Mint ${k === 'vault' ? 'Vault' : 'Spend'}`, async () => {
     const broadcaster = getAddress(k === 'vault' ? roles.vaultBroadcaster : roles.spendBroadcaster);
-    const m = await mintAccount(pub as any, wallet!, net, chain, { owner: owner!, broadcaster, recovery: getAddress(roles.guardian), timeLockPeriodSec: BigInt(VAULT_MIN_TIMELOCK_SEC) });
+    // explicit gas (MINT_GAS_LIMIT, the EIP-7825 cap), pre-checked on the public RPC with that same gas before the wallet is asked
+    const m = await mintAccount(pub as any, wallet!, net, chain, { owner: owner!, broadcaster, recovery: getAddress(roles.guardian), timeLockPeriodSec: BigInt(VAULT_MIN_TIMELOCK_SEC) }, { precheck: true });
     if (m.receipt.status !== 'success' || !m.account) throw new Error('the mint transaction failed.');
     const r = await readRoles(pub as any, chain, m.account, owner!);
     const recovery = getAddress(roles.guardian);
@@ -256,6 +257,21 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
       {error ? <div className="error-box" role="alert"><p>{error}</p></div> : null}
     </section>
   );
+}
+
+/**
+ * The first line of an error, in plain words. A revert with no reason (viem: "reverted with the following reason:"
+ * followed by nothing, or "reverted." alone) says so plainly instead of showing an empty reason.
+ */
+export function plainError(e: unknown): string {
+  const msg = String((e as Error)?.message ?? e);
+  const first = msg.split('\n')[0]!.trim();
+  const withReason = /reverted with the following reason:/.test(msg);
+  const reason = msg.match(/reverted with the following reason:[ \t]*\n?([^\n]*)/)?.[1]?.trim();
+  if (withReason ? !reason : /reverted\.?$/.test(first)) {
+    return `the wallet reports the transaction would fail, without a reason. Nothing was sent. Check that the wallet is on Base Sepolia and that the gas limit is ${MINT_GAS_LIMIT.toLocaleString('en-US')}, then try again.`;
+  }
+  return withReason ? `${first} ${reason}` : first;
 }
 
 /**
