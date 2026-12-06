@@ -1,160 +1,110 @@
 # Demo video script
 
-**Target length:** 3:50, inside the prize's 2–4 minute window. Hard ceiling 4:00.
-**Structure:** the three beats (plus a cancel) of [ARCHITECTURE §2.5](../ARCHITECTURE.md#25-the-demo-is-a-refusal-and-the-refusal-has-a-name),
-with a short setup before them and a close after.
-**Network:** every on-chain beat runs on **Base Sepolia (84532)**, Niyam's deployment network, and ends on a
-`sepolia.basescan.org` page: that page is the evidence. The scan page reads **Base mainnet** history (read-only); say
-which is which whenever both are on screen.
-**Commands and timing:** [RECORDING_RUNBOOK.md](RECORDING_RUNBOOK.md). Recording day: **Sat 5 Dec 2026**, built around
-the two clocks that release at **20:35 IST** (15:05 UTC).
+**Length:** 3:50, hard limit 4:00. **What is on screen and what is said, clip by clip.** How to prepare, which tabs to
+open and how to record: [RECORDING_RUNBOOK.md](RECORDING_RUNBOOK.md).
 
-## Before recording
+Every account in this video is on **Base Sepolia (84532)**. The scan reads **Base mainnet** history, read-only.
 
-- [ ] `pnpm freshness` passes on the day. Paste the output into the recording notes.
-- [ ] `pnpm demo preflight` prints **GO**.
-- [x] The §3.7 figures are re-checked against Scam Sniffer's own report, not the press. If they cannot be verified,
-      cut the line. Attribute them on screen as **"Source: Scam Sniffer, via Decrypt / Cointelegraph"**.
-      *Checked 2026-12-06 against Decrypt (357450) and Cointelegraph. Scam Sniffer primary report not located.*
-- [ ] Every row of the README judge table opens on Basescan.
-- [ ] The look-alike in Beat 2 is one we generated from our own payee (last character changed). **Never use a
-      stranger's poisoned address.** Say so.
-- [ ] Every address on screen is truncated (`0x1234…abcd`), except on the review screen and the Beat 2 side-by-side,
-      where the full address with the differing character highlighted *is* the point.
-- [ ] Browser zoom 125%, terminal font ≥ 20 pt, notifications off, no other tabs, no `.env` or key on screen.
+## Clip table
 
----
+| # | Time | On screen | Say |
+| :-: | --- | --- | --- |
+| 1 | 0:00–0:20 | Black, one line at a time. Caption: **Source: Scam Sniffer, via Decrypt / Cointelegraph** | "One victim lost $12.25 million by copying a look-alike address out of their own history." |
+| 2 | 0:20–0:45 | Home → **Poisoning case** → the payees, then the planted look-alike | "Niyam reads your history and proposes rules. No AI model decides, no key." |
+| 3 | 0:45–1:05 | The review screen → README judge table, rows 1–4 | "Every call is shown before I sign. Two Bloxchain accounts on Base Sepolia: a Vault that waits a day, and a Spend account." |
+| 4 | 1:05–1:20 | Terminal `pnpm demo beat1` (live) → Basescan **Success** | "Someone I've paid before: allowed." |
+| 5 | 1:20–1:55 | Terminal `pnpm demo beat2` (live): hold on the one-character difference and **Signature VALID** → Basescan **Fail**, `TargetNotWhitelisted` | "Same owner, valid signature, one character different. The account refused it on-chain. Nothing moved." |
+| 6 | 1:55–2:25 | Recorded Basescan pages: guardian refused → Vault request → cancelled → clock 1 approved after the one-day wait | "The guardian can't spend. Every Vault payment waits a day, so I can cancel it. This one I kept: released on 5 December, then approved." |
+| 7 | 2:25–2:55 | `/proof`, the agent section: A1 **PENDING** with its release time → A3 refused on Basescan → A7 cancelled → A9 refused | "My agent holds one custom role that can only request. It asked; the payment waits a day for me. It can't approve itself. I cancelled one request, and after I removed it, it was refused. Your agent can ask. Only you can pay." |
+| 8 | 2:55–3:20 | My recorded Rabby run on the live site: mint (gas limit 16,777,216) → sign → submitted by the broadcaster → read back **Protected**. Caption: **Live site, Rabby wallet, Base Sepolia** | "On the live site, from a Rabby wallet: mint, sign, a separate broadcaster submits. Read back: Protected." |
+| 9 | 3:20–3:35 | `/provision` → **Check an account already provisioned** → **Read back** → **Protected** | "Anyone can check our accounts. No wallet needed." |
+| 10 | 3:35–3:50 | README judge table → the empty scan box | "Niyam proposes. The Bloxchain account enforces. Niyam holds no key." |
 
-## 0:00–0:20 · Cold open: the wound
+The clip lengths you asked for add up to 4:00. To land on 3:50, clips 7 and 8 are 5 s shorter: agent 30 s,
+provision 25 s.
 
-**On screen:** black. One line of text at a time.
+## Clip notes
 
-> One victim lost twelve and a quarter million dollars by copying a look-alike address out of their own transaction
-> history. *(Source: Scam Sniffer, via Decrypt / Cointelegraph, January 2026.)*
+**1 · Opening.** Text only, white on black. Keep the source caption on screen for the whole clip.
 
-**VO:**
-> They didn't have a weak key. They didn't click a bad link. They signed a perfectly valid transaction to the wrong
-> address. Bloxchain says it best: *a valid signature isn't the whole decision.*
-> Niyam proposes the rules with no key, you sign, a separate key submits, and the account refuses anything outside
-> the rulebook, even with your signature.
+**2 · Scan.** The Poisoning case is pre-scanned. Its label says so; do not call it live. Point at a payee with its
+count, then at the planted look-alike, with the differing characters marked.
 
-## 0:20–0:55 · Authorship: Niyam proposes the rulebook
+**3 · Review.** Scroll the review screen past both batches and the line *"Not granted to any role: native ETH transfer,
+token transfer/transferFrom/approve."* Then show judge table rows 1–4. Caption:
+`BasicFactory 0xd0b7…8da8 · @bloxchain/contracts 2.0.0 · Base Sepolia 84532`.
 
-**On screen:** the Niyam page. The line *"The scan reads Base mainnet history… accounts are deployed on Base
-Sepolia"* is visible. Paste `0x468B…9195` (a real Base address) and press **Read the rulebook**.
+**4 · Beat 1, live.** Spend pays its listed payee `0x976F…F523`. Owner signs, the Spend broadcaster submits. End on the
+Basescan page showing **Success**.
 
-**VO:**
-> Recipient allowlists already exist. Safe is shipping one, and Zodiac and Bloxchain have the pieces. Almost nobody
-> turns them on, because you'd have to rebuild your own history by hand. Niyam reads it for you.
+**5 · Beat 2, live.** The same owner signs a payment to `0x976F…f520`, one character away from the payee. Hold 2 s on
+the two addresses and on **Signature VALID**. Then the red `TargetNotWhitelisted` line, then Basescan **Fail**. Hold
+2 s.
 
-**On screen:** the rulebook fills in. Point at, in order:
-1. **Payees**: the payee with its count and last-seen date.
-2. **Hazards**: the planted look-alike pair, differing characters marked, tagged *poison* — never paid.
-3. The small note: *"Rationales are template text; no model is used."*
+**6 · Guardian, wait, cancel (recorded links only).** Caption: **Recorded on Base Sepolia, 4–5 Dec**.
+- The guardian tries to spend (proof account, same contracts and roles): `NoPermission`
+  [`0xd5e4…3dad`](https://sepolia.basescan.org/tx/0xd5e458f9aeae9e75491e9d5999b73b6d074c76618df36efb8fa2ccfd6dfe3dad).
+- A Vault payment is requested and then cancelled before release, so nothing moves:
+  [`0x4bb6…c942`](https://sepolia.basescan.org/tx/0x4bb6d2864e4cc8f874d238ed353da1a6bbd9a7d72835a2df16b068633d3fc942) →
+  [`0x536f…69db`](https://sepolia.basescan.org/tx/0x536f94226bb3ffdabd09e1e73ad1f466df036487456b8a9b6187c208bd7869db).
+- Clock 1: requested
+  [`0xa3b8…82c7`](https://sepolia.basescan.org/tx/0xa3b8127e7c5e2fe609bc84e825fe48ce968216d983b0b3cc458cd8cbf54182c7),
+  released 2026-12-05 15:05:41 UTC (20:35:41 IST), approved by the owner at 15:06:43 UTC (20:36 IST)
+  [`0x8d1d…4fd7`](https://sepolia.basescan.org/tx/0x8d1d5f3b1b432f3ff6c3fd18d03d94785aa16fb1712e9e8445e1b4d9fdcb4fd7).
 
-**VO:**
-> Every rule is counted from the chain: who you paid twice or more, what you called, and a look-alike someone planted
-> in this history. Niyam proposes. It never holds a key.
+**7 · Your agent.** Caption: **Custom role `AGENT_REQUESTER` · permission: request only
+(`EXECUTE_TIME_DELAY_REQUEST`)**. Your agent holds no Owner, Broadcaster or Recovery role.
+- A1, its request to the listed payee: **PENDING**, release 2026-12-07 00:14:07 UTC (05:44:07 IST)
+  [`0x21e7…8d13`](https://sepolia.basescan.org/tx/0x21e7eb8d75942af619a1166b0b6467a48984f28cfcb1025d69a9d5db258e8d13).
+- A3, it tries to approve its own request: `NoPermission`
+  [`0x7d87…252d`](https://sepolia.basescan.org/tx/0x7d87a5817eb849a74cf97658cbffc4c0b17f02ca07ce08d2ff952656bd39252d).
+- A7, it asks again and the owner cancels: request
+  [`0xc679…5794`](https://sepolia.basescan.org/tx/0xc67971e58d21f6c286eba633082b5347f72acbeeeb06584f9c6f3c927a985794) →
+  cancel [`0x6eb7…228d`](https://sepolia.basescan.org/tx/0x6eb74323a18b918f3d4f98cc93b30fd006345514a8aea46027a08e9893cf228d).
+- A9, the owner removes it
+  [`0xe7fe…b557`](https://sepolia.basescan.org/tx/0xe7fe8494839a8e20c1cdba7fb0fd8c31d0da7839f0df4c03d7addb7263c6b557)
+  and its next request is refused, `NoPermission`
+  [`0xe1a5…1161`](https://sepolia.basescan.org/tx/0xe1a51fa706e4f199ca925630a793ac70977c9dd054f02101b0ac2192c6361161).
 
-## 0:55–1:20 · Review, then two accounts
+If you record after A1's release time, say "it waited its day", not "it is waiting".
 
-**On screen:** scroll to the review screen: the Vault and Spend batches, full addresses, the verbatim line *"Not
-granted to any role: native ETH transfer, token transfer/transferFrom/approve."* Then cut to the README judge table,
-rows 1–4, and click the Vault address on Basescan.
+**8 · Provision, Rabby, live site.** This is your own recording of run 2 (ENFORCEMENT_FINDINGS §9). Show the gas limit
+**16,777,216** in Rabby's confirm screen, then the signing, then the submitted batches on Basescan: Vault guard
+[`0x4c79…c9b4`](https://sepolia.basescan.org/tx/0x4c7931f4425cd844f870bd58bb8d659f01b1a67bf9ead3b2773ff42ebd30c9b4)
+and Spend guard
+[`0xb400…c31a`](https://sepolia.basescan.org/tx/0xb4004b81d0534ef6d214a2d375f9cdacd917fd7fa96086267438d6dfd79cc31a),
+both `COMPLETED`. End on **Protected**. A page read-back clicked before submission says "Not protected yet"
+(correct then, since the batches were not on-chain yet), so don't end on it. If your recording has only that one, end
+on the wallet-free check with run 2's Vault `0x420b…311b` and Spend `0x3E70…70d3`.
 
-**VO:**
-> Before anything is signed, every call in every batch is shown, decoded. Two governed Bloxchain accounts on Base
-> Sepolia, minted from my own wallet with the official factory: a Vault with a one-day time lock and a guardian, and a
-> Spend account for everyday money. No role can move ETH except to the list.
+**9 · Anyone can check.** The box is prefilled with run 1's Vault `0x0Fdd…7C12` and Spend `0xf19a…A9D3`. Click
+**Read back**; both say **Protected**. No wallet is connected.
 
-**Caption:** `BasicFactory 0xd0b7…8da8 · @bloxchain/contracts 2.0.0 · Base Sepolia 84532`
+**10 · Close.** The judge table scrolled once, then the empty scan box. Last frame: the scan box with the cursor in
+it.
 
-**On screen (2 s, over the Basescan page):** the README's *Who holds what* table. Caption:
-`Owner (you, signs) · Vault broadcaster (you, 2nd device) · Spend broadcaster (your own key, your machine) · Guardian (a 2nd person) · Niyam: no key, no role`
+## Facts this script relies on
 
-**VO (one line, append):**
-> Four keys, all yours or your guardian's. The Vault's broadcaster is a person on a second device; Niyam holds none.
+| Fact | Value | Source |
+| --- | --- | --- |
+| Totals the site shows | 70 steps on-chain, 0 failed, 30 refused, 4 runs | `apps/web/app/proof-data.json` (`pnpm proof-data`) |
+| The runs | proof run 2026-12-04 · run with your agent 2026-12-06 · browser-wallet runs, MetaMask and Rabby, 2026-12-06 | the same |
+| A1's release | 2026-12-07 00:14:07 UTC = 05:44:07 IST | `docs/onchain/agent-proof-84532-2026-12-06T00-13-55-264Z.json` |
+| Clock 1 | released 2026-12-05 15:05:41 UTC, approved 15:06:43 UTC | `docs/onchain/clock-84532-1-2026-12-05T15-06-43-207Z.json` |
+| Browser run 1 | MetaMask; mints sent from the page on localhost because MetaMask's relay failed on the live site | `docs/onchain/browser-provision-84532-2026-12-06.json` |
+| Browser run 2 | Rabby, all on the live site; 2 reverted attempts at Rabby's own gas limit 150,000, then 16,777,216 set by hand | `docs/onchain/browser-provision-84532-2026-12-06-rabby.json` |
+| FEEDBACK 14 | a request-only role needs a handler grant that can never be removed | [FEEDBACK.md](../FEEDBACK.md) |
+| FEEDBACK 15 | removing your agent stops new requests; its pending ones stay approvable until you cancel them | the same |
+| FEEDBACK 16 | the mint needs the whole 16,777,216 per-transaction gas cap; MetaMask's relay could not send it from the live site, and Rabby needed it set by hand | the same |
 
-## 1:20–1:35 · Beat 1: allowed
+## Never say
 
-**On screen:** terminal, `pnpm demo beat1`. The green **ALLOWED · record COMPLETED** line, then the Basescan link
-opened: **Success**.
-
-**VO:**
-> From Spend, to someone I've paid before. My signature, my own Spend broadcaster submits. Allowed.
-
-## 1:35–2:10 · Beat 2: rejected (the product)
-
-**On screen:** `pnpm demo beat2`. Hold on the two full addresses with the one differing character highlighted, and the
-line **Signature VALID — recovers to the legitimate OWNER**.
-
-**VO:**
-> Now the attack. Same owner, same key, a valid signature, to an address that differs by one character.
-
-**On screen:** the red **REVERTED ON-CHAIN · TargetNotWhitelisted(0x976F…f520 (the look-alike), niyamPay)**. Open the
-Basescan link: **Fail**. Hold two seconds.
-
-**VO:**
-> It reverts on-chain, and the error names the poisoned address. Not a warning you can click through: the account
-> refused it. Nothing moved.
-
-## 2:10–2:25 · Beat 3a: the guardian cannot spend
-
-**On screen:** `pnpm demo beat3a` → **REVERTED ON-CHAIN · NoPermission(… (the guardian))**, Basescan link.
-
-**VO:**
-> The guardian, a second person on the recovery role, tries to spend from the Vault: `NoPermission`.
-
-## 2:25–2:45 · Cancel: review before settle, the "cancelled" leg
-
-**Record before beat3b/beat3c** (the Vault must still be the owner's). **On screen:** `pnpm demo cancel` → a new
-request **PENDING** with tomorrow's releaseTime, then **CANCELLED · nothing moved**, and the line **Clocks unchanged**.
-Open the cancel tx on Basescan: **Success**.
-
-**VO:**
-> Every Vault payment waits a day. That day is for this: I change my mind, and cancel it. Nothing moved.
-
-## 2:45–3:15 · Beat 3b/3c: review before settle, then recovery
-
-**On screen:** `pnpm demo clocks` — both requests **PENDING**, requested yesterday, releaseTime 20:35 IST, the
-countdown reaching **RELEASED**. Then `pnpm demo beat3b` → **COMPLETED · waited one day**. Then
-`pnpm demo beat3c --yes` → **RECOVERED · Vault owner is now the guardian**.
-
-**VO:**
-> This one I kept. Requested yesterday, it releases now, and I approve it. The guardian's recovery also waited its
-> day. Approved: the guardian now owns the Vault.
-
-## 3:15–3:35 · Beat 4: your agent can ask, only you can pay
-
-**On screen:** `/proof#agent`, the row of results: **Asks to pay a listed payee · PENDING**, then the five ✕ rows
-(look-alike, approves its own request, cancels, changes the rules, sends ETH out), then **Asks again: you cancel it**.
-Open the look-alike row on Basescan: **TargetNotWhitelisted**. (ENFORCEMENT_FINDINGS §10.)
-
-**VO:**
-> My own agent holds one key with one permission: it can ask to pay someone I've paid before. That request waits a
-> day for me. It can't pay a look-alike, approve itself, cancel, change the rules or send ETH out. Your agent can
-> ask. Only you can pay.
-
-## 3:35–3:50 · Close
-
-**On screen:** the README judge table, every row linked. Then the scan page with an empty input.
-
-**VO:**
-> Niyam proposes the rules from your own history. The account enforces them. Niyam can never move your money. Paste
-> your own address: no wallet needed.
-
----
-
-## Honesty constraints for the edit
-
-- Do **not** say "every token" or "any payment". The refusal covers **native ETH to EOA payees**. If a caption is
-  needed: *"ETH payments; ERC-20 recipients are not enforced by the guard."*
-- Do **not** say "caps" or "spending limit". There is no on-chain cap.
-- Do **not** say rule changes wait a day. They don't; they need two keys.
-- Do **not** say an AI or a model judges or writes rules. The rulebook is computed; no model is used.
-- Do **not** mention a watcher or verdicts. It was cut.
-- Do **not** call Niyam a relayer or say an agent broadcasts. The Spend broadcaster is the user's own process; the Vault
-  broadcaster is a person. Niyam holds no key.
-- Do **not** say "Base" for the accounts without "Sepolia". The scan reads Base mainnet; the accounts are on Base Sepolia.
-- Do **not** show a `FAILED` record as a refusal. A refusal is a reverted transaction.
-- If a clock beat is filmed late, do not cut the footage to imply it executed sooner than its releaseTime.
+- **"every token" or "any payment".** Say **"ETH payments"**. Token recipients are not enforced by the guard.
+- **"spending limit" or "cap".** There is no on-chain cap.
+- **"rule changes wait a day".** They don't wait; they need **two keys**.
+- **"AI decides"** or "a model writes the rules". The rules are computed.
+- **"Base" alone for the accounts.** Say **Base Sepolia**. Only the scan reads Base mainnet.
+- **Never call Niyam an agent.** "Agent" only ever means *your* agent. Never use "relayer". Never pair "payment" with
+  "agent".
+- Don't show a `FAILED` record as a refusal; a refusal is a reverted transaction. Don't cut recorded footage so it
+  looks live or sooner than its release time.
