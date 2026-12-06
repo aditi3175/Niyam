@@ -5,23 +5,23 @@ open and how to record: [RECORDING_RUNBOOK.md](RECORDING_RUNBOOK.md).
 
 Every account in this video is on **Base Sepolia (84532)**. The scan reads **Base mainnet** history, read-only.
 
-## Clip table
+## Clip table: the final read-aloud script
+
+Read the **Say** column word for word. It reuses the lines already recorded from the earlier script wherever they are
+still true; only clips 8 and 9 are new. About 375 words, roughly 2:30 of speech, so the holds on screen fit in 3:50.
 
 | # | Time | On screen | Say |
 | :-: | --- | --- | --- |
-| 1 | 0:00–0:20 | Black, one line at a time. Caption: **Source: Scam Sniffer, via Decrypt / Cointelegraph** | "One victim lost $12.25 million by copying a look-alike address out of their own history." |
-| 2 | 0:20–0:45 | Home → **Poisoning case** → the payees, then the planted look-alike | "Niyam reads your history and proposes rules. No AI model decides, no key." |
-| 3 | 0:45–1:05 | The review screen → README judge table, rows 1–4 | "Every call is shown before I sign. Two Bloxchain accounts on Base Sepolia: a Vault that waits a day, and a Spend account." |
-| 4 | 1:05–1:20 | Terminal `pnpm demo beat1` (live) → Basescan **Success** | "Someone I've paid before: allowed." |
-| 5 | 1:20–1:55 | Terminal `pnpm demo beat2` (live): hold on the one-character difference and **Signature VALID** → Basescan **Fail**, `TargetNotWhitelisted` | "Same owner, valid signature, one character different. The account refused it on-chain. Nothing moved." |
-| 6 | 1:55–2:25 | Recorded Basescan pages: guardian refused → Vault request → cancelled → clock 1 approved after the one-day wait | "The guardian can't spend. Every Vault payment waits a day, so I can cancel it. This one I kept: released on 5 December, then approved." |
-| 7 | 2:25–2:55 | `/proof`, the agent section: A1 **PENDING** with its release time → A3 refused on Basescan → A7 cancelled → A9 refused | "My agent holds one custom role that can only request. It asked; the payment waits a day for me. It can't approve itself. I cancelled one request, and after I removed it, it was refused. Your agent can ask. Only you can pay." |
-| 8 | 2:55–3:20 | My recorded Rabby run on the live site: mint (gas limit 16,777,216) → sign → submitted by the broadcaster → read back **Protected**. Caption: **Live site, Rabby wallet, Base Sepolia** | "On the live site, from a Rabby wallet: mint, sign, a separate broadcaster submits. Read back: Protected." |
-| 9 | 3:20–3:35 | `/provision` → **Check an account already provisioned** → **Read back** → **Protected** | "Anyone can check our accounts. No wallet needed." |
-| 10 | 3:35–3:50 | README judge table → the empty scan box | "Niyam proposes. The Bloxchain account enforces. Niyam holds no key." |
-
-The clip lengths you asked for add up to 4:00. To land on 3:50, clips 7 and 8 are 5 s shorter: agent 30 s,
-provision 25 s.
+| 1 | 0:00–0:20 | Black, one line at a time. Caption: **Source: Scam Sniffer, via Decrypt / Cointelegraph** | "One victim lost twelve and a quarter million dollars by copying a look-alike address out of their own history. They didn't have a weak key. They didn't click a bad link. They signed a perfectly valid transaction to the wrong address." |
+| 2 | 0:20–0:45 | Home → **Poisoning case** → the payees, then the planted look-alike | "Niyam reads your history and proposes rules. Every rule is counted from the chain: who you paid twice or more, what you called, and a look-alike someone planted in this history. No AI model decides. Niyam proposes. It never holds a key." |
+| 3 | 0:45–1:05 | The review screen → README judge table, rows 1–4 | "Before anything is signed, every call in every batch is shown, decoded. Two Bloxchain accounts on Base Sepolia, minted from my own wallet with the official factory: a Vault that waits a day, with a guardian, and a Spend account for everyday money." |
+| 4 | 1:05–1:20 | Terminal `pnpm demo beat1` (live) → Basescan **Success** | "From Spend, to someone I've paid before. My signature, my own Spend broadcaster submits. Allowed." |
+| 5 | 1:20–1:55 | Terminal `pnpm demo beat2` (live): hold on the one-character difference and **Signature VALID** → Basescan **Fail**, `TargetNotWhitelisted` | "Now the attack. Same owner, same key, a valid signature, to an address that differs by one character. It reverts on-chain, and the error names the poisoned address. Not a warning you can click through: the account refused it. Nothing moved." |
+| 6 | 1:55–2:25 | Recorded Basescan pages: guardian refused → Vault request → cancelled → clock 1 approved after the one-day wait | "The guardian, a second person on the recovery role, tries to spend: NoPermission. Every Vault payment waits a day. That day is for this: I change my mind, and cancel it. Nothing moved. This one I kept: requested on the fourth, released on the fifth, and I approved it. The guardian's recovery also waited its day: the guardian now owns the Vault." |
+| 7 | 2:25–2:55 | `/proof`, the agent section: A1 **PENDING** with its release time → A3 refused on Basescan → A7 cancelled → A9 refused | "My own agent holds one key with one permission: it can ask to pay someone I've paid before. That request waits a day for me. It can't pay a look-alike, approve itself, cancel, change the rules or send ETH out. And once I remove it, it can't even ask. Your agent can ask. Only you can pay." |
+| 8 | 2:55–3:20 | My recorded Rabby run on the live site: mint (gas limit 16,777,216) → sign → submitted by the broadcaster → **Protected**. Caption: **Live site, Rabby wallet, Base Sepolia** | "On the live site, from a Rabby wallet: I mint both accounts, sign the rules, and a separate broadcaster submits them. Read back: Protected." |
+| 9 | 3:20–3:35 | `/provision` → **Check an account already provisioned** → **Read back** → **Protected** | "Anyone can check our accounts. No wallet needed: Protected." |
+| 10 | 3:35–3:50 | README judge table → the empty scan box | "Niyam proposes the rules from your own history. The Bloxchain account enforces them. Niyam holds no key and can never move your money. Paste your own address: no wallet needed." |
 
 ## Clip notes
 
