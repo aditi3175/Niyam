@@ -110,10 +110,10 @@ export function Fortress({ groups }: { groups: ProofGroup[] }) {
           const rows = rowsOf(g.id);
           const errs = errsOf(g.id);
           return (
-            <li key={g.id} className={`gate ${g.tone}`}>
+            <li key={g.id} className={`gate ${g.tone}`} title={errs.length ? `Reverted with ${errs.join(', ')}` : undefined}>
               <i aria-hidden />
               <strong>{rows.length}</strong>
-              <span>{g.label}{errs.length ? <code>{errs.join(' · ')}</code> : null}</span>
+              <span>{g.label}</span>
             </li>
           );
         })}

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '../page-meta';
 import type { ReactNode } from 'react';
 import { PROOF, REFUSED_ATTEMPTS, type ProofGroup, type ProofRow } from '../proof-data';
 import { short, shorten, utc, ist } from '../format';
@@ -6,10 +7,14 @@ import { ClockStatus, ClockTimeline } from './clock-status';
 import { Fortress, KeyMap, outcome, type Actor } from './diagrams';
 import { HashOpen } from './hash-open';
 
-export const metadata: Metadata = {
-  title: 'Proof on Base Sepolia',
-  description: 'Every on-chain proof step against the deployed Bloxchain accounts: what was tried, by whom, and where it ended.',
-};
+export const metadata: Metadata = pageMeta('Proof on Base Sepolia', 'Every on-chain proof step against the deployed Bloxchain accounts: what was tried, by whom, and where it ended.');
+
+/** A clock's recorded end, in plain words: the owner's approval of the Vault payment, or the guardian's recovery. */
+function approvalText(a: { status: string; by: string }): string {
+  if (a.status === 'COMPLETED' && a.by === 'OWNER') return 'approved by the owner';
+  if (a.status === 'COMPLETED' && a.by === 'GUARDIAN') return 'recovery completed by the guardian';
+  return `${a.status.toLowerCase()} by the ${a.by.toLowerCase()}`;
+}
 
 /** Inline Markdown from the README table: [text](url), `code`, **bold**. Addresses are shortened. */
 function Md({ s }: { s: string }) {
@@ -229,7 +234,7 @@ export default function ProofPage() {
             <span className="cl-when">{utc(c.releaseTime)} · {ist(c.releaseTime)}</span>
             <span className="cl-who">{c.approveBy}</span>
             <a className="ext" href={c.requestLink} target="_blank" rel="noreferrer">request ↗</a>
-            {c.approval ? <a className="ext" href={c.approval.link} target="_blank" rel="noreferrer">{c.approval.status} by {c.approval.by} ↗</a> : null}
+            {c.approval ? <a className="ext" href={c.approval.link} target="_blank" rel="noreferrer">{approvalText(c.approval)} ↗</a> : null}
           </li>
         ))}</ul>
       </section>

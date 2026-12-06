@@ -106,11 +106,23 @@ test('/proof: "Your agent can ask. Only you can pay." — every item from proof-
 });
 
 test('each sub-page shares its own title and description, with the site preview image', async () => {
-  for (const m of [await import('../app/how-it-works/page')]) {
+  for (const m of [await import('../app/how-it-works/page'), await import('../app/proof/page')]) {
     const md = m.metadata as any;
     assert.equal(md.openGraph.title, `${md.title} · Niyam`);
     assert.equal(md.openGraph.description, md.description);
     assert.equal(md.twitter.title, md.openGraph.title);
     assert.equal(md.openGraph.images[0].url, '/opengraph-image');
   }
+});
+
+test('/proof: clock links and gate labels in plain words; error names only in the tooltip', async () => {
+  const { default: ProofPage } = await import('../app/proof/page');
+  const html = renderToStaticMarkup(<ProofPage />);
+  assert.match(html, />approved by the owner ↗</);
+  assert.match(html, />recovery completed by the guardian ↗</);
+  assert.doesNotMatch(html, /COMPLETED by (OWNER|GUARDIAN)/);
+  const list = html.match(/<ul class="fort-list">[\s\S]*?<\/ul>/)![0];
+  assert.doesNotMatch(list.replace(/title="[^"]*"/g, ''), /NoPermission|TargetNotWhitelisted|SignerNotAuthorized/);
+  assert.match(list, /title="Reverted with [^"]*NoPermission/);
+  for (const t of ['(g, h, i)', 'RECOVERY_ROLE', 'Cancel beat']) assert.ok(!html.includes(t), t);
 });
