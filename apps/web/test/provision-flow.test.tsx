@@ -67,3 +67,12 @@ test('a wallet relay failure is not a revert: plain words, nothing was sent', as
   // a real revert still reads as one
   assert.match(plainError(new Error('The contract function "cloneBlox" reverted with the following reason:\nRestrictedOwner\n')), /reverted with the following reason: RestrictedOwner$/);
 });
+
+test('a mint the wallet sent with a lower gas limit says so, with the number it needs', async () => {
+  const { mintFailedMessage } = await import('../app/provision-flow');
+  // what the live page got (2026-12-06, tx 0x0f75…bc02): the wallet sent the mint with 150,000 gas
+  const h = '0x0f750043e45fb015f72d5774cb9e5199a92e91c7c174c3d58e1f446f53f2bc02';
+  assert.equal(mintFailedMessage(150_000n, h), `the mint reverted because your wallet sent it with a gas limit of 150,000; it needs 16,777,216. In the wallet's confirm screen, set the gas limit to 16,777,216 and try again. Only the fee for the failed transaction was spent (tx ${h}).`);
+  assert.equal(mintFailedMessage(16_777_216n, h), `the mint transaction reverted (tx ${h}).`);
+  assert.equal(mintFailedMessage(undefined, h), `the mint transaction reverted (tx ${h}).`);
+});

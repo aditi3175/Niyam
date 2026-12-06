@@ -105,7 +105,11 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
     const broadcaster = getAddress(k === 'vault' ? roles.vaultBroadcaster : roles.spendBroadcaster);
     // explicit gas (MINT_GAS_LIMIT, the EIP-7825 cap), pre-checked on the public RPC with that same gas before the wallet is asked
     const m = await mintAccount(pub as any, wallet!, net, chain, { owner: owner!, broadcaster, recovery: getAddress(roles.guardian), timeLockPeriodSec: BigInt(VAULT_MIN_TIMELOCK_SEC) }, { precheck: true });
-    if (m.receipt.status !== 'success' || !m.account) throw new Error('the mint transaction failed.');
+    if (m.receipt.status !== 'success' || !m.account) {
+      // a wallet may replace the page's gas limit with its own (seen live: 150,000); the mint then runs out of gas
+      const sent = await pub.getTransaction({ hash: m.receipt.transactionHash }).catch(() => undefined);
+      throw new Error(mintFailedMessage(sent?.gas, m.receipt.transactionHash));
+    }
     const r = await readRoles(pub as any, chain, m.account, owner!);
     const recovery = getAddress(roles.guardian);
     if (r.owner.toLowerCase() !== owner!.toLowerCase() || r.broadcasters.length !== 1 || r.broadcasters[0]!.toLowerCase() !== broadcaster.toLowerCase()
@@ -260,6 +264,14 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
 }
 
 /** The wallet's own sending failed (a relay or Smart Transactions error): nothing reached the chain. */
+/** Why a mint that reached the chain failed, in plain words: most often the wallet lowered the gas limit. */
+export function mintFailedMessage(gasSent: bigint | undefined, hash: string): string {
+  const need = MINT_GAS_LIMIT.toLocaleString('en-US');
+  if (gasSent !== undefined && gasSent < MINT_GAS_LIMIT)
+    return `the mint reverted because your wallet sent it with a gas limit of ${gasSent.toLocaleString('en-US')}; it needs ${need}. In the wallet's confirm screen, set the gas limit to ${need} and try again. Only the fee for the failed transaction was spent (tx ${hash}).`;
+  return `the mint transaction reverted (tx ${hash}).`;
+}
+
 export const RELAY_MESSAGE = 'Your wallet could not send the transaction (its relay timed out). Nothing was sent. If MetaMask Smart Transactions is on, turn it off and try again.';
 const WALLET_RELAY = /relay error|FAILED_TIMEOUT|smart transaction/i;
 
