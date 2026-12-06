@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 const AUTO = [
   '.page-hero', '.doc-head', '.reading > h1', '.fig-head', '.pv', '.pv-all', '.hiw > section', '.hiw-out li', '.hiw-chips li',
   '.hiw-scope', '.read-end', '.step-chips li', 'details.step-group', '.clock-list li', '.safe-col', '.pc', '.pstep', '.acct-box',
-  '.start-card', '.prov-strip', '.lookalike', '.rbd', '.fort-list li', '.refused-box li', '.prov-deployed',
+  '.start-card', '.prov-strip', '.lookalike', '.rbd', '.fort-list li', '.refused-box li',
 ].join(', ');
 
 /**

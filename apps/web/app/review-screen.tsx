@@ -125,7 +125,7 @@ export function ReviewScreen({ rb, explorer, initialTicked = [], initialVaultPay
 
           <section className="acct-box spend" aria-labelledby="rv-spend">
             <h3 id="rv-spend">Spend <span className="acct-role">no wait, listed payees only, no on-chain cap</span></h3>
-            <h4>Pays</h4>
+            <h4>Payees the Spend account may pay</h4>
             {proposed.length ? (
               <ul className="weak">{proposed.map((p) => (
                 <li key={p.id}><FullAddr a={p.subject} partners={partners} explorer={explorer} /> — paid {p.evidence.occurrences}×</li>

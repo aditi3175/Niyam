@@ -106,7 +106,7 @@ test('/proof: "Your agent can ask. Only you can pay." — every item from proof-
 });
 
 test('each sub-page shares its own title and description, with the site preview image', async () => {
-  for (const m of [await import('../app/how-it-works/page'), await import('../app/proof/page')]) {
+  for (const m of [await import('../app/how-it-works/page'), await import('../app/proof/page'), await import('../app/provision/page')]) {
     const md = m.metadata as any;
     assert.equal(md.openGraph.title, `${md.title} · Niyam`);
     assert.equal(md.openGraph.description, md.description);

@@ -155,7 +155,7 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
           <input type="text" value={roles[f]} onChange={(e) => setRoles((r) => ({ ...r, [f]: e.target.value.trim() }))} placeholder="0x…" spellCheck={false} autoComplete="off" disabled={!!acct.vault.address} />
         </label>
       ))}
-      {owner && problems.length ? <ul className="warn small">{problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
+      {owner && problems.some((p) => p !== KEYS_MISSING) ? <ul className="warn small">{problems.filter((p) => p !== KEYS_MISSING).map((p) => <li key={p}>{p}</li>)}</ul> : null}
     </div>
   );
   const mintBody = (k: Acct) => (acct[k].address
@@ -194,7 +194,7 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
 
   const intro = (
     <p className="muted small">
-      Mints on {net.name} ({net.chainId}), Niyam&apos;s deployment network, whatever network the history above came from. Your wallet becomes the owner of both accounts (self-owner mint) and signs every batch in the review.
+      Mints on {net.name} ({net.chainId}), whatever network the history came from. Your wallet becomes the owner of both accounts and signs every batch in the review.
       Niyam holds no key. Each account&apos;s broadcaster submits what you signed; for the Vault, use a second device or a second person.
     </p>
   );
@@ -240,7 +240,7 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
     <section className="review" aria-labelledby="prov-h">
       <h2 id="prov-h">Provision: mint and protect your two accounts</h2>
       <p className="muted small">
-        Mints on {net.name} ({net.chainId}), Niyam&apos;s deployment network, whatever network the history above came from. Your wallet becomes the owner of both accounts (self-owner mint) and signs every batch in the review.
+        Mints on {net.name} ({net.chainId}), whatever network the history came from. Your wallet becomes the owner of both accounts and signs every batch in the review.
         Niyam holds no key. Each account&apos;s broadcaster submits what you signed; for the Vault, use a second device or a second person.
       </p>
       {!ready ? <p className="warn">Nothing to provision yet: the review must offer batches for both accounts.</p> : null}
@@ -292,11 +292,16 @@ export async function ensureChain(p: Eip1193, net: { chainId: number; name: stri
   if (now !== net.chainId) throw new Error(`the wallet is on chain ${now}, not ${net.name} (${net.chainId}).`);
 }
 
+/** Not shown as a warning (an empty field is not a mistake yet); it keeps Mint disabled until all three keys are named. */
+export const KEYS_MISSING = 'Name all three keys.';
+
 /** The key separation scripts/provision.ts asserts, checked before the first mint: four different keys, all six pairs. */
 export function rolesProblems(owner: string | undefined, r: { vaultBroadcaster: string; spendBroadcaster: string; guardian: string }): string[] {
   const out: string[] = [];
   const named: [string, string][] = [['Vault broadcaster', r.vaultBroadcaster], ['Spend broadcaster', r.spendBroadcaster], ['Guardian', r.guardian]];
-  for (const [n, v] of named) if (!isAddress(v, { strict: false })) out.push(`${n} is not an address.`);
+  // an empty field is not yet an error: the line under Mint already says to name the keys
+  for (const [n, v] of named) if (v && !isAddress(v, { strict: false })) out.push(`${n} is not an address.`);
+  if (named.some(([, v]) => !v)) return out.length ? out : [KEYS_MISSING];
   if (out.length) return out;
   const lc = (s: string) => s.toLowerCase();
   if (owner && lc(r.vaultBroadcaster) === lc(owner)) out.push('The Vault broadcaster must be a different key from the owner.');

@@ -48,3 +48,10 @@ test('an empty revert reason reads as a plain sentence, not "reverted with the f
   assert.equal(plainError(new Error('The contract function "cloneBlox" reverted with the following reason:\nRestrictedOwner\n')), 'The contract function "cloneBlox" reverted with the following reason: RestrictedOwner');
   assert.equal(plainError(new Error('User rejected the request.\nDetails')), 'User rejected the request.');
 });
+
+test('empty key fields block the mint without a red "is not an address" warning', async () => {
+  const { KEYS_MISSING } = await import('../app/provision-flow');
+  assert.deepEqual(rolesProblems(O, { vaultBroadcaster: '', spendBroadcaster: '', guardian: '' }), [KEYS_MISSING]);
+  assert.deepEqual(rolesProblems(O, { vaultBroadcaster: A, spendBroadcaster: B, guardian: '' }), [KEYS_MISSING]);
+  assert.match(rolesProblems(O, { vaultBroadcaster: 'nope', spendBroadcaster: '', guardian: '' }).join(), /Vault broadcaster is not an address/);
+});

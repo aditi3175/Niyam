@@ -23,7 +23,8 @@ test('no scan: the start card and the three-step flowchart, muted, nothing else'
   assert.ok(!/<ol class="pstep-outline"/.test(html), 'no numbered text list');
   assert.ok(!/data-pstep=/.test(html), 'no stepper before a scan');
   assert.ok(!/How it works/.test(text(html)), 'no "How it works" on this page');
-  assert.match(text(html), /Already deployed for the proof: Vault 0x\w{4}…\w{4} · Spend 0x\w{4}…\w{4}/);
+  assert.ok(!/Already deployed for the proof/.test(text(html)), 'the proof accounts live on /proof, not here');
+  assert.match(text(html), /Optional: the proof already shows it working on Base Sepolia\./);
 });
 
 for (const x of EXAMPLES) {
