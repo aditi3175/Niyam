@@ -55,3 +55,15 @@ test('empty key fields block the mint without a red "is not an address" warning'
   assert.deepEqual(rolesProblems(O, { vaultBroadcaster: A, spendBroadcaster: B, guardian: '' }), [KEYS_MISSING]);
   assert.match(rolesProblems(O, { vaultBroadcaster: 'nope', spendBroadcaster: '', guardian: '' }).join(), /Vault broadcaster is not an address/);
 });
+
+test('a wallet relay failure is not a revert: plain words, nothing was sent', async () => {
+  const { plainError, RELAY_MESSAGE } = await import('../app/provision-flow');
+  assert.equal(RELAY_MESSAGE, 'Your wallet could not send the transaction (its relay timed out). Nothing was sent. If MetaMask Smart Transactions is on, turn it off and try again.');
+  // what the live page got (2026-12-06): MetaMask Smart Transactions' error, wrapped by viem, rethrown by the SDK
+  const wallet = Object.assign(new Error('Transaction relay error - FAILED_TIMEOUT'), { code: -32603 });
+  const viem = Object.assign(new Error('The contract function "cloneBlox" reverted with the following reason:\nTransaction relay error - FAILED_TIMEOUT\n\nContract Call:\n  address: 0xd0b7'), { cause: wallet });
+  const sdk = { name: 'ContractFunctionExecutionError', message: viem.message, originalError: viem, kind: 'unknown' };
+  for (const e of [sdk, viem, wallet, { message: 'The contract function "cloneBlox" reverted.', originalError: { details: 'Smart transaction failed' } }]) assert.equal(plainError(e), RELAY_MESSAGE);
+  // a real revert still reads as one
+  assert.match(plainError(new Error('The contract function "cloneBlox" reverted with the following reason:\nRestrictedOwner\n')), /reverted with the following reason: RestrictedOwner$/);
+});

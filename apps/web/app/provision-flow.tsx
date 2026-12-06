@@ -259,11 +259,34 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
   );
 }
 
+/** The wallet's own sending failed (a relay or Smart Transactions error): nothing reached the chain. */
+export const RELAY_MESSAGE = 'Your wallet could not send the transaction (its relay timed out). Nothing was sent. If MetaMask Smart Transactions is on, turn it off and try again.';
+const WALLET_RELAY = /relay error|FAILED_TIMEOUT|smart transaction/i;
+
+/** Every message an error carries: its own, viem's short message and details, and those of each cause. */
+function errorText(e: unknown): string {
+  // the Bloxchain SDK rethrows a plain object holding the wallet's error as `originalError`; viem nests it as `cause`
+  const out: string[] = [];
+  const seen = new Set<unknown>();
+  const walk = (x: any, depth: number) => {
+    if (!x || depth > 8 || seen.has(x)) return;
+    if (typeof x !== 'object') { out.push(String(x)); return; }
+    seen.add(x);
+    out.push(String(x.message ?? ''), String(x.shortMessage ?? ''), String(x.details ?? ''), String(x.reason ?? ''), String(x.data?.message ?? ''));
+    walk(x.cause, depth + 1); walk(x.originalError, depth + 1);
+  };
+  walk(e, 0);
+  return out.join('\n');
+}
+
 /**
  * The first line of an error, in plain words. A revert with no reason (viem: "reverted with the following reason:"
  * followed by nothing, or "reverted." alone) says so plainly instead of showing an empty reason.
  */
 export function plainError(e: unknown): string {
+  // A wallet that could not send is not a revert, even when the SDK wraps its error as "reverted with the following
+  // reason: …" (live run 2026-12-06: MetaMask Smart Transactions, "Transaction relay error - FAILED_TIMEOUT").
+  if (WALLET_RELAY.test(errorText(e))) return RELAY_MESSAGE;
   const msg = String((e as Error)?.message ?? e);
   const first = msg.split('\n')[0]!.trim();
   const withReason = /reverted with the following reason:/.test(msg);
