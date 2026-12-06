@@ -1,6 +1,14 @@
 # Niyam
 
-> **नियम** *niyam* — the rule.
+> **नियम** *niyam* — the rule. **Pay only who you've paid before.** Everything else is refused on-chain, even with your
+> signature.
+
+**[Live site](https://niyam-lake.vercel.app)** · **[On-chain proof](https://niyam-lake.vercel.app/proof)** ·
+**[Provision / check an account](https://niyam-lake.vercel.app/provision)** ·
+[Judge table](#judge-table--base-sepolia-84532) · [Enforcement findings](docs/ENFORCEMENT_FINDINGS.md) ·
+[Builder feedback](FEEDBACK.md) · [Architecture](ARCHITECTURE.md)
+
+<p align="center"><img src="docs/img/home.png" alt="Niyam home page: paste an address to scan; a kept payee and a refused look-alike; 70 steps on-chain, 0 failed, 30 attempts refused, 0 keys held by Niyam" width="900"></p>
 
 **In one look**
 - Niyam reads an address's payment history and proposes rules the account itself enforces: pay only who you've paid
@@ -17,7 +25,85 @@
 - In [our survey of 40 active Base EOAs](docs/survey/poisoning-2026-12-04.md), 28 had a high-severity look-alike pair in
   their history; in 18 of them a pair was planted (never signed to).
 
-**Live:** https://niyam-lake.vercel.app — scan any Base address, see the on-chain proof at [/proof](https://niyam-lake.vercel.app/proof), mint your own accounts at [/provision](https://niyam-lake.vercel.app/provision).
+## At a glance
+
+| On-chain steps | Failed | Attempts refused by the account | Runs (Base Sepolia) | Keys held by Niyam | Survey: Base EOAs with a high-severity look-alike pair |
+| :-: | :-: | :-: | :-: | :-: | :-: |
+| **70** | **0** | **30** | **4** | **0** | **28 of 40** |
+
+Computed from `docs/onchain/*.json` by `pnpm proof-data` (the same numbers the live site shows; a test fails if this
+row drifts) and from [the survey](docs/survey/poisoning-2026-12-04.md). The four runs: the proof run (2026-12-04), the
+run with your agent (2026-12-06), and two browser-wallet runs (MetaMask, Rabby; 2026-12-06).
+
+## Judge in three minutes, no wallet
+
+1. **Scan.** Open the [live site](https://niyam-lake.vercel.app), click **Poisoning case**: a pre-scanned Base address
+   whose history holds a planted look-alike. The rulebook lists who it pays and flags the look-alike, with the evidence
+   counted.
+2. **See the refusals.** Open [/proof](https://niyam-lake.vercel.app/proof): every step links its Basescan transaction,
+   including the payment to a one-character look-alike that the account refused with a valid owner signature.
+3. **Read back a real account.** Open [/provision](https://niyam-lake.vercel.app/provision), scroll to *Check an
+   account already provisioned* and click **Read back**. It reads, from the public RPC, two accounts we minted from a
+   browser wallet:
+
+<p align="center"><img src="docs/img/provision-check.png" alt="Check an account already provisioned: Vault and Spend both Protected; minted by the official Bloxchain BasicFactory, no role holds native transfer, transfer, transferFrom or approve, pays ETH only to one payee, time lock 1 day" width="640"></p>
+
+## How it works
+
+```mermaid
+flowchart LR
+  A["Your address<br/>(Base mainnet history)"] --> R["reader<br/>transfers · approvals · calls"]
+  R --> AU["author<br/>counted evidence, fixed thresholds,<br/>look-alike detection"]
+  AU --> RB["Rulebook<br/>(a proposal)"]
+  RB --> RV["Review screen<br/>every call decoded"]
+  RV -- "you sign as owner<br/>(your wallet)" --> PK["Signed batches"]
+  PK -- "Vault broadcaster submits" --> V["Vault<br/>1-day time lock · guardian"]
+  PK -- "Spend broadcaster submits" --> S["Spend<br/>signed path · float"]
+  subgraph N["Niyam: no key, no role, no funds"]
+    R
+    AU
+    RB
+    RV
+  end
+  subgraph C["Bloxchain accounts on Base Sepolia"]
+    V
+    S
+  end
+```
+
+**Why a look-alike payment fails** (the proof run, [§7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532)):
+
+```mermaid
+sequenceDiagram
+  participant O as Owner (signs)
+  participant B as Broadcaster (submits)
+  participant A as Bloxchain account
+  O->>B: signs niyamPay to the listed payee 0xC865…fd43
+  B->>A: submits
+  A-->>B: record COMPLETED, payee +0.0001 ETH
+  O->>B: signs a valid niyamPay to the look-alike 0xC865…fD40
+  B->>A: submits
+  A--xB: reverts TargetNotWhitelisted(0xC865…fD40, niyamPay)
+  Note over A: The whitelist is checked before any record is created.<br/>No role holds native transfer, transfer, transferFrom or approve.
+```
+
+[Allowed](https://sepolia.basescan.org/tx/0xf2136bdeb712fc3c7d3f48d6aa3960d0840ba2090c48651be538ccad79682d3a) ·
+[refused](https://sepolia.basescan.org/tx/0xc3713cc8846e8d1189d3f870652ae05b123ead8177cac25ebdc769bd1d899513)
+
+**Who can do what** (details and proofs: [Who holds what](#who-holds-what)):
+
+```mermaid
+flowchart TB
+  OW["Owner<br/>(you)"] -- "signs payments and rule changes" --> VA["Vault"]
+  OW -- "signs" --> SP["Spend"]
+  VB["Vault broadcaster<br/>(a human, second device)"] -- "submits owner-signed actions" --> VA
+  SB["Spend broadcaster<br/>(automated, run by you)"] -- "submits owner-signed payments" --> SP
+  G["Guardian"] -- "recovery after a 1-day lock" --> VA
+  AG["Your agent<br/>(optional, request-only role)"] -. "may request a Vault payment;<br/>waits a day for the owner" .-> VA
+  NI["Niyam"] -. "proposes the rulebook only:<br/>no key, no role" .-> OW
+```
+
+## The problem
 
 Every serious account control — a recipient allowlist, a cooling-off period, a second key — already exists, free,
 in products people already use. Almost nobody switches them on, because switching them on means reconstructing your
@@ -57,20 +143,6 @@ counterparties sharing prefix + suffix ≥ 7 hex characters); in **18** of them 
 **1** signed payments to a look-alike (10 payments, 0.035146 ETH; 0 pattern-confirmed). Senders in recent blocks
 over-represent active wallets and bots, and 40 subjects is a small sample: read the counts, not a population rate.
 Details in [ARCHITECTURE §3.8](ARCHITECTURE.md#38-our-own-measurement-address-poisoning-on-base).
-
-## Honest prior art
-
-- **Safe**: open 2026 pull requests in `safe-global/safe-wallet-monorepo` adding a **recipient allowlist** policy. The
-  control Niyam relies on is being shipped concurrently by the largest smart-account vendor.
-- **Zodiac (Gnosis Guild)**: the Delay Modifier plus Roles Modifier, with a documentation page titled *"Permission an AI
-  agent"* that queues an agent's actions behind a cancellable delay. That is why Niyam never acts.
-- **Bloxchain Protocol** (ParticleCS) provides the account, roles, target whitelists, time lock and meta-transaction
-  machinery. Niyam implements none of it and extends no Account contract.
-- Also: OpenZeppelin `stellar-contracts` issue #1003 (`recipient_guard`); Harpie (requires access to your funds and wins
-  a gas race; Niyam needs neither); Blockaid, Wallet Guard, Pocket Universe (off-chain warnings); exchange withdrawal
-  whitelists.
-
-Full list: [ARCHITECTURE.md §2.7](ARCHITECTURE.md#27-honest-prior-art).
 
 ## Judge table — Base Sepolia (84532)
 
@@ -140,76 +212,19 @@ is where review happens, and no agent holds the Broadcaster role there; an agent
 | — *cancelled* | row 10: request [`0x4bb6…c942`](https://sepolia.basescan.org/tx/0x4bb6d2864e4cc8f874d238ed353da1a6bbd9a7d72835a2df16b068633d3fc942) → cancel [`0x536f…69db`](https://sepolia.basescan.org/tx/0x536f94226bb3ffdabd09e1e73ad1f466df036487456b8a9b6187c208bd7869db), `CANCELLED` |
 | **Composable stacks** | **Not covered** beyond optional contract targets: the Spend rulebook can whitelist contract calls per function from the user's history, only if the user ticks them (none are ticked on the deployed accounts). No Account extension, module or hook is composed. We do not claim this direction |
 
-## Pinned stack
+## Honest prior art
 
-| Thing | Value |
-| --- | --- |
-| `@bloxchain/sdk` | **2.0.2** (npm `latest`, published 2026-12-02) |
-| `@bloxchain/contracts` | **2.0.0** (npm `latest`, published 2026-12-02) |
-| Catalog | `createx-v1.1.0`, same address on every network |
-| `BasicFactory` | `0xd0b7fb73518a6f02a06213c909ecb9f410c48da8` |
-| `BasicAccount` | `0xcd82b509a099b69e612ebc8c20bbe9f900b17402` |
-| `EngineBlox` | `0x3500b5a7b73d691b32cec7bb7346dc16e78808a3` |
-| Networks | **Base Sepolia 84532: deployment** (accounts, batches, payments). Base 8453: read-only, for scan history. |
-| Mint cost | ~16.2M gas, EOA-only (catalog records 16,269,478 observed) |
+- **Safe**: open 2026 pull requests in `safe-global/safe-wallet-monorepo` adding a **recipient allowlist** policy. The
+  control Niyam relies on is being shipped concurrently by the largest smart-account vendor.
+- **Zodiac (Gnosis Guild)**: the Delay Modifier plus Roles Modifier, with a documentation page titled *"Permission an AI
+  agent"* that queues an agent's actions behind a cancellable delay. That is why Niyam never acts.
+- **Bloxchain Protocol** (ParticleCS) provides the account, roles, target whitelists, time lock and meta-transaction
+  machinery. Niyam implements none of it and extends no Account contract.
+- Also: OpenZeppelin `stellar-contracts` issue #1003 (`recipient_guard`); Harpie (requires access to your funds and wins
+  a gas race; Niyam needs neither); Blockaid, Wallet Guard, Pocket Universe (off-chain warnings); exchange withdrawal
+  whitelists.
 
-All addresses live in one file: [`packages/config/src/index.ts`](packages/config/src/index.ts).
-`pnpm freshness` re-checks every one of these facts against both chains and the npm registry.
-
-## Setup
-
-Requires Node ≥ 22 and Corepack (ships with Node).
-
-```sh
-corepack enable            # uses the pnpm version pinned in package.json (10.34.9)
-pnpm install
-pnpm freshness             # verifies addresses, bytecode and package pins; exits 1 on any drift
-pnpm test                  # unit, encoder round-trip and page-render tests
-pnpm dev                   # web app on http://localhost:3000 (needs ALCHEMY_API_KEY for the live scan)
-pnpm proof                 # Base Sepolia: the 37-step enforcement proof on a fresh account
-pnpm provision -- --bootstrap-payees   # Base Sepolia: mint Vault + Spend, apply batches, pay, start two clocks
-pnpm submit-signed -- --file niyam-vault-signed-….json  # a broadcaster submits a package the owner signed on the page
-pnpm demo preflight        # the recorded demo's beats: see docs/RECORDING_RUNBOOK.md
-```
-
-Scripts read OWNER, GUARDIAN, VAULT_BROADCASTER and SPEND_BROADCASTER keys from `.env` (see `.env.example`) and print
-addresses only. The web page's provisioning flow is the same code with the owner's browser wallet as signer. It was
-clicked through twice on 2026-12-06: with MetaMask (mints sent from the page on localhost, because MetaMask's relay
-failed on the deployed site) and with Rabby entirely on the live site (gas limit set by hand to 16,777,216): two mints,
-four batches, read back each time
-([ENFORCEMENT_FINDINGS §9](docs/ENFORCEMENT_FINDINGS.md#9-browser-provisioning-run-base-sepolia-84532)).
-
-Optional: override a public RPC with `NIYAM_RPC_8453=…` or `NIYAM_RPC_84532=…`.
-
-## Deploy (Vercel)
-
-The web app needs exactly one secret, **server-side only**: `ALCHEMY_API_KEY`, read by `/api/scan` through
-`@niyam/config/server-env` (never a `NEXT_PUBLIC_` variable, never sent to the browser). Without it the page loads and
-the scan returns a clear 503. No other environment variable is required in production; `NIYAM_RPC_8453` and
-`NIYAM_RPC_84532` are optional RPC overrides. No model key is used.
-
-1. Import the GitHub repo in Vercel. **Root Directory:** `apps/web`. Framework preset: Next.js. Enable "Include files
-   outside the root directory in the Build Step" (the app imports the workspace packages).
-2. **Install command:** `corepack enable && pnpm install --frozen-lockfile` (Vercel detects pnpm from the lockfile).
-3. **Build command:** `pnpm build` (runs `next build` in `apps/web`). Output: Next.js default.
-4. **Environment variables:** `ALCHEMY_API_KEY` = your Alchemy key, scope Production (and Preview if wanted). Mark it
-   sensitive.
-5. Node.js version: 22.x.
-
-**Function duration.** `/api/scan` sets `export const maxDuration = 300`, the **Hobby** maximum with Fluid compute
-(Vercel docs, Functions → Duration, updated 2026-08-24): large histories need minutes on the provider's free tier. The
-route answers with a plain JSON timeout at 280 s, before the platform's own 504 (which the page also handles), and
-refuses up front a history estimated to need more provider calls than fit in that time. With
-`Accept: application/x-ndjson` it streams each real phase of the scan as it starts, and the page shows them while
-waiting. Results are cached by a history fingerprint (nonce and the block of the latest transfer each way): the same
-fingerprint serves the stored rulebook, from this instance's memory or Next's data cache. A history too large or too
-slow gets a message pointing to the **Try an example** buttons: three pre-scanned results committed in
-`apps/web/app/examples.json` (`pnpm examples` regenerates them from the recorded fixtures; a test fails if they
-drift). They load with no API call and no Alchemy quota, and each is labelled "pre-scanned on <date>, Base block <N>".
-
-The **/proof** page and the home page's "Proven on-chain" strip read `apps/web/app/proof-data.json`, generated from
-`docs/onchain/*.json` and the README's *Who holds what* table by `pnpm proof-data` (a test fails if it drifts). After a
-new on-chain run with `--record`, regenerate it and commit.
+Full list: [ARCHITECTURE.md §2.7](ARCHITECTURE.md#27-honest-prior-art).
 
 ## Architecture
 
@@ -219,12 +234,7 @@ Full design: [ARCHITECTURE.md](ARCHITECTURE.md). Enforcement analysis from the 2
 **The invariant.** Niyam can propose and the account can refuse. Niyam can never move value: it holds no key, no
 `BROADCASTER` role and no funds.
 
-```
-address ──▶ reader ──▶ author ──▶ rulebook (proposal) ──▶ encoder ──▶ guard-config + role batches
-          (Base history)  (deterministic)        review screen: full diff │ owner signs, own broadcaster submits
-                                                                          ▼
-                                     Vault (time-locked, guardian)    Spend (signed path, float)   — Base Sepolia
-```
+The pipeline is drawn in [How it works](#how-it-works).
 
 | Package | Job | Holds a key? |
 | --- | --- | --- |
@@ -254,9 +264,91 @@ to pending requests was designed and cut for time ([ARCHITECTURE §6](ARCHITECTU
 on-chain cap; config changes are immediate with two keys; look-alike detection is a heuristic; not audited. See
 [ARCHITECTURE.md §13](ARCHITECTURE.md#13-open-items-and-known-limits).
 
+## Run it yourself
+
+<details>
+<summary><b>Setup and scripts</b></summary>
+
+Requires Node ≥ 22 and Corepack (ships with Node).
+
+```sh
+corepack enable            # uses the pnpm version pinned in package.json (10.34.9)
+pnpm install
+pnpm freshness             # verifies addresses, bytecode and package pins; exits 1 on any drift
+pnpm test                  # unit, encoder round-trip and page-render tests
+pnpm dev                   # web app on http://localhost:3000 (needs ALCHEMY_API_KEY for the live scan)
+pnpm proof                 # Base Sepolia: the 37-step enforcement proof on a fresh account
+pnpm provision -- --bootstrap-payees   # Base Sepolia: mint Vault + Spend, apply batches, pay, start two clocks
+pnpm submit-signed -- --file niyam-vault-signed-….json  # a broadcaster submits a package the owner signed on the page
+pnpm demo preflight        # the recorded demo's beats: see docs/RECORDING_RUNBOOK.md
+```
+
+Scripts read OWNER, GUARDIAN, VAULT_BROADCASTER and SPEND_BROADCASTER keys from `.env` (see `.env.example`) and print
+addresses only. The web page's provisioning flow is the same code with the owner's browser wallet as signer. It was
+clicked through twice on 2026-12-06: with MetaMask (mints sent from the page on localhost, because MetaMask's relay
+failed on the deployed site) and with Rabby entirely on the live site (gas limit set by hand to 16,777,216): two mints,
+four batches, read back each time
+([ENFORCEMENT_FINDINGS §9](docs/ENFORCEMENT_FINDINGS.md#9-browser-provisioning-run-base-sepolia-84532)).
+
+Optional: override a public RPC with `NIYAM_RPC_8453=…` or `NIYAM_RPC_84532=…`.
+
+</details>
+
+<details>
+<summary><b>Pinned stack</b></summary>
+
+| Thing | Value |
+| --- | --- |
+| `@bloxchain/sdk` | **2.0.2** (npm `latest`, published 2026-12-02) |
+| `@bloxchain/contracts` | **2.0.0** (npm `latest`, published 2026-12-02) |
+| Catalog | `createx-v1.1.0`, same address on every network |
+| `BasicFactory` | `0xd0b7fb73518a6f02a06213c909ecb9f410c48da8` |
+| `BasicAccount` | `0xcd82b509a099b69e612ebc8c20bbe9f900b17402` |
+| `EngineBlox` | `0x3500b5a7b73d691b32cec7bb7346dc16e78808a3` |
+| Networks | **Base Sepolia 84532: deployment** (accounts, batches, payments). Base 8453: read-only, for scan history. |
+| Mint cost | ~16.2M gas, EOA-only (catalog records 16,269,478 observed) |
+
+All addresses live in one file: [`packages/config/src/index.ts`](packages/config/src/index.ts).
+`pnpm freshness` re-checks every one of these facts against both chains and the npm registry.
+
+</details>
+
+<details>
+<summary><b>Deploy (Vercel)</b></summary>
+
+The web app needs exactly one secret, **server-side only**: `ALCHEMY_API_KEY`, read by `/api/scan` through
+`@niyam/config/server-env` (never a `NEXT_PUBLIC_` variable, never sent to the browser). Without it the page loads and
+the scan returns a clear 503. No other environment variable is required in production; `NIYAM_RPC_8453` and
+`NIYAM_RPC_84532` are optional RPC overrides. No model key is used.
+
+1. Import the GitHub repo in Vercel. **Root Directory:** `apps/web`. Framework preset: Next.js. Enable "Include files
+   outside the root directory in the Build Step" (the app imports the workspace packages).
+2. **Install command:** `corepack enable && pnpm install --frozen-lockfile` (Vercel detects pnpm from the lockfile).
+3. **Build command:** `pnpm build` (runs `next build` in `apps/web`). Output: Next.js default.
+4. **Environment variables:** `ALCHEMY_API_KEY` = your Alchemy key, scope Production (and Preview if wanted). Mark it
+   sensitive.
+5. Node.js version: 22.x.
+
+**Function duration.** `/api/scan` sets `export const maxDuration = 300`, the **Hobby** maximum with Fluid compute
+(Vercel docs, Functions → Duration, updated 2026-08-24): large histories need minutes on the provider's free tier. The
+route answers with a plain JSON timeout at 280 s, before the platform's own 504 (which the page also handles), and
+refuses up front a history estimated to need more provider calls than fit in that time. With
+`Accept: application/x-ndjson` it streams each real phase of the scan as it starts, and the page shows them while
+waiting. Results are cached by a history fingerprint (nonce and the block of the latest transfer each way): the same
+fingerprint serves the stored rulebook, from this instance's memory or Next's data cache. A history too large or too
+slow gets a message pointing to the **Try an example** buttons: three pre-scanned results committed in
+`apps/web/app/examples.json` (`pnpm examples` regenerates them from the recorded fixtures; a test fails if they
+drift). They load with no API call and no Alchemy quota, and each is labelled "pre-scanned on <date>, Base block <N>".
+
+The **/proof** page and the home page's "Proven on-chain" strip read `apps/web/app/proof-data.json`, generated from
+`docs/onchain/*.json` and the README's *Who holds what* table by `pnpm proof-data` (a test fails if it drifts). After a
+new on-chain run with `--record`, regenerate it and commit.
+
+</details>
+
 ## Submission
 
-- Live site: https://niyam-lake.vercel.app (deployed from `main` on Vercel; see [Deploy](#deploy-vercel)).
+- Live site: https://niyam-lake.vercel.app (deployed from `main` on Vercel; see [Deploy](#run-it-yourself)).
 - [`FEEDBACK.md`](FEEDBACK.md): findings from building on Bloxchain.
 - Bloxchain Builder Feedback Form: **not yet submitted**.
 - Demo video: script in [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md), runbook in

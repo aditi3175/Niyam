@@ -618,7 +618,7 @@ rate.
 | user's broadcaster | submits the owner's signed batches and payments; for the Vault, **a separate device or a separate person** | **yes** |
 | guardian's wallet | `RECOVERY_ROLE` on the Vault | **yes** |
 
-There is no Niyam key, no relayer we operate and no `BROADCASTER` we control. If the
+There is no Niyam key, no submitting service we operate and no `BROADCASTER` we control. If the
 sponsor's "bring your own broadcaster" helper is used, it is the user's own second wallet,
 and that is stated in the README.
 
@@ -1049,7 +1049,7 @@ dollars, from the user's own chain data.
 | --- | --- | --- | --- |
 | **Owner** | human | `OWNER_ROLE`; signs | submit a rule change alone (3g) |
 | **Vault broadcaster** | **human**, on a second device or a second person | `BROADCASTER_ROLE` on the Vault; submits Vault actions | sign for the owner (3h-1, 3h-2, 3h-3) |
-| **Spend broadcaster** | an **automated relayer run by the user**, on their own machine with their own key (`scripts/demo.ts` is one) | `BROADCASTER_ROLE` on Spend; submits owner-signed routine payments | sign, or change rules (3h-1, 3h-2, 3h-3). Spend has no review step for it to skip |
+| **Spend broadcaster** | an **automated broadcaster run by the user**, on their own machine with their own key (`scripts/demo.ts` is one) | `BROADCASTER_ROLE` on Spend; submits owner-signed routine payments | sign, or change rules (3h-1, 3h-2, 3h-3). Spend has no review step for it to skip |
 | **Guardian** | human | `RECOVERY_ROLE` | spend (3e-1, 3e-2); change rules (3i-1, 3i-2) |
 | **Niyam** (rulebook author) | software | **nothing**: no key, no role, no funds | anything on-chain; Niyam never runs a relayer or holds a broadcaster key (§8 invariant 1) |
 

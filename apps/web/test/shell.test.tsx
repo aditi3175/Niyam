@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -142,4 +142,15 @@ test('/proof: clock links and gate labels in plain words; error names only in th
   assert.doesNotMatch(list.replace(/title="[^"]*"/g, ''), /NoPermission|TargetNotWhitelisted|SignerNotAuthorized/);
   assert.match(list, /title="Reverted with [^"]*NoPermission/);
   for (const t of ['(g, h, i)', 'RECOVERY_ROLE', 'Cancel beat']) assert.ok(!html.includes(t), t);
+});
+
+test('README "At a glance" row matches the totals the site shows (proof-data) and the survey', () => {
+  const root = join(APP, '..', '..', '..');
+  const md = readFileSync(join(root, 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+  const sec = md.split('\n## At a glance\n')[1]!.split('\n## ')[0]!;
+  const row = sec.split('\n').filter((l) => l.startsWith('|'))[2]!;
+  const cells = row.slice(1, -1).split('|').map((c) => c.replace(/\*/g, '').trim());
+  const { totals, survey } = PROOF;
+  assert.deepEqual(cells, [String(totals.steps), String(totals.failed), String(totals.refused), String(totals.runs), '0', `${survey.withLookalikePair} of ${survey.subjects}`]);
+  for (const img of ['docs/img/home.png', 'docs/img/provision-check.png']) assert.ok(md.includes(`src="${img}"`) && existsSync(join(root, img)), img);
 });
