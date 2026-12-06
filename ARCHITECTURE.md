@@ -921,7 +921,7 @@ did not fit the real deadline, so this section records what exists, not what was
 | `encoder` + review screen: per-account batches (Vault payees-only with time-delay grants; Spend with ticked targets only), 100% decoded diff, round-trip test | `packages/encoder`, `apps/web/test/review-roundtrip.test.tsx` |
 | On-chain enforcement proof, 37 steps | `pnpm proof`, [ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532) |
 | Provisioning: Vault + Spend minted from the owner's wallet, batches applied by their own broadcasters, read-back, allowed payment, two clocks started; gas measured on a fully ticked batch | `pnpm provision`, [ENFORCEMENT_FINDINGS §8](docs/ENFORCEMENT_FINDINGS.md#8-provisioning-rehearsal-base-sepolia-84532) |
-| Web provisioning flow (browser wallet signs; broadcaster submits a signed package with `pnpm submit-signed`) | `apps/web/app/provision-flow.tsx`; unit-tested, not clicked through with a live wallet |
+| Web provisioning flow (browser wallet signs; broadcaster submits a signed package with `pnpm submit-signed`) | `apps/web/app/provision-flow.tsx`; clicked through with a MetaMask owner, [ENFORCEMENT_FINDINGS §9](docs/ENFORCEMENT_FINDINGS.md#9-browser-provisioning-run-base-sepolia-84532) |
 | Camera beats and GO/NO-GO preflight | `pnpm demo`, [docs/RECORDING_RUNBOOK.md](docs/RECORDING_RUNBOOK.md) |
 | Freshness gate | `pnpm freshness` |
 

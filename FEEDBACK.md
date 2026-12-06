@@ -9,7 +9,7 @@ build goes, with the date they were found.
 
 Sources: [ARCHITECTURE.md §12.2](ARCHITECTURE.md#122-feedbackmd-seeded-with-real-findings) (items 1–4),
 [docs/ENFORCEMENT_FINDINGS.md](docs/ENFORCEMENT_FINDINGS.md) (items 5–11, cited by file and line) and the
-build itself (items 12–15). On 2026-12-04 we ran the on-chain proof on **Base Sepolia**
+build itself (items 12–16). On 2026-12-04 we ran the on-chain proof on **Base Sepolia**
 ([ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532), 37 steps, 0 failures).
 Items marked **On-chain:** link the transaction that proves them. Items without that mark are still from source
 or docs only.
@@ -203,3 +203,14 @@ was made before its removal [`0xe7fe…b557`](https://sepolia.basescan.org/tx/0x
 and is still `PENDING` after it ([ENFORCEMENT_FINDINGS §10](docs/ENFORCEMENT_FINDINGS.md#10-a-governed-agent-can-request-cannot-pay)).
 Request: an option to cancel a wallet's pending requests when it is removed from a role, or a docs line saying they
 survive.
+
+### 16. The official mint needs the whole per-transaction gas cap, and a consumer wallet's relay could not send it · 2026-12-06
+
+`BasicFactory.cloneBlox` uses about 16.15M gas but needs about 16.6M *available* (the clone's nested initialisation
+under EIP-150's 63/64 rule): with a 16.5M limit it reverts `OperationFailed()`, so the mint must be sent at 16,777,216,
+the EIP-7825 per-transaction cap. From the deployed site (`niyam-lake.vercel.app`) MetaMask could not send that mint:
+three attempts ended in *"Transaction relay error - FAILED_TIMEOUT"* (Smart Transactions off, RPC switched to
+`sepolia.base.org`), and nothing reached the chain. The same call from `http://localhost:3000` went through
+([ENFORCEMENT_FINDINGS §9](docs/ENFORCEMENT_FINDINGS.md#9-browser-provisioning-run-base-sepolia-84532)). For a
+self-owner mint from a consumer wallet this is an onboarding blocker. Request: a mint path that leaves headroom under the
+cap (a lighter clone initialisation, or a two-step deploy then initialise), and a docs line on the gas a mint needs.

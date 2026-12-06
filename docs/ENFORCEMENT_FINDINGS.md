@@ -492,6 +492,41 @@ What this says:
   `docs/onchain/provision-8453-2026-12-04T15-03-00-369Z.json`), and the decision was then made to deploy on Base Sepolia
   only.
 
+## 9. Browser provisioning run (Base Sepolia, 84532)
+
+The web flow, clicked through with a real browser wallet on 2026-12-06, Poisoning-case example. Evidence:
+[`docs/onchain/browser-provision-84532-2026-12-06.json`](onchain/browser-provision-84532-2026-12-06.json).
+**8 steps, 0 FAIL.**
+
+**Where each part ran.** Review, wallet connect and key entry were on the live site
+(`niyam-lake.vercel.app/provision`). The two mints, the package signing and the page read-back were on the same
+`/provision` page served from `http://localhost:3000`, from the same pushed commit. The reason: MetaMask answered the mint
+from `niyam-lake.vercel.app` with *"Transaction relay error - FAILED_TIMEOUT"* three times (Smart Transactions off, RPC
+switched to `sepolia.base.org`), and the same call from localhost went through. Nothing from those attempts reached the
+chain: the owner's nonce was 2 before the two mints and 4 after them. ([FEEDBACK item 16](../FEEDBACK.md))
+
+Keys: owner `0xB508…9f98` (MetaMask; differs from every `.env` key), Vault broadcaster `0x36dc…8c13`, Spend
+broadcaster `0x3840…f7b4`, guardian `0x76F3…0090`: four distinct keys, checked by the page before the first mint.
+
+| # | Step | By | Result | Tx |
+|---|---|---|---|---|
+| P1 | Mint Vault [`0x0Fdd…7C12`](https://sepolia.basescan.org/address/0x0Fdda69C04BF1f86B941164eCC7cb610FCD77C12), official BasicFactory, gas limit 16,777,216 (2^24) | owner (browser wallet) | success, 16,152,485 gas | [`0x882c…2289`](https://sepolia.basescan.org/tx/0x882c730d3fdb6e62dd13c8e9409d7468940df758356641bda1c60aba6e652289) |
+| P2 | Mint Spend [`0xf19a…A9D3`](https://sepolia.basescan.org/address/0xf19a39771f310FBe27A04DDf678935f62507A9D3), same | owner (browser wallet) | success, 16,152,485 gas | [`0x7a74…0aef`](https://sepolia.basescan.org/tx/0x7a746b2a2d999d34719420bfc5e66a87d2db35f8a06e99959f7305ee684a0aef) |
+| P3 | Sign 2 Vault + 2 Spend batches in the wallet; the page downloads the two signed packages | owner (browser wallet) | done | — |
+| P4 | `pnpm submit-signed`: Vault guard batch | Vault broadcaster | record COMPLETED | [`0x7a03…cf5a`](https://sepolia.basescan.org/tx/0x7a03937041bea4a582c905805a48a7cf8a0aa44871d6b0a18e05da9569fdcf5a) |
+| P5 | `pnpm submit-signed`: Vault role batch | Vault broadcaster | record COMPLETED | [`0xb24d…8e2f`](https://sepolia.basescan.org/tx/0xb24d91fd00389c19bd22d1c3effca6279758d3eb932de8ddd3734bbe171c8e2f) |
+| P6 | `pnpm submit-signed`: Spend guard batch | Spend broadcaster | record COMPLETED | [`0x0777…5f8e`](https://sepolia.basescan.org/tx/0x07774600324b4cb95709abe9d9da0bd67f38aa995d53864d4fde5c0e30105f8e) |
+| P7 | `pnpm submit-signed`: Spend role batch | Spend broadcaster | record COMPLETED | [`0x7d59…e97e`](https://sepolia.basescan.org/tx/0x7d596321599733a36f7fcf8e19a046c345abf3f2770944e776e11baf7194e97e) |
+| P8 | Read back Vault and Spend on the page | owner (page) | clicked by the owner | — |
+
+**Independent read-back** (a script, not the page, over the public RPC): on both accounts the whitelist under
+`niyamPay` (`0x846cbbd7`) is exactly `[0x25B9…016d]`, the rulebook's one payee; no role holds native transfer,
+`transfer`, `transferFrom` or `approve`; owner `0xB508…9f98`, broadcaster as named above, recovery = the guardian; time
+lock 86,400 s (one day).
+
+**Not run here:** the 5d enforcement payments (one allowed Spend payment, one to a look-alike). With a browser-wallet
+owner each needs the owner's signature in the wallet. The same refusals are proven in §7 (steps 3a/3b) and §8.
+
 ## 10. A governed agent: can request, cannot pay
 
 `pnpm agent-proof -- --record` (scripts/agent-proof.ts, 2026-12-06, Base Sepolia 84532). **17 steps, 0 FAIL.**

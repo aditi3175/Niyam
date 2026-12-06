@@ -80,6 +80,8 @@ from the on-chain proof of the same day on the same official contracts
 ([ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532), 37 steps, 0 failures).
 Rows 11–17 come from the agent proof of 2026-12-06
 ([§10](docs/ENFORCEMENT_FINDINGS.md#10-a-governed-agent-can-request-cannot-pay), 17 steps, 0 failures).
+Rows 18–19 come from the browser provisioning run of 2026-12-06 with a MetaMask owner
+([§9](docs/ENFORCEMENT_FINDINGS.md#9-browser-provisioning-run-base-sepolia-84532), 8 steps, 0 failures).
 
 | # | Item | Address / tx | Result |
 | --- | --- | --- | --- |
@@ -100,6 +102,8 @@ Rows 11–17 come from the agent proof of 2026-12-06
 | 15 | **Agent changes the rules / sends ETH out** (A5, A6) | [`0xfbde…89ab`](https://sepolia.basescan.org/tx/0xfbde3be681f280d69b67470392a7009cc770507ad5ea027e63bcb770ebfc89ab) · [`0xe4b6…2a6e`](https://sepolia.basescan.org/tx/0xe4b611981e6be6fa022cb010a94a8836a4036e50c84eec665ad964cdd61a2a6e) | both revert `NoPermission(agent)` ✅ |
 | 16 | **Agent asks again; the owner cancels** (A7) | request [`0xc679…5794`](https://sepolia.basescan.org/tx/0xc67971e58d21f6c286eba633082b5347f72acbeeeb06584f9c6f3c927a985794) · cancel [`0x6eb7…228d`](https://sepolia.basescan.org/tx/0x6eb74323a18b918f3d4f98cc93b30fd006345514a8aea46027a08e9893cf228d) | `PENDING` → `CANCELLED` ✅ |
 | 17 | **The owner removes the agent; it asks again** (A9) | revoke [`0xe7fe…b557`](https://sepolia.basescan.org/tx/0xe7fe8494839a8e20c1cdba7fb0fd8c31d0da7839f0df4c03d7addb7263c6b557) · request [`0xe1a5…1161`](https://sepolia.basescan.org/tx/0xe1a51fa706e4f199ca925630a793ac70977c9dd054f02101b0ac2192c6361161) | `COMPLETED`; then reverts `NoPermission(agent)` ✅ |
+| 18 | **Browser-wallet mints**: Vault and Spend minted from a MetaMask owner on the `/provision` page, official BasicFactory, gas limit 2^24 ([§9](docs/ENFORCEMENT_FINDINGS.md#9-browser-provisioning-run-base-sepolia-84532); sent from the page on localhost, see there) | Vault [`0x0Fdd…7C12`](https://sepolia.basescan.org/address/0x0Fdda69C04BF1f86B941164eCC7cb610FCD77C12) mint [`0x882c…2289`](https://sepolia.basescan.org/tx/0x882c730d3fdb6e62dd13c8e9409d7468940df758356641bda1c60aba6e652289) · Spend [`0xf19a…A9D3`](https://sepolia.basescan.org/address/0xf19a39771f310FBe27A04DDf678935f62507A9D3) mint [`0x7a74…0aef`](https://sepolia.basescan.org/tx/0x7a746b2a2d999d34719420bfc5e66a87d2db35f8a06e99959f7305ee684a0aef) | success, owner `0xB508…9f98` ✅ |
+| 19 | **Owner-signed packages submitted** with `pnpm submit-signed` by each account's broadcaster, then read back: one payee under `niyamPay`, no role holds transfer, time lock one day | Vault guard [`0x7a03…cf5a`](https://sepolia.basescan.org/tx/0x7a03937041bea4a582c905805a48a7cf8a0aa44871d6b0a18e05da9569fdcf5a) · role [`0xb24d…8e2f`](https://sepolia.basescan.org/tx/0xb24d91fd00389c19bd22d1c3effca6279758d3eb932de8ddd3734bbe171c8e2f) · Spend guard [`0x0777…5f8e`](https://sepolia.basescan.org/tx/0x07774600324b4cb95709abe9d9da0bd67f38aa995d53864d4fde5c0e30105f8e) · role [`0x7d59…e97e`](https://sepolia.basescan.org/tx/0x7d596321599733a36f7fcf8e19a046c345abf3f2770944e776e11baf7194e97e) | record COMPLETED ×4 ✅ |
 
 Role keys (addresses only): OWNER `0xeD0e…8D12`, GUARDIAN `0x76F3…0090`, Vault broadcaster `0x36dc…8c13`, Spend
 broadcaster `0x3840…f7b4`, four distinct keys, checked before anything is sent. The proof also shows that no single key
@@ -169,7 +173,9 @@ pnpm demo preflight        # the recorded demo's beats: see docs/RECORDING_RUNBO
 
 Scripts read OWNER, GUARDIAN, VAULT_BROADCASTER and SPEND_BROADCASTER keys from `.env` (see `.env.example`) and print
 addresses only. The web page's provisioning flow is the same code with the owner's browser wallet as signer. It was
-built and its pieces unit-tested, but not clicked through with a live wallet.
+clicked through with a MetaMask owner on 2026-12-06: two mints, four batches, read back
+([ENFORCEMENT_FINDINGS §9](docs/ENFORCEMENT_FINDINGS.md#9-browser-provisioning-run-base-sepolia-84532); the mints were
+sent from the page on localhost because MetaMask's relay failed on the deployed site).
 
 Optional: override a public RPC with `NIYAM_RPC_8453=…` or `NIYAM_RPC_84532=…`.
 

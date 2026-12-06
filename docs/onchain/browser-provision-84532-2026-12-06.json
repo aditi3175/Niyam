@@ -1,0 +1,184 @@
+{
+ "kind": "browser-provision",
+ "network": {
+  "key": "base-sepolia",
+  "chainId": 84532,
+  "explorer": "https://sepolia.basescan.org"
+ },
+ "packages": {
+  "sdk": "2.0.2",
+  "contracts": "2.0.0"
+ },
+ "factory": {
+  "name": "BasicFactory",
+  "address": "0xd0b7fb73518a6f02a06213c909ecb9f410c48da8",
+  "source": "packages/config BLOXCHAIN_CONTRACTS"
+ },
+ "example": "base-real-lookalike (Poisoning case)",
+ "commit": "0f736a2540396c4abb17962a9a24f516ed1a97d7",
+ "where": {
+  "review, connect and key entry": "the live site https://niyam-lake.vercel.app/provision",
+  "mints, package signing and page read-back": "the same /provision page served from http://localhost:3000, from the same pushed commit (as reported by the owner)",
+  "why": "MetaMask answered the mint from niyam-lake.vercel.app with \"Transaction relay error - FAILED_TIMEOUT\" three times (Smart Transactions off; RPC switched to sepolia.base.org); the same call from localhost went through. Nothing from those attempts reached the chain: the owner's nonce was 2 before the two mints and is 4 after them."
+ },
+ "roles": {
+  "owner": {
+   "address": "0xB508a41DDeDF9aBC7CfE20E2454b8196EBE09f98",
+   "kind": "browser wallet (MetaMask); differs from every .env key"
+  },
+  "vaultBroadcaster": "0x36dcED39A3344c3f72b0ea580cFB6c0b41858c13",
+  "spendBroadcaster": "0x3840E9486877112b3A805931ebB601c71F53f7b4",
+  "guardian": "0x76F3B83F2a6B14864A34BD630D08713fa3d70090",
+  "distinct": true
+ },
+ "accounts": {
+  "vault": {
+   "address": "0x0Fdda69C04BF1f86B941164eCC7cb610FCD77C12",
+   "link": "https://sepolia.basescan.org/address/0x0Fdda69C04BF1f86B941164eCC7cb610FCD77C12",
+   "mintLink": "https://sepolia.basescan.org/tx/0x882c730d3fdb6e62dd13c8e9409d7468940df758356641bda1c60aba6e652289"
+  },
+  "spend": {
+   "address": "0xf19a39771f310FBe27A04DDf678935f62507A9D3",
+   "link": "https://sepolia.basescan.org/address/0xf19a39771f310FBe27A04DDf678935f62507A9D3",
+   "mintLink": "https://sepolia.basescan.org/tx/0x7a746b2a2d999d34719420bfc5e66a87d2db35f8a06e99959f7305ee684a0aef"
+  }
+ },
+ "steps": [
+  {
+   "id": "P1",
+   "title": "Mint Vault from the owner's browser wallet (official BasicFactory, gas limit 2^24)",
+   "sender": "owner (browser wallet)",
+   "hash": "0x882c730d3fdb6e62dd13c8e9409d7468940df758356641bda1c60aba6e652289",
+   "link": "https://sepolia.basescan.org/tx/0x882c730d3fdb6e62dd13c8e9409d7468940df758356641bda1c60aba6e652289",
+   "gasLimit": "16777216",
+   "gasUsed": "16152485",
+   "status": "success",
+   "block": 68047467,
+   "at": "2026-12-06T04:29:22.000Z",
+   "verdict": "PASS"
+  },
+  {
+   "id": "P2",
+   "title": "Mint Spend from the owner's browser wallet (official BasicFactory, gas limit 2^24)",
+   "sender": "owner (browser wallet)",
+   "hash": "0x7a746b2a2d999d34719420bfc5e66a87d2db35f8a06e99959f7305ee684a0aef",
+   "link": "https://sepolia.basescan.org/tx/0x7a746b2a2d999d34719420bfc5e66a87d2db35f8a06e99959f7305ee684a0aef",
+   "gasLimit": "16777216",
+   "gasUsed": "16152485",
+   "status": "success",
+   "block": 68047636,
+   "at": "2026-12-06T04:29:56.000Z",
+   "verdict": "PASS"
+  },
+  {
+   "id": "P3",
+   "title": "Owner signs 2 Vault batches and 2 Spend batches in the browser; the page downloads niyam-vault-signed-0Fdda6.json and niyam-spend-signed-f19a39.json (signatures valid until 05:30 UTC)",
+   "sender": "owner (browser wallet)",
+   "verdict": "PASS"
+  },
+  {
+   "id": "P4",
+   "title": "pnpm submit-signed: Vault guard batch",
+   "sender": "Vault broadcaster",
+   "hash": "0x7a03937041bea4a582c905805a48a7cf8a0aa44871d6b0a18e05da9569fdcf5a",
+   "link": "https://sepolia.basescan.org/tx/0x7a03937041bea4a582c905805a48a7cf8a0aa44871d6b0a18e05da9569fdcf5a",
+   "gasLimit": "2300000",
+   "gasUsed": "1260935",
+   "status": "success",
+   "record": "COMPLETED",
+   "block": 68049013,
+   "at": "2026-12-06T04:34:31.000Z",
+   "verdict": "PASS"
+  },
+  {
+   "id": "P5",
+   "title": "pnpm submit-signed: Vault role batch",
+   "sender": "Vault broadcaster",
+   "hash": "0xb24d91fd00389c19bd22d1c3effca6279758d3eb932de8ddd3734bbe171c8e2f",
+   "link": "https://sepolia.basescan.org/tx/0xb24d91fd00389c19bd22d1c3effca6279758d3eb932de8ddd3734bbe171c8e2f",
+   "gasLimit": "2300000",
+   "gasUsed": "832504",
+   "status": "success",
+   "record": "COMPLETED",
+   "block": 68049017,
+   "at": "2026-12-06T04:34:32.000Z",
+   "verdict": "PASS"
+  },
+  {
+   "id": "P6",
+   "title": "pnpm submit-signed: Spend guard batch",
+   "sender": "Spend broadcaster",
+   "hash": "0x07774600324b4cb95709abe9d9da0bd67f38aa995d53864d4fde5c0e30105f8e",
+   "link": "https://sepolia.basescan.org/tx/0x07774600324b4cb95709abe9d9da0bd67f38aa995d53864d4fde5c0e30105f8e",
+   "gasLimit": "2300000",
+   "gasUsed": "1257231",
+   "status": "success",
+   "record": "COMPLETED",
+   "block": 68049074,
+   "at": "2026-12-06T04:34:43.000Z",
+   "verdict": "PASS"
+  },
+  {
+   "id": "P7",
+   "title": "pnpm submit-signed: Spend role batch",
+   "sender": "Spend broadcaster",
+   "hash": "0x7d596321599733a36f7fcf8e19a046c345abf3f2770944e776e11baf7194e97e",
+   "link": "https://sepolia.basescan.org/tx/0x7d596321599733a36f7fcf8e19a046c345abf3f2770944e776e11baf7194e97e",
+   "gasLimit": "2300000",
+   "gasUsed": "1216193",
+   "status": "success",
+   "record": "COMPLETED",
+   "block": 68049081,
+   "at": "2026-12-06T04:34:45.000Z",
+   "verdict": "PASS"
+  },
+  {
+   "id": "P8",
+   "title": "Read back Vault and Spend on the page (auditPermissions, expected payees = what the owner signed)",
+   "sender": "owner (page, localhost)",
+   "verdict": "PASS",
+   "note": "clicked by the owner; reported done"
+  }
+ ],
+ "readBack": {
+  "by": "script, independent of the page (readRoles + auditPermissions over the public RPC), 2026-12-06",
+  "expectedPayees": [
+   "0x25B9d186A368DB5867C50B56F43B2F08cd3a016d"
+  ],
+  "vault": {
+   "account": "0x0Fdda69C04BF1f86B941164eCC7cb610FCD77C12",
+   "owner": "0xB508a41DDeDF9aBC7CfE20E2454b8196EBE09f98",
+   "broadcasters": [
+    "0x36dcED39A3344c3f72b0ea580cFB6c0b41858c13"
+   ],
+   "recovery": "0x76F3B83F2a6B14864A34BD630D08713fa3d70090",
+   "timeLockPeriodSec": "86400",
+   "ok": true,
+   "notes": [
+    "whitelist 0x846cbbd7: [0x25B9d186A368DB5867C50B56F43B2F08cd3a016d]",
+    "OWNER: 25 grants; niyamPay bitmap 7; forbidden held: none",
+    "BROADCASTER: 17 grants; niyamPay bitmap none; forbidden held: none",
+    "RECOVERY: 4 grants; niyamPay bitmap none; forbidden held: none"
+   ]
+  },
+  "spend": {
+   "account": "0xf19a39771f310FBe27A04DDf678935f62507A9D3",
+   "owner": "0xB508a41DDeDF9aBC7CfE20E2454b8196EBE09f98",
+   "broadcasters": [
+    "0x3840E9486877112b3A805931ebB601c71F53f7b4"
+   ],
+   "recovery": "0x76F3B83F2a6B14864A34BD630D08713fa3d70090",
+   "timeLockPeriodSec": "86400",
+   "ok": true,
+   "notes": [
+    "whitelist 0x846cbbd7: [0x25B9d186A368DB5867C50B56F43B2F08cd3a016d]",
+    "OWNER: 25 grants; niyamPay bitmap 8; forbidden held: none",
+    "BROADCASTER: 18 grants; niyamPay bitmap 64; forbidden held: none",
+    "RECOVERY: 4 grants; niyamPay bitmap none; forbidden held: none"
+   ]
+  }
+ },
+ "notRun": [
+  "5d enforcement payments (allowed Spend payment, look-alike payment): the owner is a browser wallet, so each needs the owner's signature in the wallet; not run in this session"
+ ]
+}
