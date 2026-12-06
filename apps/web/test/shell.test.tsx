@@ -100,5 +100,7 @@ test('/proof: "Your agent can ask. Only you can pay." — every item from proof-
   for (const r of PROOF.agent.rows.filter((x) => ['A2', 'A3', 'A4', 'A5', 'A6', 'A9'].includes(x.id))) assert.match(r.actual, /^reverted: (TargetNotWhitelisted|NoPermission)\(/, r.id);
   assert.ok(sec.includes(`href="${PROOF.agent.rows.find((r) => r.id === 'A1')!.link}"`), 'A1 links its request');
   assert.match(sec, /releases \d{4}-\d{2}-\d{2} \d{2}:\d{2} IST/);
+  assert.match(sec, /<li id="agent-A9"[\s\S]*?Refused: no longer holds the role/, 'A9: the agent holds no role at that point');
+  assert.ok(sec.includes('Removing your agent stops new requests. Requests already waiting stay until you approve or cancel them.'));
   assert.ok(PROOF.agent.clock.releaseTime > 0 && PROOF.agent.setup.every((r) => r.ok) && PROOF.agent.rows.every((r) => r.ok));
 });

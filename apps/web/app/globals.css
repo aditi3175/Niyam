@@ -1030,4 +1030,5 @@ button:active:not(:disabled), .btn:active { transform: translateY(1px); }
 @media (min-width: 64rem) { .agent-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .motion .agent-row .ag { transition: transform 0.2s ease, box-shadow 0.2s ease; }
 .motion .agent-row .ag:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgb(0 0 0 / 0.06); }
+.agent-note { margin: 0.9rem 0 0; color: var(--muted); }
 .home-agent { margin: 0.9rem 0 0; font-weight: 600; }

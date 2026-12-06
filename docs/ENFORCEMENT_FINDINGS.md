@@ -544,6 +544,13 @@ revert on permission before any release-time check.
 `GrantNotRevocable` (`EngineBlox.sol:1141`). Revocation still works by removing the wallet from the role
 (`REVOKE_WALLET`, `RuntimeRBAC.sol:206`): A9 shows it, one action, 593,000 gas.
 
+**Removing the agent does not withdraw its pending requests.** Approval (`txDelayedApproval`,
+`EngineBlox.sol:477-489`) checks the approver's permission, that the record is `PENDING`, the target whitelist and the
+release time; it does not check whether the requester still holds a role. A1 was requested before A9 removed the
+agent, and after A9 it is still `PENDING` (read back on 2026-12-06: txId 4 status 1, agent roles `[]`) and approvable
+by the owner after release. So when you remove an agent, cancel its waiting requests too. The owner's approval of A1
+after 2026-12-07 00:14:07 UTC (`pnpm agent-proof approve -- --record`, A8) completes this evidence.
+
 **Who submits.** Bloxchain's agent-assisted-requests guide has the agent sign a request and a person submit it. Here
 the agent submits its own request under the same request-only permission (and pays its own gas). The approval, the
 step that moves money, is still the owner's alone.

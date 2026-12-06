@@ -116,7 +116,7 @@ const plain = (md: string) => md.replace(/\*\*|`/g, '').replace(/\[([^\]]+)\]\([
 /** At most n characters, cut at a word. */
 const clip = (t: string, n: number) => (t.length <= n ? t : `${t.slice(0, t.lastIndexOf(' ', n))}…`);
 /** The agent section's items: which run step, said plainly. Results come from proof-data. */
-const AGENT_ITEMS: { id: string; label: string }[] = [
+const AGENT_ITEMS: { id: string; label: string; result?: string }[] = [
   { id: 'A1', label: 'Asks to pay a listed payee' },
   { id: 'A2', label: 'Asks to pay a one-character look-alike' },
   { id: 'A3', label: 'Approves its own request' },
@@ -124,7 +124,8 @@ const AGENT_ITEMS: { id: string; label: string }[] = [
   { id: 'A5', label: 'Changes the rules' },
   { id: 'A6', label: 'Sends ETH straight out' },
   { id: 'A7-cancel', label: 'Asks again: you cancel it' },
-  { id: 'A9', label: 'Asks after you remove it' },
+  // at A9 the agent holds no role at all (read back as [] just before), so "wrong role" would be inaccurate
+  { id: 'A9', label: 'Asks after you remove it', result: 'Refused: no longer holds the role' },
 ];
 
 function AgentProof() {
@@ -135,7 +136,7 @@ function AgentProof() {
     <section id="agent" className="fig agent-proof" aria-labelledby="agent-h">
       <div className="fig-head"><h2 id="agent-h">Your agent can ask. Only you can pay.</h2>
         <p>Your agent holds one role on its own Vault (<a href={agent.account.link} target="_blank" rel="noreferrer"><code>{short(agent.account.address)}</code></a>): it may request a payment. The one-day lock, the approval and the rules stay with you.</p></div>
-      <ol className="agent-row">{items.map(({ id, label, r }) => {
+      <ol className="agent-row">{items.map(({ id, label, result, r }) => {
         const st = stateOf(r);
         const tx = txOf(r.link);
         return (
@@ -144,11 +145,12 @@ function AgentProof() {
             <span className="ag-t">{label}</span>
             <span className="ag-r">{id === 'A1'
               ? <><ClockStatus txId={agent.clock.txId} vault={agent.account.address} recorded={agent.clock.approval?.status} /> releases {ist(agent.clock.releaseTime)}</>
-              : plainOf(r)}</span>
+              : result ?? plainOf(r)}</span>
             {tx ? <a className="ag-tx" href={r.link} target="_blank" rel="noreferrer" title={tx}>Basescan<span className="sr-only">: {label}</span> ↗</a> : null}
           </li>
         );
       })}</ol>
+      <p className="agent-note">Removing your agent stops new requests. Requests already waiting stay until you approve or cancel them.</p>
       <details className="fine"><summary>Setup and exact results ({agent.setup.length + agent.rows.length} steps)</summary>
         <ul className="step-rows">{[...agent.setup, ...agent.rows].map((r) => <Step key={r.id} r={r} />)}</ul>
       </details>
