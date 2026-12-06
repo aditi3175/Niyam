@@ -51,7 +51,8 @@ export function KeepsFig() {
   const step = refusedStepId();
   return (
     <Fig id="keeps"
-      label={`A payment goes through the Niyam guard. Listed payee ${short(payee)}: paid. Look-alike ${short(lookalike)}: refused even with the owner's signature. Vault waits one day; Spend has no wait; a rule change needs owner and broadcaster and is not time-locked; Niyam holds no key.`}>
+      label={`A payment goes through the Niyam guard. Listed payee ${short(payee)}: paid. Look-alike ${short(lookalike)}: refused even with the owner's signature. Vault waits one day; Spend has no wait; a rule change needs owner and broadcaster and is not time-locked; Niyam holds no key.`}
+      caption="The agent proposes (no key) · you sign · a separate key submits · the contract refuses the rest.">
       <div className="hiw-line">
         <div className="hiw-box"><span className="hiw-k">payment</span><span>owner signs</span></div>
         <Arrow />

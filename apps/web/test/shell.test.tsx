@@ -65,7 +65,8 @@ test('How it works: three diagrams, each one labelled image; नियम is HTM
   const t = text(html);
   for (const s of ['in your rulebook', 'never proposed', 'only if you tick them', 'Read-only: no wallet, no signing.',
     'refused even with the owner’s signature', 'waits one day', 'no wait', 'owner + broadcaster, not time-locked', 'no key',
-    'no wallet · read-only', 'your wallet · Base Sepolia', 'owner signs · broadcaster submits', 'Niyam holds no key at any step.', 'ETH only — ERC-20 isn’t enforced, it’s shown as a risk. Scans read Base mainnet; enforcement is on Base Sepolia.']) assert.ok(t.includes(s), s);
+    'no wallet · read-only', 'your wallet · Base Sepolia', 'owner signs · broadcaster submits', 'Niyam holds no key at any step.', 'The agent proposes (no key) · you sign · a separate key submits · the contract refuses the rest.', 'ETH only — ERC-20 isn’t enforced, it’s shown as a risk. Scans read Base mainnet; enforcement is on Base Sepolia.']) assert.ok(t.includes(s), s);
+  assert.doesNotMatch(t, /payment agent|two agents/i, 'the broadcaster is never called an agent');
   assert.match(html, /href="\/proof#3b"/, 'the refused row links its proof step');
   assert.match(html, />Scan an address</);
   assert.match(html, />See the proof</);

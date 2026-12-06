@@ -2,6 +2,16 @@
 
 > **नियम** *niyam* — the rule.
 
+**In one look**
+- Niyam reads an address's payment history and proposes rules the account itself enforces: pay only who you've paid
+  before.
+- The agent proposes; you decide; the contract enforces. Niyam's authoring agent reads your history and prepares the
+  rule batches with no key and no role. You review every decoded call and sign as owner. A separate broadcaster key
+  submits. The account itself refuses anything outside the rulebook — even with your signature
+  ([proven on Base Sepolia](https://sepolia.basescan.org/tx/0xc3713cc8846e8d1189d3f870652ae05b123ead8177cac25ebdc769bd1d899513); [judge table](#judge-table--base-sepolia-84532)).
+- In [our survey of 40 active Base EOAs](docs/survey/poisoning-2026-12-04.md), 28 had a high-severity look-alike pair in
+  their history; in 18 of them a pair was planted (never signed to).
+
 **Live:** https://niyam-lake.vercel.app — scan any Base address, see the on-chain proof at [/proof](https://niyam-lake.vercel.app/proof), mint your own accounts at [/provision](https://niyam-lake.vercel.app/provision).
 
 Every serious account control — a recipient allowlist, a cooling-off period, a second key — already exists, free,

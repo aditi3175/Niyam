@@ -34,6 +34,8 @@ the two clocks that release at **20:35 IST** (15:05 UTC).
 **VO:**
 > They didn't have a weak key. They didn't click a bad link. They signed a perfectly valid transaction to the wrong
 > address. Bloxchain says it best: *a valid signature isn't the whole decision.*
+> With Niyam, the agent proposes the rules with no key, you sign, a separate key submits, and the account refuses
+> anything outside the rulebook, even with your signature.
 
 ## 0:20–0:55 · Authorship: the agent proposes the rulebook
 
