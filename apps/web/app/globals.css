@@ -1038,3 +1038,6 @@ a[href*="basescan.org"][target="_blank"]:not(.ext)::after { content: "\00a0↗";
 .copy-addr { font: inherit; font-size: 0.75rem; line-height: 1; padding: 0.2rem 0.45rem; margin-left: 0.25rem; border: 1px solid var(--faint); border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; vertical-align: middle; }
 .copy-addr:hover { color: var(--fg); border-color: var(--fg); }
 .copy-addr:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hero .scan button.is-secondary { background: transparent; color: var(--accent); border-color: var(--accent); }
+.hero .scan button.is-secondary:hover:not(:disabled) { background: var(--panel-2); border-color: var(--accent-hover); color: var(--accent-hover); }
+.home .trust { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.95rem; }

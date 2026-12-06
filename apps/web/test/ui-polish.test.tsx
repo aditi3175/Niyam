@@ -157,10 +157,10 @@ test('home and /provision count apps the same way, from the scan', () => {
   }
 });
 
-test('home stats render their final numbers at once (no count-up), and the guard is named on Base Sepolia', () => {
+test('home stats render their final numbers at once (no count-up), and the account is named on Base Sepolia', () => {
   const src = (f: string) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'app', f), 'utf8');
   assert.doesNotMatch(src('motion.tsx') + src('page.tsx'), /CountUp/);
-  assert.match(src('page.tsx'), /guard on Base Sepolia/);
+  assert.match(src('page.tsx'), /Bloxchain<\/a> account on Base Sepolia\./);
   assert.match(src('opengraph-image.tsx'), /guard on Base Sepolia/);
   assert.match(src('layout.tsx'), /Niyam — pay only who you’ve paid before/);
 });

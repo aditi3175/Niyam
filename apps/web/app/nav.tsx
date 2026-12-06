@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-export const GITHUB_URL = 'https://github.com/aditi3175/Niyam';
+import { GITHUB_URL } from './links';
 const LINKS = [['/how-it-works', 'How it works'], ['/proof', 'Proof'], ['/provision', 'Provision']] as const;
 
 /**

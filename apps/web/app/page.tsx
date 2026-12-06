@@ -3,6 +3,7 @@ import { ScanForm } from './scan-form';
 import { ProvenStrip } from './proven-strip';
 import { PROOF, REFUSED_ATTEMPTS } from './proof-data';
 import { PairBlock } from './pair-block';
+import { GITHUB_URL } from './links';
 
 export default function Home() {
   const stats = [
@@ -30,7 +31,11 @@ export default function Home() {
             ))}
           </ul>
           <p className="powered">
-            Enforced on-chain by a <a href="https://bloxchain.app/" target="_blank" rel="noreferrer">Bloxchain</a> BasicAccount guard on Base Sepolia
+            Enforced on-chain by a <a href="https://bloxchain.app/" target="_blank" rel="noreferrer">Bloxchain</a> account on Base Sepolia.
+          </p>
+          <p className="trust">
+            In <a href={`${GITHUB_URL}/blob/main/${PROOF.survey.file}`} target="_blank" rel="noreferrer">our survey of {PROOF.survey.subjects} active Base wallets</a>,{' '}
+            {PROOF.survey.withLookalikePair} had a look-alike pair in their history.
           </p>
           <ProvenStrip />
           <details className="scope">

@@ -6,7 +6,8 @@
   "clock-84532-1-2026-12-05T15-06-43-207Z.json",
   "clock-84532-2-2026-12-05T15-07-05-169Z.json",
   "agent-proof-84532-2026-12-06T00-13-55-264Z.json",
-  "README.md#who-holds-what"
+  "README.md#who-holds-what",
+  "docs/survey/poisoning-2026-12-04.json"
  ],
  "run": {
   "at": "2026-12-04T13:06:50.875Z",
@@ -322,7 +323,7 @@
   },
   {
    "id": "rules",
-   "title": "Who can change the rules (g, h, i)",
+   "title": "Who can change the rules",
    "note": "One key acting alone tries to add the look-alike to the whitelist.",
    "rows": [
     {
@@ -408,7 +409,7 @@
   {
    "id": "guardian",
    "title": "Guardian",
-   "note": "The guardian holds RECOVERY_ROLE: it can recover the account, never spend from it.",
+   "note": "The guardian can recover the account, never spend from it.",
    "rows": [
     {
      "id": "3e-1",
@@ -434,7 +435,7 @@
   },
   {
    "id": "cancel",
-   "title": "Cancel beat",
+   "title": "Cancelled before release",
    "note": "Review before settle: a time-locked Vault payment is cancelled before release.",
    "rows": [
     {
@@ -781,5 +782,10 @@
    "requestLink": "https://sepolia.basescan.org/tx/0x21e7eb8d75942af619a1166b0b6467a48984f28cfcb1025d69a9d5db258e8d13",
    "approval": null
   }
+ },
+ "survey": {
+  "file": "docs/survey/poisoning-2026-12-04.md",
+  "subjects": 40,
+  "withLookalikePair": 28
  }
 }

@@ -77,21 +77,24 @@ export async function runScan(address: string, network: string, opts: { fetch?: 
     }
     // Not our JSON: the platform answered instead (e.g. a 504 HTML page when the function hits its time limit).
     if (status === 504 || status === 408) return { ok: false, error: { error: TIMEOUT_MESSAGE, hint: true } };
-    return { ok: false, error: { error: `The scan service returned an unexpected response (HTTP ${status}).`, hint: true } };
+    return { ok: false, error: { error: 'The scan service returned an error. Try again, or open a pre-scanned example.', hint: true } };
   } catch {
     if (timedOut) return { ok: false, error: { error: TIMEOUT_MESSAGE, hint: true } };
-    return { ok: false, error: { error: 'Could not reach the scan service.', hint: true } };
+    return { ok: false, error: { error: 'Could not reach the scan service. Check your connection, then try again.', hint: true } };
   } finally {
     clearTimeout(timer);
   }
 }
+
+/** The scan API's 400 for a malformed address (api/scan/route.ts), also shown before any request when the input is not one. */
+export const ADDRESS_MESSAGE = 'Enter a 0x-prefixed, 40-hex-character address.';
 
 /** One calm heading per kind of failure; the plain message from the scan follows it. */
 function errorTitle(e: ScanError): string {
   if (e.coverageError) return 'Coverage error — no partial rulebook is shown.';
   if (e.error === TIMEOUT_MESSAGE) return 'The scan took too long.';
   if (e.rateLimited) return 'Live scans are paused for a few minutes.';
-  if (!e.hint) return 'That address can’t be scanned.';
+  if (!e.hint) return e.error === ADDRESS_MESSAGE ? 'That isn’t an address.' : 'That address can’t be scanned.';
   return 'The scan didn’t finish.';
 }
 
@@ -188,7 +191,7 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
   async function scan(raw: string, on: string = network) {
     if (inflight.current) return;
     const a = raw.trim();
-    if (!ADDRESS_RE.test(a)) { setError({ error: 'Enter a 0x-prefixed, 40-hex-character address.' }); setResult(null); setExample(null); return; }
+    if (!ADDRESS_RE.test(a)) { setError({ error: ADDRESS_MESSAGE }); setResult(null); setExample(null); return; }
     const ctl = new AbortController();
     inflight.current = ctl;
     setBusy(true); setError(null); setResult(null); setExample(null);
@@ -254,7 +257,8 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
         <select id="network" value={network} onChange={(e) => setNetwork(e.target.value)} disabled={busy}>
           {networks.map((n) => <option key={n.key} value={n.key}>{n.name}</option>)}
         </select>
-        <button type="submit" disabled={busy} aria-disabled={busy}>{busy ? 'Reading…' : hero ? 'Scan' : 'Read the rulebook'}</button>
+        {/* one primary action per screen: once a result shows, its next step is primary and Scan steps back */}
+        <button type="submit" className={hero && result ? 'is-secondary' : undefined} disabled={busy} aria-disabled={busy}>{busy ? 'Reading…' : hero ? 'Scan' : 'Read the rulebook'}</button>
       </form>
       {hero ? <p className="readonly" data-readonly="">Read-only · no wallet · no signing</p> : null}
 
@@ -363,7 +367,7 @@ export function ScanForm({ networks, provision = false, initialAddress = '', ini
         {result ? (
           <div className="next-step">
             <p>Want these rules on your own accounts?</p>
-            <Link className="btn primary" href={example ? `/provision?example=${example.id}` : `/provision?address=${result.subject}&network=${result.network}`}>Provision them from this rulebook →</Link>
+            <Link className="btn primary" href={example ? `/provision?example=${example.id}` : `/provision?address=${result.subject}&network=${result.network}`}>Put these rules on your own accounts →</Link>
           </div>
         ) : null}
       </div>

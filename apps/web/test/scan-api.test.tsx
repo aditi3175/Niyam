@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { POST } from '../app/api/scan/route';
 import { LIVE_SCANS_PER_WINDOW, RATE_LIMIT_MESSAGE, WINDOW_MS, takeLiveScan } from '../app/api/scan/limit';
-import { runScan, ScanErrorBox, type ScanError } from '../app/scan-form';
+import { runScan, ScanErrorBox, ADDRESS_MESSAGE, type ScanError } from '../app/scan-form';
 
 const FAKE_KEY = 'alch_TEST_never_a_real_key_0123456789';
 const ADDRESS = '0xf8a3079F8CE0882725C12B17AAC36680a47925a8';
@@ -143,4 +143,32 @@ test('the page shows a 429 calmly: its own title, the message, no Try again', as
   assert.match(html, /Live scans are paused for a few minutes\./);
   assert.ok(html.includes('open one of the pre-scanned examples'));
   assert.doesNotMatch(html, /Try again</);
+});
+
+/** Every error state, as runScan builds it from what the server (or the network) answered, reads with its own title. */
+test('every scan error state: the title and message it shows', async () => {
+  const respond = (body: string, status: number, type = 'application/json') => (async () => new Response(body, { status, headers: { 'content-type': type } })) as unknown as typeof fetch;
+  const box = async (f: typeof fetch) => {
+    const out = await runScan(ADDRESS, 'base', { fetch: f });
+    assert.ok(!out.ok);
+    const html = renderToStaticMarkup(<ScanErrorBox error={out.error} onRetry={() => {}} />);
+    return { html, t: html.replace(/<[^>]+>/g, ' ').replace(/&#x27;|&rsquo;/g, '’').replace(/\s+/g, ' ') };
+  };
+  // 400 from the route for a malformed address: same text as the page's own check
+  const bad = await POST(new Request('http://x/api/scan', { method: 'POST', body: JSON.stringify({ address: '0x1234', network: 'base' }) }) as any);
+  assert.equal((await bad.json()).error, ADDRESS_MESSAGE, 'the route and the page share one message');
+  const cases: [string, typeof fetch, RegExp, boolean][] = [
+    ['400 address', respond(JSON.stringify({ error: ADDRESS_MESSAGE }), 400), /That isn’t an address\. Enter a 0x-prefixed/, false],
+    ['400 other', respond(JSON.stringify({ error: 'Unknown network foo.' }), 400), /That address can’t be scanned\. Unknown network foo\./, false],
+    ['429', respond(JSON.stringify({ error: RATE_LIMIT_MESSAGE, rateLimited: true }), 429), /Live scans are paused for a few minutes\./, false],
+    ['504 platform', respond('<html>timeout</html>', 504, 'text/html'), /The scan took too long\. The live scan took too long and was stopped\./, true],
+    ['502 platform', respond('<html>bad gateway</html>', 502, 'text/html'), /The scan didn’t finish\. The scan service returned an error\. Try again, or open a pre-scanned example\./, true],
+    ['502 from the route', respond(JSON.stringify({ error: 'The history provider failed. Try again in a minute.' }), 502), /The scan didn’t finish\. The history provider failed/, true],
+    ['offline', (async () => { throw new TypeError('Failed to fetch'); }) as unknown as typeof fetch, /The scan didn’t finish\. Could not reach the scan service\. Check your connection, then try again\./, true],
+  ];
+  for (const [name, f, re, retry] of cases) {
+    const { html, t } = await box(f);
+    assert.match(t, re, name);
+    assert.equal(/>Try again<\/button>/.test(html), retry, `${name}: Try again button`);
+  }
 });

@@ -87,8 +87,8 @@ test('server errors, unexpected pages and network failures all end in a plain me
   const cases: [string, typeof fetch, RegExp][] = [
     ['route 502', respond(502, JSON.stringify({ error: 'Scan failed: upstream 429' })), /^Scan failed: upstream 429$/],
     ['route 504 json', respond(504, JSON.stringify({ error: TIMEOUT_MESSAGE, timeout: true })), /took too long/],
-    ['html 500', respond(500, '<html>Internal Server Error</html>', 'text/html'), /unexpected response \(HTTP 500\)/],
-    ['network', async () => { throw new TypeError('Failed to fetch\n    at stack line'); }, /^Could not reach the scan service\.$/],
+    ['html 500', respond(500, '<html>Internal Server Error</html>', 'text/html'), /^The scan service returned an error\. Try again, or open a pre-scanned example\.$/],
+    ['network', async () => { throw new TypeError('Failed to fetch\n    at stack line'); }, /^Could not reach the scan service\. Check your connection, then try again\.$/],
   ];
   for (const [name, f, want] of cases) {
     const out = await runScan('0x468Ba0F151DEDd6B3A4718B57231A8e81E7b9195', 'base', { fetch: f });

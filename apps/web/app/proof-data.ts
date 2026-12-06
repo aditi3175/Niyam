@@ -25,6 +25,8 @@ export interface ProofData {
     setup: ProofRow[]; rows: ProofRow[];
     clock: { txId: string; releaseTime: number; requestLink: string; approval: { status: string; link: string; by: string } | null };
   };
+  /** The newest poisoning survey: how many active Base wallets were sampled, and how many had a look-alike pair. */
+  survey: { file: string; subjects: number; withLookalikePair: number };
 }
 
 export const PROOF = raw as unknown as ProofData;

@@ -11,7 +11,8 @@
  *  - every clock approval (docs/onchain/clock-84532-*.json, `pnpm demo beat3b|beat3c --record`);
  *  - the newest complete agent proof (docs/onchain/agent-proof-84532-*.json, `pnpm agent-proof -- --record`) and its
  *    approval, once recorded (docs/onchain/agent-approve-84532-*.json, `pnpm agent-proof approve -- --record`);
- *  - the "Who holds what" table in README.md, copied cell for cell.
+ *  - the "Who holds what" table in README.md, copied cell for cell;
+ *  - the newest poisoning survey (docs/survey/poisoning-*.json, not the .full file): subjects and those with a look-alike pair.
  * Full addresses stay in the data; the page truncates them when it renders.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -34,6 +35,9 @@ const clockFiles = files.filter((f) => f.startsWith('clock-84532-'));
 const agentFile = files.filter((f) => f.startsWith('agent-proof-84532-')).reverse().find((f) => { const j = read(f); return !j.stoppedReason && j.a1 && j.steps.every((x: any) => x.verdict === 'PASS'); });
 if (!agentFile) throw new Error('No complete agent-proof evidence (docs/onchain/agent-proof-84532-*.json).');
 const agentRun = read(agentFile);
+const surveyFile = readdirSync('docs/survey').filter((f) => /^poisoning-[\d-]+\.json$/.test(f)).sort().reverse()[0];
+if (!surveyFile) throw new Error('No docs/survey/poisoning-*.json.');
+const survey = JSON.parse(readFileSync(`docs/survey/${surveyFile}`, 'utf8')).summary;
 const agentApproveFile = files.filter((f) => f.startsWith('agent-approve-84532-')).reverse().find((f) => read(f).a8?.txId === agentRun.a1.txId);
 
 type Step = { id: string; title: string; sender: string; expected: string; actual: string; verdict: string; link?: string; notes?: string[] };
@@ -73,9 +77,9 @@ const groups = [
   { id: 'allowed', title: 'Allowed', note: 'A listed payee, an owner signature: the payment goes through.', rows: allowed },
   { id: 'refused', title: 'Refused: the look-alike', note: 'Same owner, valid signature, one character off. The account reverts.', rows: [fromStep(step('3b'))] },
   { id: 'bypass', title: 'Bypass attempts: all refused', note: 'Every other route for ETH to leave the account.', rows: bypass },
-  { id: 'rules', title: 'Who can change the rules (g, h, i)', note: 'One key acting alone tries to add the look-alike to the whitelist.', rows: rules },
-  { id: 'guardian', title: 'Guardian', note: 'The guardian holds RECOVERY_ROLE: it can recover the account, never spend from it.', rows: guardian },
-  { id: 'cancel', title: 'Cancel beat', note: 'Review before settle: a time-locked Vault payment is cancelled before release.', rows: cancel },
+  { id: 'rules', title: 'Who can change the rules', note: 'One key acting alone tries to add the look-alike to the whitelist.', rows: rules },
+  { id: 'guardian', title: 'Guardian', note: 'The guardian can recover the account, never spend from it.', rows: guardian },
+  { id: 'cancel', title: 'Cancelled before release', note: 'Review before settle: a time-locked Vault payment is cancelled before release.', rows: cancel },
   { id: 'other', title: 'Setup and other findings', note: 'Mint, funding, batches, read-backs, and the contract-payee finding (outer tx succeeds, record FAILED, nothing moves).', rows: other },
 ];
 
@@ -112,7 +116,7 @@ const hero = {
 };
 
 const data = {
-  sources: [proofFile, provFile, ...cancelFiles, ...clockFiles, agentFile, ...(agentApproveFile ? [agentApproveFile] : []), 'README.md#who-holds-what'],
+  sources: [proofFile, provFile, ...cancelFiles, ...clockFiles, agentFile, ...(agentApproveFile ? [agentApproveFile] : []), 'README.md#who-holds-what', `docs/survey/${surveyFile}`],
   run: { at: proof.startedAt, packages: proof.packages, network: proof.network, steps: steps.length, failed: steps.filter((s) => s.verdict === 'FAIL').length },
   proofAccount: { address: proof.addresses.account, link: proof.addresses.accountLink, roles: { OWNER: proof.addresses.OWNER, BROADCASTER: proof.addresses.BROADCASTER, GUARDIAN: proof.addresses.GUARDIAN }, payee: proof.addresses.payee, lookalike: proof.addresses.lookalike },
   accounts: {
@@ -125,6 +129,7 @@ const data = {
   groups,
   clocks,
   agent,
+  survey: { file: `docs/survey/${surveyFile.replace(/\.json$/, '.md')}`, subjects: survey.subjects as number, withLookalikePair: survey.withHighPair as number },
 };
 const text = JSON.stringify(data, null, 1) + '\n';
 
