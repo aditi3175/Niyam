@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { Fraunces, Inter, JetBrains_Mono, Tiro_Devanagari_Sanskrit } from 'next/font/google';
 import './globals.css';
@@ -21,6 +21,9 @@ export const metadata: Metadata = {
   openGraph: { type: 'website', siteName: 'Niyam', title: 'Niyam — pay only who you’ve paid before', description: DESCRIPTION },
   twitter: { card: 'summary_large_image', title: 'Niyam — pay only who you’ve paid before', description: DESCRIPTION },
 };
+
+/** The browser chrome on mobile takes the sidebar's maroon (--side). */
+export const viewport: Viewport = { themeColor: '#7A2E1C' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

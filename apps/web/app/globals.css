@@ -1032,3 +1032,9 @@ button:active:not(:disabled), .btn:active { transform: translateY(1px); }
 .motion .agent-row .ag:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgb(0 0 0 / 0.06); }
 .agent-note { margin: 0.9rem 0 0; color: var(--muted); }
 .home-agent { margin: 0.9rem 0 0; font-weight: 600; }
+
+/* ── Product pass: Basescan links say they leave the site; full addresses can be copied ── */
+a[href*="basescan.org"][target="_blank"]:not(.ext)::after { content: "\00a0↗"; font-size: 0.85em; text-decoration: none; display: inline-block; }
+.copy-addr { font: inherit; font-size: 0.75rem; line-height: 1; padding: 0.2rem 0.45rem; margin-left: 0.25rem; border: 1px solid var(--faint); border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; vertical-align: middle; }
+.copy-addr:hover { color: var(--fg); border-color: var(--fg); }
+.copy-addr:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

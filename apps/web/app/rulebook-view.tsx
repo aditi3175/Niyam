@@ -3,6 +3,7 @@
 import { Fragment } from 'react';
 import type { Hazard, Risk, Rule, Rulebook } from '@niyam/author';
 import { AddrDiff } from './addr-diff';
+import { CopyAddr } from './copy-addr';
 import { appsLine } from './counts';
 import { clean } from './format';
 
@@ -215,7 +216,7 @@ export function LookalikeCards({ hazards, payees, explorer }: { hazards: Hazard[
               return (
                 <div key={a} className="side">
                   <p className={`label${isPoison ? ' poison' : ''}`}>{label}</p>
-                  <div className="addr-row"><a href={`${explorer}/address/${a}`} target="_blank" rel="noreferrer" className="addr" title={a}><AddrDiff a={a} other={other} /></a></div>
+                  <div className="addr-row"><a href={`${explorer}/address/${a}`} target="_blank" rel="noreferrer" className="addr" title={a}><AddrDiff a={a} other={other} /></a> <CopyAddr a={a} /></div>
                   <p className="meta">
                     first appeared {day(firstSeen)}
                     {firstTx && !firstTx.startsWith('0xdead') ? <> · <a href={`${explorer}/tx/${firstTx}`} target="_blank" rel="noreferrer">tx <code>{firstTx.slice(0, 10)}</code></a></> : null}

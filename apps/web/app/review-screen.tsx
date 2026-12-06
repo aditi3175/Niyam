@@ -7,6 +7,7 @@ import {
   type Encoded, type Review, type ReviewItem, type Profile,
 } from '@niyam/encoder';
 import { AddrDiff, closest } from './addr-diff';
+import { CopyAddr } from './copy-addr';
 import { kept, clean, short } from './format';
 import { appsLine } from './counts';
 
@@ -34,7 +35,7 @@ function partnersOf(rb: Rulebook): Partners {
  */
 export function FullAddr({ a, partners, explorer }: { a: string; partners: Partners; explorer?: string }) {
   const code = <code className="full-addr"><AddrDiff a={a} other={closest(a, partners.get(lc(a)) ?? [])} /></code>;
-  return explorer ? <a href={`${explorer}/address/${a}`} target="_blank" rel="noreferrer">{code}</a> : code;
+  return explorer ? <><a href={`${explorer}/address/${a}`} target="_blank" rel="noreferrer">{code}</a> <CopyAddr a={a} /></> : code;
 }
 function Text({ s, partners }: { s: string; partners: Partners }) {
   const parts = clean(s).split(/(0x[0-9a-fA-F]{40})(?![0-9a-fA-F])/g);

@@ -29,14 +29,14 @@ export function ProvenStrip() {
           <Icon kind="ok" />
           <p className="pv-word">PAID</p>
           <p className="pv-line">listed payee, owner signed</p>
-          <a href={allowed.link} target="_blank" rel="noreferrer">Basescan ↗</a>
+          <a className="ext" href={allowed.link} target="_blank" rel="noreferrer">Basescan ↗</a>
         </li>
         <li className="pv bad" data-proven="refused">
           <Icon kind="bad" />
           <p className="pv-word">REFUSED</p>
           <p className="pv-line">one-character look-alike, owner signed · 0 moved</p>
           <p className="pv-pair"><DiffShort a={payee} other={lookalike} /> <span className="pv-vs">vs</span> <DiffShort a={lookalike} other={payee} /></p>
-          <a href={refused.link} target="_blank" rel="noreferrer">Basescan ↗</a>
+          <a className="ext" href={refused.link} target="_blank" rel="noreferrer">Basescan ↗</a>
         </li>
         <li className="pv lock" data-proven="rules">
           <Icon kind="lock" />

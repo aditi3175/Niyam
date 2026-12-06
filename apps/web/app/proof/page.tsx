@@ -76,7 +76,7 @@ function Step({ r }: { r: ProofRow }) {
           <dt>Tried</dt><dd>{shorten(r.what)}</dd>
           <dt>Who</dt><dd>{shorten(r.who)}</dd>
           <dt>Expected</dt><dd>{shorten(r.expected)}</dd>
-          <dt>Transaction</dt><dd>{tx ? <a href={r.link} target="_blank" rel="noreferrer" title={tx}>{shortTx(tx)} ↗</a> : r.link ? <a href={r.link} target="_blank" rel="noreferrer">Basescan ↗</a> : 'none'}</dd>
+          <dt>Transaction</dt><dd>{tx ? <a className="ext" href={r.link} target="_blank" rel="noreferrer" title={tx}>{shortTx(tx)} ↗</a> : r.link ? <a className="ext" href={r.link} target="_blank" rel="noreferrer">Basescan ↗</a> : 'none'}</dd>
         </dl>
       </details>
     </li>
@@ -146,7 +146,7 @@ function AgentProof() {
             <span className="ag-r">{id === 'A1'
               ? <><ClockStatus txId={agent.clock.txId} vault={agent.account.address} recorded={agent.clock.approval?.status} /> releases {ist(agent.clock.releaseTime)}</>
               : result ?? plainOf(r)}</span>
-            {tx ? <a className="ag-tx" href={r.link} target="_blank" rel="noreferrer" title={tx}>Basescan<span className="sr-only">: {label}</span> ↗</a> : null}
+            {tx ? <a className="ag-tx ext" href={r.link} target="_blank" rel="noreferrer" title={tx}>Basescan<span className="sr-only">: {label}</span> ↗</a> : null}
           </li>
         );
       })}</ol>
@@ -228,8 +228,8 @@ export default function ProofPage() {
             <ClockStatus txId={c.txId} vault={accounts.vault.address} recorded={c.approval?.status} />
             <span className="cl-when">{utc(c.releaseTime)} · {ist(c.releaseTime)}</span>
             <span className="cl-who">{c.approveBy}</span>
-            <a href={c.requestLink} target="_blank" rel="noreferrer">request ↗</a>
-            {c.approval ? <a href={c.approval.link} target="_blank" rel="noreferrer">{c.approval.status} by {c.approval.by} ↗</a> : null}
+            <a className="ext" href={c.requestLink} target="_blank" rel="noreferrer">request ↗</a>
+            {c.approval ? <a className="ext" href={c.approval.link} target="_blank" rel="noreferrer">{c.approval.status} by {c.approval.by} ↗</a> : null}
           </li>
         ))}</ul>
       </section>
