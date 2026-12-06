@@ -104,7 +104,7 @@ it.
 - **"rule changes wait a day".** They don't wait; they need **two keys**.
 - **"AI decides"** or "a model writes the rules". The rules are computed.
 - **"Base" alone for the accounts.** Say **Base Sepolia**. Only the scan reads Base mainnet.
-- **Never call Niyam an agent.** "Agent" only ever means *your* agent. Never use "relayer". Never pair "payment" with
+- **"Agent" only ever means *your* agent**, never Niyam and never a broadcaster. Never use "relayer". Never pair "payment" with
   "agent".
 - Don't show a `FAILED` record as a refusal; a refusal is a reverted transaction. Don't cut recorded footage so it
   looks live or sooner than its release time.
