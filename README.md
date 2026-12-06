@@ -105,44 +105,47 @@ flowchart TB
 
 ## The problem
 
-Every serious account control — a recipient allowlist, a cooling-off period, a second key — already exists, free,
-in products people already use. Almost nobody switches them on, because switching them on means reconstructing your
-own financial history by hand in a settings tab. Niyam **reads your history and proposes a
-rulebook; the account enforces it.** Paste an address and Niyam computes the addresses you actually pay, the contracts
-you actually call, the approvals you forgot and the look-alike pairs already sitting in your history, and hands it to
-you as a reviewable diff. You mint two governed Bloxchain accounts from your own wallet: a time-locked **Vault** with a
-guardian, and a fast **Spend** account with a float. Niyam can propose. It can never move your money. A native-ETH
-payment from a Niyam account to an address outside your rulebook does not get a warning: it **reverts on-chain with
-`TargetNotWhitelisted`, even with a valid owner signature** ([proven on Base Sepolia](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532)).
+```mermaid
+flowchart LR
+  subgraph T["Today"]
+    direction TB
+    T1["Allowlists, cooling-off periods, second keys<br/>already exist, free"] --> T2["Switching them on means rebuilding<br/>your payment history by hand"] --> T3["Almost nobody switches them on"]
+  end
+  subgraph W["With Niyam"]
+    direction TB
+    N1["Paste an address"] --> N2["Niyam reads the history: who you pay,<br/>what you call, forgotten approvals, look-alikes"] --> N3["You review the rulebook<br/>and sign it"] --> N4["The account refuses everything else:<br/>TargetNotWhitelisted, even with your signature"]
+  end
+  T --> W
+```
 
-**What it is not, said up front:**
+**Why it matters: look-alikes are common.** Our [survey of 40 active Base EOAs](docs/survey/poisoning-2026-12-04.md)
+(`scripts/poisoning-survey.ts`, tip block 66020110):
 
-- **Native ETH only. Token payments are not enforced.** The Bloxchain guard checks `(target, selector)` and never reads
-  calldata, so it cannot enforce ERC-20 recipients; in the sponsor's words, recipient allowlists are *"not part of the
-  guard today"*. Token transfers and approvals are shown as risks, not blocked.
-- **Not new as a primitive.** **Safe** has open 2026 pull requests adding a recipient-allowlist policy, and **Zodiac**
-  (Gnosis Guild) Delay + Roles modifiers document *"Permission an AI agent"* behind a cancellable delay. Niyam's
-  contribution is **authorship** from your own history, not the control ([prior art](#honest-prior-art)).
-- **Signed paths skip the time lock.** The Vault waits one day on every payment; the Spend account uses the signed
-  path, which does not wait, and so holds only a float.
-- **Rule changes are not time-locked. They need two keys**: the owner's signature and a submission by the account's own
-  broadcaster (a separate key, on a second device for the Vault). One key alone cannot change the rules (proven).
-- **No on-chain spending cap.** The Spend balance is the only hard limit.
-- **Rules are computed, not generated.** Rulebook generation is deterministic: counted evidence, fixed thresholds,
-  look-alike detection. No model is used: every rationale on the page is template text built from the counts.
-- **Not audited.** Nethermind NM_0828 covers the sponsor's core framework, not Niyam's policy logic.
+```mermaid
+pie showData
+  title 40 active Base EOAs
+  "High-severity look-alike pair, planted (never signed to)" : 18
+  "High-severity look-alike pair, other" : 10
+  "No high-severity pair" : 12
+```
 
-**Where it runs.** Niyam's governed accounts are deployed on **Base Sepolia (84532)**: the official `createx-v1.1.0`
-catalog lists it, and `pnpm freshness` shows the same bytecode for `BasicFactory`, `BasicAccount` and `EngineBlox` on
-Base and Base Sepolia. The **scan page reads Base mainnet history** (read-only, nothing is written); the accounts it
-provisions are minted on Base Sepolia.
+One subject signed payments to a look-alike (10 payments, 0.035146 ETH). Small sample, skewed to active wallets and
+bots: read the counts, not a rate ([ARCHITECTURE §3.8](ARCHITECTURE.md#38-our-own-measurement-address-poisoning-on-base)).
 
-**Our own measurement.** [Address-poisoning survey of 40 active Base EOAs](docs/survey/poisoning-2026-12-04.md) (`scripts/poisoning-survey.ts`,
-seed `niyam-survey-1`, tip block 66020110): **28 of 40** had at least one high-severity look-alike pair (two
-counterparties sharing prefix + suffix ≥ 7 hex characters); in **18** of them a pair was planted (never signed to);
-**1** signed payments to a look-alike (10 payments, 0.035146 ETH; 0 pattern-confirmed). Senders in recent blocks
-over-represent active wallets and bots, and 40 subjects is a small sample: read the counts, not a population rate.
-Details in [ARCHITECTURE §3.8](ARCHITECTURE.md#38-our-own-measurement-address-poisoning-on-base).
+**What it is not**
+
+| Limit | In short |
+| --- | --- |
+| **Native ETH only** | The guard checks `(target, selector)`, never calldata, so token payments are shown as risks, not blocked. |
+| **Not a new primitive** | Safe and Zodiac ship the control; Niyam's part is writing it from your history ([prior art](#honest-prior-art)). |
+| **Spend skips the time lock** | It uses the signed path, so it holds only a float. Every Vault payment waits one day. |
+| **Rule changes are immediate** | But they need two keys: the owner signs, the account's own broadcaster submits. One key alone is refused (proven). |
+| **No on-chain spending cap** | The Spend balance is the only hard limit. |
+| **No model** | Rules are computed: counted evidence, fixed thresholds, look-alike detection. |
+| **Not audited** | Nethermind NM_0828 covers Bloxchain's core framework, not Niyam's policy logic. |
+
+**Where it runs:** accounts on **Base Sepolia (84532)**; the scan reads **Base mainnet** history, read-only.
+`pnpm freshness` shows the same `BasicFactory`, `BasicAccount` and `EngineBlox` bytecode on both chains.
 
 ## Judge table — Base Sepolia (84532)
 
@@ -231,10 +234,8 @@ Full list: [ARCHITECTURE.md §2.7](ARCHITECTURE.md#27-honest-prior-art).
 Full design: [ARCHITECTURE.md](ARCHITECTURE.md). Enforcement analysis from the 2.0.0 source:
 [docs/ENFORCEMENT_FINDINGS.md](docs/ENFORCEMENT_FINDINGS.md).
 
-**The invariant.** Niyam can propose and the account can refuse. Niyam can never move value: it holds no key, no
-`BROADCASTER` role and no funds.
-
-The pipeline is drawn in [How it works](#how-it-works).
+**The invariant:** Niyam proposes, the account refuses. Niyam holds no key, no `BROADCASTER` role and no funds
+(pipeline: [How it works](#how-it-works)).
 
 | Package | Job | Holds a key? |
 | --- | --- | --- |
@@ -246,23 +247,17 @@ The pipeline is drawn in [How it works](#how-it-works).
 | `apps/web` | the no-wallet scan page, the review screen (full diff), the provisioning flow | no |
 | your wallet | mints both accounts, signs the batches and payments | **yes, the only one** |
 
-**Two accounts, because the protocol forces it.** `timeLockPeriodSec` is bounded to 1–90 days, so one account cannot
-be both savings and lunch money. The **Vault** pays only through the delayed path; the **Spend** account uses the signed
-path, which skips the time lock, and so holds only a float.
-
-**How the refusal works.** Bloxchain's target whitelist is deny-by-default per execution selector, except
-`NATIVE_TRANSFER_SELECTOR`, whose destinations are open by design in 2.0.0. So Niyam registers its own `niyamPay()`
-selector, whitelists each approved payee EOA as a target under it, and grants **no role** the native-transfer,
-`transfer`, `transferFrom` or `approve` selectors. A payment to a look-alike fails the whitelist check before any record
-is created and reverts with the sponsor's own error, naming the poisoned address.
-
-**Review before settle.** The Vault's time-lock path makes every Vault payment wait one day, cancellable by the owner,
-and the review screen shows 100% of every batch, decoded, before the owner signs. A watcher that would attach verdicts
-to pending requests was designed and cut for time ([ARCHITECTURE §6](ARCHITECTURE.md#6-the-watcher-designed-not-built)).
-
-**Known limits:** ETH only; payees must be EOAs (a contract payee may end in a `FAILED` record rather than a revert); no
-on-chain cap; config changes are immediate with two keys; look-alike detection is a heuristic; not audited. See
-[ARCHITECTURE.md §13](ARCHITECTURE.md#13-open-items-and-known-limits).
+- **Two accounts, because the protocol forces it.** `timeLockPeriodSec` is 1–90 days, so one account cannot be both
+  savings and lunch money: the **Vault** pays only through the one-day delayed path, the **Spend** account through the
+  signed path, holding a float.
+- **How the refusal works.** Native-ETH destinations are open by design in Bloxchain 2.0.0, so Niyam registers its own
+  `niyamPay()` selector, whitelists each payee under it, and gives **no role** native transfer, `transfer`,
+  `transferFrom` or `approve`. A look-alike fails the whitelist check before any record is created.
+- **Review before settle.** The review screen shows every batch call, decoded, before the owner signs; every Vault
+  payment waits one day and the owner can cancel it. A watcher for pending requests was designed and cut for time
+  ([ARCHITECTURE §6](ARCHITECTURE.md#6-the-watcher-designed-not-built)).
+- **Also limited:** payees must be EOAs (a contract payee may end in a `FAILED` record rather than a revert); look-alike
+  detection is a heuristic ([ARCHITECTURE §13](ARCHITECTURE.md#13-open-items-and-known-limits)).
 
 ## Run it yourself
 
