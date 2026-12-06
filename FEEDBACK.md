@@ -5,7 +5,7 @@ From building **Niyam** on `@bloxchain/contracts@2.0.0` and `@bloxchain/sdk@2.0.
 and its bytecode checked by our freshness gate, but no account was deployed there. Each item says where it came from. Items are added as the
 build goes, with the date they were found.
 
-**Builder Feedback Form:** not yet submitted.
+**Builder Feedback Form:** submitted 2026-12-06 (repo URL + link to this file).
 
 Sources: [ARCHITECTURE.md §12.2](ARCHITECTURE.md#122-feedbackmd-seeded-with-real-findings) (items 1–4),
 [docs/ENFORCEMENT_FINDINGS.md](docs/ENFORCEMENT_FINDINGS.md) (items 5–11, cited by file and line) and the

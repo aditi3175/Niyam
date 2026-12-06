@@ -66,5 +66,4 @@ If the public RPC is the problem, set `NIYAM_RPC_84532=<another Base Sepolia RPC
 
 1. Upload to YouTube as **Unlisted**. Open the link in a private window to check it plays.
 2. Put the link in the submission form.
-3. In README → *Submission*, replace the line "Demo video: … recording on 2026-12-05" with the YouTube link, commit,
-   and push.
+3. Done 2026-12-06: the link is in README → *Submission* and the top link row.

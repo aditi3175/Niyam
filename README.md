@@ -5,7 +5,7 @@
 ### Pay only who you've paid before.
 **Everything else is refused on-chain, even with your signature.**
 
-[**Live site**](https://niyam-lake.vercel.app) · [**On-chain proof**](https://niyam-lake.vercel.app/proof) ·
+[**Live site**](https://niyam-lake.vercel.app) · [**Demo video**](https://www.youtube.com/watch?v=gkZ3F1DJC_4) · [**On-chain proof**](https://niyam-lake.vercel.app/proof) ·
 [**Check an account**](https://niyam-lake.vercel.app/provision) · [Judge table](#judge-table--base-sepolia-84532) ·
 [Findings](docs/ENFORCEMENT_FINDINGS.md) · [Builder feedback](FEEDBACK.md) · [Architecture](ARCHITECTURE.md)
 
@@ -365,6 +365,6 @@ new on-chain run with `--record`, regenerate it and commit.
 
 - Live site: https://niyam-lake.vercel.app (deployed from `main` on Vercel; see [Deploy](#run-it-yourself)).
 - [`FEEDBACK.md`](FEEDBACK.md): findings from building on Bloxchain.
-- Bloxchain Builder Feedback Form: **not yet submitted**.
-- Demo video: script in [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md), runbook in
-  [docs/RECORDING_RUNBOOK.md](docs/RECORDING_RUNBOOK.md); recording on 2026-12-05.
+- Bloxchain Builder Feedback Form: **submitted 2026-12-06**.
+- Demo video: **https://www.youtube.com/watch?v=gkZ3F1DJC_4** (script in [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md), runbook in
+  [docs/RECORDING_RUNBOOK.md](docs/RECORDING_RUNBOOK.md)).
