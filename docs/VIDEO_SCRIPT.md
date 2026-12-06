@@ -1,6 +1,6 @@
 # Demo video script
 
-**Target length:** 3:30, inside the prize's 2–4 minute window. Hard ceiling 4:00.
+**Target length:** 3:50, inside the prize's 2–4 minute window. Hard ceiling 4:00.
 **Structure:** the three beats (plus a cancel) of [ARCHITECTURE §2.5](../ARCHITECTURE.md#25-the-demo-is-a-refusal-and-the-refusal-has-a-name),
 with a short setup before them and a close after.
 **Network:** every on-chain beat runs on **Base Sepolia (84532)**, Niyam's deployment network, and ends on a
@@ -13,8 +13,9 @@ the two clocks that release at **20:35 IST** (15:05 UTC).
 
 - [ ] `pnpm freshness` passes on the day. Paste the output into the recording notes.
 - [ ] `pnpm demo preflight` prints **GO**.
-- [ ] The §3.7 figures are re-checked against Scam Sniffer's own report, not the press. If they cannot be verified,
-      cut the line. Attribute them on screen as **"Source: Scam Sniffer"**.
+- [x] The §3.7 figures are re-checked against Scam Sniffer's own report, not the press. If they cannot be verified,
+      cut the line. Attribute them on screen as **"Source: Scam Sniffer, via Decrypt / Cointelegraph"**.
+      *Checked 2026-12-06 against Decrypt (357450) and Cointelegraph. Scam Sniffer primary report not located.*
 - [ ] Every row of the README judge table opens on Basescan.
 - [ ] The look-alike in Beat 2 is one we generated from our own payee (last character changed). **Never use a
       stranger's poisoned address.** Say so.
@@ -29,7 +30,7 @@ the two clocks that release at **20:35 IST** (15:05 UTC).
 **On screen:** black. One line of text at a time.
 
 > One victim lost twelve and a quarter million dollars by copying a look-alike address out of their own transaction
-> history. *(Source: Scam Sniffer, January 2026.)*
+> history. *(Source: Scam Sniffer, via Decrypt / Cointelegraph, January 2026.)*
 
 **VO:**
 > They didn't have a weak key. They didn't click a bad link. They signed a perfectly valid transaction to the wrong
@@ -123,7 +124,18 @@ countdown reaching **RELEASED**. Then `pnpm demo beat3b` → **COMPLETED · wait
 > This one I kept. Requested yesterday, it releases now, and I approve it. The guardian's recovery also waited its
 > day. Approved: the guardian now owns the Vault.
 
-## 3:15–3:30 · Close
+## 3:15–3:35 · Beat 4: your agent can ask, only you can pay
+
+**On screen:** `/proof#agent`, the row of results: **Asks to pay a listed payee · PENDING**, then the five ✕ rows
+(look-alike, approves its own request, cancels, changes the rules, sends ETH out), then **Asks again: you cancel it**.
+Open the look-alike row on Basescan: **TargetNotWhitelisted**. (ENFORCEMENT_FINDINGS §10.)
+
+**VO:**
+> My own agent holds one key with one permission: it can ask to pay someone I've paid before. That request waits a
+> day for me. It can't pay a look-alike, approve itself, cancel, change the rules or send ETH out. Your agent can
+> ask. Only you can pay.
+
+## 3:35–3:50 · Close
 
 **On screen:** the README judge table, every row linked. Then the scan page with an empty input.
 

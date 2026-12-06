@@ -9,7 +9,7 @@ build goes, with the date they were found.
 
 Sources: [ARCHITECTURE.md §12.2](ARCHITECTURE.md#122-feedbackmd-seeded-with-real-findings) (items 1–4),
 [docs/ENFORCEMENT_FINDINGS.md](docs/ENFORCEMENT_FINDINGS.md) (items 5–11, cited by file and line) and the
-build itself (items 12–13). On 2026-12-04 we ran the on-chain proof on **Base Sepolia**
+build itself (items 12–14). On 2026-12-04 we ran the on-chain proof on **Base Sepolia**
 ([ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532), 37 steps, 0 failures).
 Items marked **On-chain:** link the transaction that proves them. Items without that mark are still from source
 or docs only.
@@ -176,3 +176,19 @@ verifies the signer (`:604`, `SignerNotAuthorized` at `:1862`). So an owner-sign
 `NoPermission(<broadcaster>)` ([3c](https://sepolia.basescan.org/tx/0x602b9b4da0d51633dde6b25c786d7a06c5d05b315fac637ed21f59e3b94217b5)), even though the owner holds no grant either. That is correct, but
 a UI that turns the error into "the broadcaster isn't allowed" misleads the user. A sentence in the error docs
 would help: on meta-transaction paths, `NoPermission` names the submitter and `SignerNotAuthorized` names the signer.
+
+### 14. A requester-only role needs a grant that can never be removed · 2026-12-06
+
+Granting a custom role `EXECUTE_TIME_DELAY_REQUEST` on a registered function (here `niyamPay()`) is not enough: the
+engine also checks the caller's permission on the **handler** selector (`EngineBlox.sol:2444-2450`), so the role needs
+the same action on `executeWithTimeLock` too. That handler's schema sets `isGrantRevocable: false`
+(`GuardControllerDefinitions.sol:166`), so the grant can never be removed from the role (`GrantNotRevocable`,
+`EngineBlox.sol:1141`). Revocation still works by removing the wallet from the role (`REVOKE_WALLET`,
+`RuntimeRBAC.sol:206`). **On-chain:** the agent's role batch
+[`0xdaa1…830e`](https://sepolia.basescan.org/tx/0xdaa1c4d59c3f166015ddcb8c5455d37d62064cb8a6158216b125a477a547830e),
+the owner's `REVOKE_WALLET` [`0xe7fe…b557`](https://sepolia.basescan.org/tx/0xe7fe8494839a8e20c1cdba7fb0fd8c31d0da7839f0df4c03d7addb7263c6b557),
+and the removed agent's next request reverting `NoPermission`
+[`0xe1a5…1161`](https://sepolia.basescan.org/tx/0xe1a51fa706e4f199ca925630a793ac70977c9dd054f02101b0ac2192c6361161)
+([ENFORCEMENT_FINDINGS §10](docs/ENFORCEMENT_FINDINGS.md#10-a-governed-agent-can-request-cannot-pay)). A sentence in the
+agent-assisted-requests guide would help: a requester role needs the handler grant, it is permanent, and you revoke the
+agent by removing its wallet.

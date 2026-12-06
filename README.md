@@ -9,6 +9,11 @@
   key and no role. You review every decoded call and sign as owner. A separate broadcaster key
   submits. The account itself refuses anything outside the rulebook — even with your signature
   ([proven on Base Sepolia](https://sepolia.basescan.org/tx/0xc3713cc8846e8d1189d3f870652ae05b123ead8177cac25ebdc769bd1d899513); [judge table](#judge-table--base-sepolia-84532)).
+- Your agent can ask; only you can pay: an agent key holding one request-only role [requested a payment](https://sepolia.basescan.org/tx/0x21e7eb8d75942af619a1166b0b6467a48984f28cfcb1025d69a9d5db258e8d13)
+  that waits a day for the owner, and was refused when it tried to [pay a look-alike](https://sepolia.basescan.org/tx/0x3f7808223fe5aef4eb176557cf019bc1f36a2b0d626aceea357563a9899e1fbc),
+  [approve itself](https://sepolia.basescan.org/tx/0x7d87a5817eb849a74cf97658cbffc4c0b17f02ca07ce08d2ff952656bd39252d) or
+  [change the rules](https://sepolia.basescan.org/tx/0xfbde3be681f280d69b67470392a7009cc770507ad5ea027e63bcb770ebfc89ab)
+  ([§10](docs/ENFORCEMENT_FINDINGS.md#10-a-governed-agent-can-request-cannot-pay)).
 - In [our survey of 40 active Base EOAs](docs/survey/poisoning-2026-12-04.md), 28 had a high-severity look-alike pair in
   their history; in 18 of them a pair was planted (never signed to).
 
@@ -73,6 +78,8 @@ Every row links a transaction. Accounts and batches come from the provisioning r
 ([ENFORCEMENT_FINDINGS §8](docs/ENFORCEMENT_FINDINGS.md#8-provisioning-rehearsal-base-sepolia-84532)); the refusals come
 from the on-chain proof of the same day on the same official contracts
 ([ENFORCEMENT_FINDINGS §7](docs/ENFORCEMENT_FINDINGS.md#7-on-chain-proof-base-sepolia-84532), 37 steps, 0 failures).
+Rows 11–17 come from the agent proof of 2026-12-06
+([§10](docs/ENFORCEMENT_FINDINGS.md#10-a-governed-agent-can-request-cannot-pay), 17 steps, 0 failures).
 
 | # | Item | Address / tx | Result |
 | --- | --- | --- | --- |
@@ -86,6 +93,13 @@ from the on-chain proof of the same day on the same official contracts
 | 8 | **Clock 1**: time-locked Vault payment, requested by the owner, txId 3 | request [`0xa3b8…82c7`](https://sepolia.basescan.org/tx/0xa3b8127e7c5e2fe609bc84e825fe48ce968216d983b0b3cc458cd8cbf54182c7) · releaseTime **2026-12-05 15:05:41 UTC = 20:35:41 IST** | `PENDING` → **`COMPLETED`** ✅ — approved by the owner after releaseTime, 2026-12-05 20:36 IST: [`0x8d1d…4fd7`](https://sepolia.basescan.org/tx/0x8d1d5f3b1b432f3ff6c3fd18d03d94785aa16fb1712e9e8445e1b4d9fdcb4fd7); payee +0.0001 ETH (`pnpm demo beat3b`) |
 | 9 | **Clock 2**: guardian recovery request on the Vault, txId 4 | request [`0x676f…bdfb`](https://sepolia.basescan.org/tx/0x676fbde47834368565a30fd3514e182525330371510e70196c74618ba239bdfb) · releaseTime **2026-12-05 15:05:43 UTC = 20:35:43 IST** | `PENDING` → **`COMPLETED`** ✅ — approved by the guardian after releaseTime, 2026-12-05 20:37 IST: [`0x0fca…f255`](https://sepolia.basescan.org/tx/0x0fcae14db9d32afe5dfc39855fc8274f7e25358b0b0f1c9fcdb024e78e20f255); the guardian is now the Vault's owner (`pnpm demo beat3c`) |
 | 10 | **Cancelled**: the owner requests a new time-locked Vault payment (txId 5) to the listed payee, then cancels it before release; clocks 1 and 2 untouched | request [`0x4bb6…c942`](https://sepolia.basescan.org/tx/0x4bb6d2864e4cc8f874d238ed353da1a6bbd9a7d72835a2df16b068633d3fc942) · cancel [`0x536f…69db`](https://sepolia.basescan.org/tx/0x536f94226bb3ffdabd09e1e73ad1f466df036487456b8a9b6187c208bd7869db) | `PENDING` → **`CANCELLED`**, nothing moved ✅ (`pnpm demo cancel`) |
+| 11 | **Agent Vault**: a fresh Vault whose agent holds one custom role, `AGENT_REQUESTER`, request-only ([§10](docs/ENFORCEMENT_FINDINGS.md#10-a-governed-agent-can-request-cannot-pay)) | [`0xAe86…Cc3b`](https://sepolia.basescan.org/address/0xAe864d814D2c723588b19781646CB19C3688Cc3b) · mint [`0xb104…c12c`](https://sepolia.basescan.org/tx/0xb1049712ea46e09285bf4d576edc3f6c6d453b4bca113c46f64752408046c12c) · guard [`0x636c…bf4c`](https://sepolia.basescan.org/tx/0x636c975c0cf07aec96fa45fba6b3d9837d608787cfb5088d1bd4500b7eccbf4c) · owner grant [`0x9174…3f2f`](https://sepolia.basescan.org/tx/0x9174ad4ef5c754835e786749ff4a5ea7c4d03b3d8957cca14383ed12a4833f2f) · agent role [`0xdaa1…830e`](https://sepolia.basescan.org/tx/0xdaa1c4d59c3f166015ddcb8c5455d37d62064cb8a6158216b125a477a547830e) | `COMPLETED`; read back: the agent holds only that role ✅ |
+| 12 | **Agent requests** niyamPay to the listed payee (A1) | [`0x21e7…8d13`](https://sepolia.basescan.org/tx/0x21e7eb8d75942af619a1166b0b6467a48984f28cfcb1025d69a9d5db258e8d13) | `PENDING`, releases 2026-12-07 00:14:07 UTC (05:44:07 IST); only the owner can approve ✅ |
+| 13 | **Agent → look-alike** (A2) | [`0x3f78…1fbc`](https://sepolia.basescan.org/tx/0x3f7808223fe5aef4eb176557cf019bc1f36a2b0d626aceea357563a9899e1fbc) | reverts `TargetNotWhitelisted` ✅ |
+| 14 | **Agent approves / cancels its request** (A3, A4) | [`0x7d87…252d`](https://sepolia.basescan.org/tx/0x7d87a5817eb849a74cf97658cbffc4c0b17f02ca07ce08d2ff952656bd39252d) · [`0x2b6e…fd1c`](https://sepolia.basescan.org/tx/0x2b6e5f7c15bc365cfbae3f4139e5971e378960fc6e064c560f61cac59c61fd1c) | both revert `NoPermission(agent)` ✅ |
+| 15 | **Agent changes the rules / sends ETH out** (A5, A6) | [`0xfbde…89ab`](https://sepolia.basescan.org/tx/0xfbde3be681f280d69b67470392a7009cc770507ad5ea027e63bcb770ebfc89ab) · [`0xe4b6…2a6e`](https://sepolia.basescan.org/tx/0xe4b611981e6be6fa022cb010a94a8836a4036e50c84eec665ad964cdd61a2a6e) | both revert `NoPermission(agent)` ✅ |
+| 16 | **Agent asks again; the owner cancels** (A7) | request [`0xc679…5794`](https://sepolia.basescan.org/tx/0xc67971e58d21f6c286eba633082b5347f72acbeeeb06584f9c6f3c927a985794) · cancel [`0x6eb7…228d`](https://sepolia.basescan.org/tx/0x6eb74323a18b918f3d4f98cc93b30fd006345514a8aea46027a08e9893cf228d) | `PENDING` → `CANCELLED` ✅ |
+| 17 | **The owner removes the agent; it asks again** (A9) | revoke [`0xe7fe…b557`](https://sepolia.basescan.org/tx/0xe7fe8494839a8e20c1cdba7fb0fd8c31d0da7839f0df4c03d7addb7263c6b557) · request [`0xe1a5…1161`](https://sepolia.basescan.org/tx/0xe1a51fa706e4f199ca925630a793ac70977c9dd054f02101b0ac2192c6361161) | `COMPLETED`; then reverts `NoPermission(agent)` ✅ |
 
 Role keys (addresses only): OWNER `0xeD0e…8D12`, GUARDIAN `0x76F3…0090`, Vault broadcaster `0x36dc…8c13`, Spend
 broadcaster `0x3840…f7b4`, four distinct keys, checked before anything is sent. The proof also shows that no single key

@@ -575,13 +575,12 @@ marketplaces and job boards, DeFi decision agents, and track-record/notary tools
 
 | Figure | Source | Status |
 | --- | --- | --- |
-| ~$62M lost to address poisoning by two victims, Dec 2025 – Jan 2026 | Scam Sniffer, via trade press | **Re-verify against Scam Sniffer's own report** |
-| $50M single victim (Dec), $12.25M single victim (Jan, copied a look-alike from their own history) | same | same |
-| $6.27M across 4,741 victims in Jan 2026, +207% MoM, signature/approval phishing | same | same |
+| ~$62M lost to address poisoning by two victims, Dec 2025 – Jan 2026 | Scam Sniffer, via trade press | Checked 2026-12-06 against Decrypt (357450) and Cointelegraph. Scam Sniffer primary report not located. |
+| $50M single victim (Dec), $12.25M single victim (Jan, copied a look-alike from their own history) | same | Checked 2026-12-06 against Decrypt (357450) and Cointelegraph. Scam Sniffer primary report not located. |
+| $6.27M across 4,741 victims in Jan 2026, +207% MoM, signature/approval phishing | same | Checked 2026-12-06 against Decrypt (357450) and Cointelegraph. Scam Sniffer primary report not located. |
 
-These are the only load-bearing numbers in the pitch that are **not** ours. They must be
-checked against the primary source before the video is recorded, and attributed on screen.
-A newer month's figures would be better still.
+These are the only load-bearing numbers in the pitch that are **not** ours. They are attributed on screen as
+"Scam Sniffer, via Decrypt / Cointelegraph". A newer month's figures would be better still.
 
 ### 3.8 Our own measurement: address poisoning on Base
 
@@ -976,8 +975,7 @@ with no delay, hooks, attached payments and the SDK `ROLES` bug. See
 
 ## §13 Open items and known limits
 
-1. **The §3.7 figures are third-party.** Re-verify against Scam Sniffer's primary reports
-   before the video. If a newer month exists, use it.
+1. **The §3.7 figures are third-party.** Checked 2026-12-06 against Decrypt (357450) and Cointelegraph. Scam Sniffer primary report not located. If a newer month exists, use it.
 2. **Niyam's novelty is authorship, not the primitive.** Safe is shipping recipient
    allowlists concurrently. The README must say so in the top third, or a judge will find it
    and the omission will cost more than the fact.

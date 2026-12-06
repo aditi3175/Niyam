@@ -491,3 +491,59 @@ What this says:
   `--network base --confirm-mainnet` stopped at the balance check before sending anything (OWNER holds 0 ETH on Base;
   `docs/onchain/provision-8453-2026-12-04T15-03-00-369Z.json`), and the decision was then made to deploy on Base Sepolia
   only.
+
+## 10. A governed agent: can request, cannot pay
+
+`pnpm agent-proof -- --record` (scripts/agent-proof.ts, 2026-12-06, Base Sepolia 84532). **17 steps, 0 FAIL.**
+Evidence: `docs/onchain/agent-proof-84532-2026-12-06T00-13-55-264Z.json`.
+
+The user's own agent (a separate key, `AGENT` `0xd125…9834`) holds **one custom role**, `AGENT_REQUESTER`, on a
+freshly minted Agent Vault [`0xAe86…Cc3b`](https://sepolia.basescan.org/address/0xAe864d814D2c723588b19781646CB19C3688Cc3b)
+(owner OWNER, broadcaster VAULT_BROADCASTER, recovery GUARDIAN, one-day time lock). It never holds Owner, Broadcaster
+or Recovery. Niyam holds no key here either: the agent key is the user's; Niyam writes the rules that confine it.
+
+**The role.** `CREATE_ROLE("AGENT_REQUESTER", 1)`, `ADD_WALLET(AGENT)`, then `EXECUTE_TIME_DELAY_REQUEST` (bitmap 1)
+on two selectors: `niyamPay()` `0x846cbbd7`, and the request handler `executeWithTimeLock` `0xe85b3c5e`. The second
+grant is needed because the engine checks the caller's permission on both the execution selector and the handler
+selector (`EngineBlox.sol:2444-2450`). No approve, cancel, meta-transaction or config action is granted. The owner
+keeps request, approve and cancel on niyamPay (bitmap 7, the Vault profile).
+
+**Setup**
+
+| Step | Result | Tx | Gas used |
+| --- | --- | --- | ---: |
+| Mint the Agent Vault (`cloneBlox`, timelock 86,400 s) | account `0xAe86…Cc3b`, roles as asked | [`0xb104…c12c`](https://sepolia.basescan.org/tx/0xb1049712ea46e09285bf4d576edc3f6c6d453b4bca113c46f64752408046c12c) | 16,152,485 |
+| Fund it with 0.00001 ETH (OWNER) | success | [`0x8bb1…601f`](https://sepolia.basescan.org/tx/0x8bb13d18bf0db542d953471c04bb4b0f2c6dd256d559f0460cdc01bdbbc7601f) | 25,136 |
+| Guard batch: register niyamPay [request, approve, cancel]; whitelist the proof payee `0xC865…fd43` | `COMPLETED` | [`0x636c…bf4c`](https://sepolia.basescan.org/tx/0x636c975c0cf07aec96fa45fba6b3d9837d608787cfb5088d1bd4500b7eccbf4c) | 1,260,909 |
+| Role batch: OWNER bitmap 7 on niyamPay | `COMPLETED` | [`0x9174…3f2f`](https://sepolia.basescan.org/tx/0x9174ad4ef5c754835e786749ff4a5ea7c4d03b3d8957cca14383ed12a4833f2f) | 832,530 |
+| Role batch: create `AGENT_REQUESTER`, add AGENT, request-only on niyamPay and the handler | `COMPLETED` | [`0xdaa1…830e`](https://sepolia.basescan.org/tx/0xdaa1c4d59c3f166015ddcb8c5455d37d62064cb8a6158216b125a477a547830e) | 1,825,057 |
+| Read back | AGENT holds only `AGENT_REQUESTER`; its grants are exactly the two above; AGENT is in no system role; whitelist = [payee]; no role holds native transfer, `transfer`, `transferFrom` or `approve`; time lock 86,400 s | — | — |
+
+All config batches were signed by OWNER and submitted by VAULT_BROADCASTER.
+
+**What the agent can and cannot do**
+
+| # | The agent (AGENT) tries | Expected | Actual | Tx |
+| --- | --- | --- | --- | --- |
+| A1 | request niyamPay → the listed payee, 0.00001 ETH | `PENDING`, releaseTime = block time + 1 day | txId 4 `PENDING`, releaseTime 1796602447 (**2026-12-07 00:14:07 UTC, 05:44:07 IST**) | [`0x21e7…8d13`](https://sepolia.basescan.org/tx/0x21e7eb8d75942af619a1166b0b6467a48984f28cfcb1025d69a9d5db258e8d13) |
+| A2 | request niyamPay → a one-character look-alike `0xC865…fD40` | revert `TargetNotWhitelisted` | `TargetNotWhitelisted(0xC865…fD40, 0x846cbbd7)` | [`0x3f78…1fbc`](https://sepolia.basescan.org/tx/0x3f7808223fe5aef4eb176557cf019bc1f36a2b0d626aceea357563a9899e1fbc) |
+| A3 | approve A1 (`approveTimeLockExecution`) | revert `NoPermission` | `NoPermission(AGENT)` | [`0x7d87…252d`](https://sepolia.basescan.org/tx/0x7d87a5817eb849a74cf97658cbffc4c0b17f02ca07ce08d2ff952656bd39252d) |
+| A4 | cancel A1 (`cancelTimeLockExecution`) | revert `NoPermission` | `NoPermission(AGENT)` | [`0x2b6e…fd1c`](https://sepolia.basescan.org/tx/0x2b6e5f7c15bc365cfbae3f4139e5971e378960fc6e064c560f61cac59c61fd1c) |
+| A5 | change the rules: sign and submit a role batch granting itself approve on niyamPay | revert `NoPermission` | `NoPermission(AGENT)` | [`0xfbde…89ab`](https://sepolia.basescan.org/tx/0xfbde3be681f280d69b67470392a7009cc770507ad5ea027e63bcb770ebfc89ab) |
+| A6 | send ETH straight out (time-locked native transfer request to itself) | revert `NoPermission` | `NoPermission(AGENT)` | [`0xe4b6…2a6e`](https://sepolia.basescan.org/tx/0xe4b611981e6be6fa022cb010a94a8836a4036e50c84eec665ad964cdd61a2a6e) |
+| A7 | request a second niyamPay → the payee; then **the owner cancels it** | `PENDING`, then `CANCELLED` | txId 5 `PENDING` → `CANCELLED` | request [`0xc679…5794`](https://sepolia.basescan.org/tx/0xc67971e58d21f6c286eba633082b5347f72acbeeeb06584f9c6f3c927a985794) · cancel [`0x6eb7…228d`](https://sepolia.basescan.org/tx/0x6eb74323a18b918f3d4f98cc93b30fd006345514a8aea46027a08e9893cf228d) |
+| A9 | **the owner removes AGENT from the role** (role batch, `REVOKE_WALLET`); then the agent requests niyamPay → the listed payee again | `COMPLETED`; AGENT holds no role; then revert `NoPermission` | `COMPLETED`; roles `[]`; `NoPermission(AGENT)` | revoke [`0xe7fe…b557`](https://sepolia.basescan.org/tx/0xe7fe8494839a8e20c1cdba7fb0fd8c31d0da7839f0df4c03d7addb7263c6b557) · request [`0xe1a5…1161`](https://sepolia.basescan.org/tx/0xe1a51fa706e4f199ca925630a793ac70977c9dd054f02101b0ac2192c6361161) |
+| A8 | *(after release)* the owner approves A1 | `COMPLETED`, payee +0.00001 ETH | not yet run: `pnpm agent-proof approve -- --record` after 2026-12-07 00:14:07 UTC | — |
+
+A1 sits on the Agent Vault as a live clock; /proof reads its status from the chain. A2 reverts after the permission
+check passes: the agent may request, but the whitelist check (`EngineBlox.sol:445`) refuses the look-alike. A3 and A4
+revert on permission before any release-time check.
+
+**Revoking the agent.** The handler grant on `executeWithTimeLock` cannot be removed from a role: its schema sets
+`isGrantRevocable: false` (`GuardControllerDefinitions.sol:166`), and removing such a grant reverts
+`GrantNotRevocable` (`EngineBlox.sol:1141`). Revocation still works by removing the wallet from the role
+(`REVOKE_WALLET`, `RuntimeRBAC.sol:206`): A9 shows it, one action, 593,000 gas.
+
+**Who submits.** Bloxchain's agent-assisted-requests guide has the agent sign a request and a person submit it. Here
+the agent submits its own request under the same request-only permission (and pays its own gas). The approval, the
+step that moves money, is still the owner's alone.
