@@ -81,8 +81,7 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
     const p = eth();
     if (!p) throw new Error('No browser wallet found.');
     const [a] = (await p.request({ method: 'eth_requestAccounts' })) as string[];
-    const id = Number(await p.request({ method: 'eth_chainId' }));
-    if (id !== net.chainId) await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: `0x${net.chainId.toString(16)}` }] });
+    await ensureChain(p, net);
     const who = getAddress(a!);
     if (acctOwner && acctOwner !== who) setAcct({ vault: {}, spend: {} });
     setAcctOwner(who);
@@ -107,7 +106,9 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
     const m = await mintAccount(pub as any, wallet!, net, chain, { owner: owner!, broadcaster, recovery: getAddress(roles.guardian), timeLockPeriodSec: BigInt(VAULT_MIN_TIMELOCK_SEC) });
     if (m.receipt.status !== 'success' || !m.account) throw new Error('the mint transaction failed.');
     const r = await readRoles(pub as any, chain, m.account, owner!);
-    if (r.owner.toLowerCase() !== owner!.toLowerCase() || r.broadcasters[0]?.toLowerCase() !== broadcaster.toLowerCase()) throw new Error('the minted account does not have the roles asked for.');
+    const recovery = getAddress(roles.guardian);
+    if (r.owner.toLowerCase() !== owner!.toLowerCase() || r.broadcasters.length !== 1 || r.broadcasters[0]!.toLowerCase() !== broadcaster.toLowerCase()
+      || r.recovery.toLowerCase() !== recovery.toLowerCase() || r.timeLockPeriodSec !== BigInt(VAULT_MIN_TIMELOCK_SEC)) throw new Error('the minted account does not have the roles asked for.');
     setAcct((s) => ({ ...s, [k]: { address: m.account!, mintHash: m.hash } }));
   });
 
@@ -118,7 +119,7 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
     const pkg = await signPackage(ctx, enc[k]!, walletSigner(wallet!, owner!), broadcaster, PACKAGE_TTL_SEC);
     const url = URL.createObjectURL(new Blob([packageToJson(pkg)], { type: 'application/json' }));
     const a = Object.assign(document.createElement('a'), { href: url, download: `niyam-${k}-signed-${account.slice(2, 8)}.json` });
-    a.click(); URL.revokeObjectURL(url);
+    a.click(); setTimeout(() => URL.revokeObjectURL(url), 10_000); // revoking at once can cancel the download
     setAcct((s) => ({ ...s, [k]: { ...s[k], signed: true } }));
   });
 
@@ -257,7 +258,25 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
   );
 }
 
-/** The key separation scripts/provision.ts asserts, checked before the first mint. */
+/**
+ * Put the wallet on `net`: switch, and if the wallet does not know the network (EIP-3326 error 4902), add it
+ * (EIP-3085) with the public RPC and explorer from @niyam/config. Then check: nothing is sent on another chain.
+ */
+export async function ensureChain(p: Eip1193, net: { chainId: number; name: string; rpcUrl: string; explorer: string }) {
+  const hex = `0x${net.chainId.toString(16)}`;
+  if (Number(await p.request({ method: 'eth_chainId' })) === net.chainId) return;
+  try {
+    await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hex }] });
+  } catch (e) {
+    const code = (e as { code?: number; data?: { originalError?: { code?: number } } })?.code ?? (e as any)?.data?.originalError?.code;
+    if (code !== 4902) throw e;
+    await p.request({ method: 'wallet_addEthereumChain', params: [{ chainId: hex, chainName: net.name, nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: [net.rpcUrl], blockExplorerUrls: [net.explorer] }] });
+  }
+  const now = Number(await p.request({ method: 'eth_chainId' }));
+  if (now !== net.chainId) throw new Error(`the wallet is on chain ${now}, not ${net.name} (${net.chainId}).`);
+}
+
+/** The key separation scripts/provision.ts asserts, checked before the first mint: four different keys, all six pairs. */
 export function rolesProblems(owner: string | undefined, r: { vaultBroadcaster: string; spendBroadcaster: string; guardian: string }): string[] {
   const out: string[] = [];
   const named: [string, string][] = [['Vault broadcaster', r.vaultBroadcaster], ['Spend broadcaster', r.spendBroadcaster], ['Guardian', r.guardian]];
@@ -268,5 +287,8 @@ export function rolesProblems(owner: string | undefined, r: { vaultBroadcaster: 
   if (owner && lc(r.spendBroadcaster) === lc(owner)) out.push('The Spend broadcaster must be a different key from the owner.');
   if (lc(r.vaultBroadcaster) === lc(r.spendBroadcaster)) out.push('The Vault and Spend broadcasters must be different keys.');
   if (owner && lc(r.guardian) === lc(owner)) out.push('The guardian must be a different key from the owner.');
+  if (lc(r.guardian) === lc(r.vaultBroadcaster)) out.push('The guardian must be a different key from the Vault broadcaster.');
+  if (lc(r.guardian) === lc(r.spendBroadcaster)) out.push('The guardian must be a different key from the Spend broadcaster.');
+  for (const [n, v] of named) if (/^0x0{40}$/i.test(v)) out.push(`${n} cannot be the zero address.`);
   return out;
 }

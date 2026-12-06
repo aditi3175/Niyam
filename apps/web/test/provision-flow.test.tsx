@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rolesProblems } from '../app/provision-flow';
+import { NETWORKS } from '@niyam/config';
+import { rolesProblems, ensureChain } from '../app/provision-flow';
 
 const O = '0xeD0eaaebb65D359423d4117bD601112B5bBB8D12', A = '0x36dcED39A3344c3f72b0ea580cFB6c0b41858c13', B = '0x3840E9486877112b3A805931ebB601c71F53f7b4', G = '0x76F3B83F2a6B14864A34BD630D08713fa3d70090';
 test('the page refuses to mint unless the Vault broadcaster, Spend broadcaster, guardian and owner are four different keys', () => {
@@ -9,4 +10,32 @@ test('the page refuses to mint unless the Vault broadcaster, Spend broadcaster, 
   assert.match(rolesProblems(O, { vaultBroadcaster: A, spendBroadcaster: A, guardian: G }).join(), /Vault and Spend broadcasters must be different/);
   assert.match(rolesProblems(O, { vaultBroadcaster: A, spendBroadcaster: B, guardian: O }).join(), /guardian must be a different key/);
   assert.match(rolesProblems(O, { vaultBroadcaster: 'nope', spendBroadcaster: B, guardian: G }).join(), /not an address/);
+  // all six pairs: the guardian against each broadcaster too (the preflight on a fork found these accepted)
+  assert.match(rolesProblems(O, { vaultBroadcaster: A, spendBroadcaster: B, guardian: A }).join(), /guardian must be a different key from the Vault broadcaster/);
+  assert.match(rolesProblems(O, { vaultBroadcaster: A, spendBroadcaster: B, guardian: B }).join(), /guardian must be a different key from the Spend broadcaster/);
+  assert.match(rolesProblems(O, { vaultBroadcaster: A, spendBroadcaster: B, guardian: '0x' + '0'.repeat(40) }).join(), /zero address/);
+});
+
+/** A fake EIP-1193 wallet that starts on Ethereum mainnet and may not know Base Sepolia. */
+const fakeWallet = (knows: boolean) => {
+  let chain = '0x1'; const calls: string[] = [];
+  const known = new Set(['0x1', ...(knows ? ['0x14a34'] : [])]);
+  return { calls, request: async ({ method, params }: { method: string; params?: any[] }) => {
+    calls.push(method);
+    if (method === 'eth_chainId') return chain;
+    if (method === 'wallet_switchEthereumChain') { if (!known.has(params![0].chainId)) throw Object.assign(new Error('Unrecognized chain ID'), { code: 4902 }); chain = params![0].chainId; return null; }
+    if (method === 'wallet_addEthereumChain') { const c = params![0]; assert.equal(c.chainId, '0x14a34'); assert.ok(c.rpcUrls[0].startsWith('https://') && !/alchemy|g\.alchemy/.test(c.rpcUrls[0]), 'public RPC only'); known.add(c.chainId); chain = c.chainId; return null; }
+    throw new Error(method);
+  } };
+};
+test('connect: switches to Base Sepolia, adds it when the wallet does not know it, and refuses another chain', async () => {
+  const net = NETWORKS['base-sepolia'];
+  const a = fakeWallet(true); await ensureChain(a, net);
+  assert.deepEqual(a.calls, ['eth_chainId', 'wallet_switchEthereumChain', 'eth_chainId']);
+  const b = fakeWallet(false); await ensureChain(b, net);
+  assert.deepEqual(b.calls, ['eth_chainId', 'wallet_switchEthereumChain', 'wallet_addEthereumChain', 'eth_chainId']);
+  const stuck = { request: async ({ method }: { method: string }) => (method === 'eth_chainId' ? '0x1' : null) };
+  await assert.rejects(ensureChain(stuck, net), /not Base Sepolia \(84532\)/);
+  const refused = { request: async ({ method }: { method: string }) => { if (method === 'eth_chainId') return '0x1'; throw Object.assign(new Error('User rejected'), { code: 4001 }); } };
+  await assert.rejects(ensureChain(refused, net), /User rejected/);
 });
