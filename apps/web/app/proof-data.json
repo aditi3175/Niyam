@@ -79,7 +79,7 @@
    ],
    [
     "**Spend broadcaster**",
-    "an **automated relayer run by the user**, on their own machine with their own key (as `scripts/demo.ts` does)",
+    "**automated, run by the user**, on their own machine with their own key (as `scripts/demo.ts` does)",
     "`BROADCASTER_ROLE` on Spend only",
     "submits owner-signed routine payments",
     "sign, or change rules: [3h-1](https://sepolia.basescan.org/tx/0xcd43a838acd2ed59885a5edd23aafccac1ec64e46a97cbb2067d0255d18cb47d), [3h-2](https://sepolia.basescan.org/tx/0x9ceb3d10bd7d25352e76e6101640cc9917d57e891f2b5964529b9dd38544f481), [3h-3](https://sepolia.basescan.org/tx/0xc011c5a8e682265b8c5f731a271cb947c3b0b4c86ae90e3db30a7c2f005415de). Spend has no review step for it to skip"

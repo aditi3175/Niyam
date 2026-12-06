@@ -70,7 +70,7 @@ rows 1–4, and click the Vault address on Basescan.
 **Caption:** `BasicFactory 0xd0b7…8da8 · @bloxchain/contracts 2.0.0 · Base Sepolia 84532`
 
 **On screen (2 s, over the Basescan page):** the README's *Who holds what* table. Caption:
-`Owner (you, signs) · Vault broadcaster (you, 2nd device) · Spend broadcaster (your own relayer) · Guardian (a 2nd person) · Niyam: no key, no role`
+`Owner (you, signs) · Vault broadcaster (you, 2nd device) · Spend broadcaster (your own key, your machine) · Guardian (a 2nd person) · Niyam: no key, no role`
 
 **VO (one line, append):**
 > Four keys, all yours or your guardian's. The Vault's broadcaster is a person on a second device; Niyam holds none.
@@ -81,7 +81,7 @@ rows 1–4, and click the Vault address on Basescan.
 opened: **Success**.
 
 **VO:**
-> From Spend, to someone I've paid before. My signature, my own relayer submits. Allowed.
+> From Spend, to someone I've paid before. My signature, my own Spend broadcaster submits. Allowed.
 
 ## 1:35–2:10 · Beat 2: rejected (the product)
 
