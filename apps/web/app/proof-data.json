@@ -8,6 +8,7 @@
   "agent-proof-84532-2026-12-06T00-13-55-264Z.json",
   "README.md#who-holds-what",
   "browser-provision-84532-2026-12-06.json",
+  "browser-provision-84532-2026-12-06-rabby.json",
   "docs/survey/poisoning-2026-12-04.json"
  ],
  "runs": [
@@ -30,18 +31,27 @@
    "refused": 6
   },
   {
-   "id": "browser",
-   "name": "the browser-wallet run",
+   "id": "browser-1",
+   "name": "the browser-wallet run, MetaMask",
    "at": "2026-12-06T04:29:22.000Z",
    "file": "browser-provision-84532-2026-12-06.json",
+   "steps": 8,
+   "failed": 0,
+   "refused": 0
+  },
+  {
+   "id": "browser-2",
+   "name": "the browser-wallet run, Rabby",
+   "at": "2026-12-06T08:06:49.000Z",
+   "file": "browser-provision-84532-2026-12-06-rabby.json",
    "steps": 8,
    "failed": 0,
    "refused": 0
   }
  ],
  "totals": {
-  "runs": 3,
-  "steps": 62,
+  "runs": 4,
+  "steps": 70,
   "failed": 0,
   "refused": 30
  },

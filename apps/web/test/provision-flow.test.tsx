@@ -58,7 +58,7 @@ test('empty key fields block the mint without a red "is not an address" warning'
 
 test('a wallet relay failure is not a revert: plain words, nothing was sent', async () => {
   const { plainError, RELAY_MESSAGE } = await import('../app/provision-flow');
-  assert.equal(RELAY_MESSAGE, 'Your wallet could not send the transaction (its relay timed out). Nothing was sent. If MetaMask Smart Transactions is on, turn it off and try again.');
+  assert.equal(RELAY_MESSAGE, "Your wallet could not send the transaction (its relay timed out). Nothing was sent. MetaMask's relay can't send this mint. Rabby sends it directly; set the gas limit to 16,777,216 in its confirm screen.");
   // what the live page got (2026-12-06): MetaMask Smart Transactions' error, wrapped by viem, rethrown by the SDK
   const wallet = Object.assign(new Error('Transaction relay error - FAILED_TIMEOUT'), { code: -32603 });
   const viem = Object.assign(new Error('The contract function "cloneBlox" reverted with the following reason:\nTransaction relay error - FAILED_TIMEOUT\n\nContract Call:\n  address: 0xd0b7'), { cause: wallet });
@@ -75,4 +75,16 @@ test('a mint the wallet sent with a lower gas limit says so, with the number it 
   assert.equal(mintFailedMessage(150_000n, h), `the mint reverted because your wallet sent it with a gas limit of 150,000; it needs 16,777,216. In the wallet's confirm screen, set the gas limit to 16,777,216 and try again. Only the fee for the failed transaction was spent (tx ${h}).`);
   assert.equal(mintFailedMessage(16_777_216n, h), `the mint transaction reverted (tx ${h}).`);
   assert.equal(mintFailedMessage(undefined, h), `the mint transaction reverted (tx ${h}).`);
+});
+
+test('a read-back before the broadcaster submits says "Signed, not submitted yet", not a failure', async () => {
+  const { readBackVerdict } = await import('../app/provision-flow');
+  const none = { OWNER: null, BROADCASTER: null, RECOVERY: null };
+  const clean = { OWNER: [], BROADCASTER: [], RECOVERY: [] };
+  // what the live page read on 2026-12-06 before submit-signed: whitelist empty, niyamPay on no role, nothing forbidden
+  assert.equal(readBackVerdict({ ok: false, held: clean, niyamPayBitmap: none }), 'not-submitted');
+  assert.equal(readBackVerdict({ ok: true, held: clean, niyamPayBitmap: { OWNER: 7, BROADCASTER: null, RECOVERY: null } }), 'protected');
+  // applied but wrong: a payee mismatch, or a forbidden grant, stays "Not protected yet"
+  assert.equal(readBackVerdict({ ok: false, held: clean, niyamPayBitmap: { OWNER: 7, BROADCASTER: null, RECOVERY: null } }), 'not-protected');
+  assert.equal(readBackVerdict({ ok: false, held: { ...clean, OWNER: ['approve(address,uint256)'] }, niyamPayBitmap: none }), 'not-protected');
 });

@@ -1,0 +1,208 @@
+{
+ "kind": "browser-provision",
+ "run": 2,
+ "wallet": "Rabby",
+ "network": {
+  "key": "base-sepolia",
+  "chainId": 84532,
+  "explorer": "https://sepolia.basescan.org"
+ },
+ "packages": {
+  "sdk": "2.0.2",
+  "contracts": "2.0.0"
+ },
+ "factory": {
+  "name": "BasicFactory",
+  "address": "0xd0b7fb73518a6f02a06213c909ecb9f410c48da8",
+  "source": "packages/config BLOXCHAIN_CONTRACTS"
+ },
+ "example": "base-real-lookalike (Poisoning case)",
+ "where": {
+  "everything in the browser": "the live site https://niyam-lake.vercel.app/provision: review, connect, key entry, the mints, signing and the page read-back (as reported by the owner)",
+  "why this run": "to test whether run 1's relay failure (MetaMask, \"Transaction relay error - FAILED_TIMEOUT\" on the deployed site) is MetaMask-only. Rabby sent the mint from the deployed site, so the relay failure was not reproduced with Rabby."
+ },
+ "attempts": [
+  {
+   "id": "A1",
+   "title": "First mint attempt: Rabby ignored the page's gas limit and sent its own estimate, 150,000; the clone ran out of gas",
+   "sender": "owner (Rabby)",
+   "hash": "0x0f750043e45fb015f72d5774cb9e5199a92e91c7c174c3d58e1f446f53f2bc02",
+   "gasLimit": "150000",
+   "gasUsed": "147773",
+   "status": "reverted",
+   "block": 68063901,
+   "at": "2026-12-06T05:24:09.000Z",
+   "link": "https://sepolia.basescan.org/tx/0x0f750043e45fb015f72d5774cb9e5199a92e91c7c174c3d58e1f446f53f2bc02",
+   "result": "reverted (out of gas)"
+  },
+  {
+   "id": "A2",
+   "title": "Second mint attempt, same: gas limit 150,000",
+   "sender": "owner (Rabby)",
+   "hash": "0x01d0dc2fa00cd3b26810645d06648c3653ab72118aa18991b5e8fb76f7f3059d",
+   "gasLimit": "150000",
+   "gasUsed": "147773",
+   "status": "reverted",
+   "block": 68064085,
+   "at": "2026-12-06T05:24:45.000Z",
+   "link": "https://sepolia.basescan.org/tx/0x01d0dc2fa00cd3b26810645d06648c3653ab72118aa18991b5e8fb76f7f3059d",
+   "result": "reverted (out of gas)"
+  }
+ ],
+ "attemptsNote": "Replayed at the block before A1, the same call reverts with gas 150,000 and succeeds with 16,777,216. The owner then set the gas limit to 16,777,216 by hand in Rabby's confirm screen (P1, P2). Not counted as steps: the wallet's gas setting, not a Niyam or Bloxchain check.",
+ "roles": {
+  "owner": {
+   "address": "0xB508a41DDeDF9aBC7CfE20E2454b8196EBE09f98",
+   "kind": "browser wallet (Rabby); differs from every .env key"
+  },
+  "vaultBroadcaster": "0x36dcED39A3344c3f72b0ea580cFB6c0b41858c13",
+  "spendBroadcaster": "0x3840E9486877112b3A805931ebB601c71F53f7b4",
+  "guardian": "0x76F3B83F2a6B14864A34BD630D08713fa3d70090"
+ },
+ "accounts": {
+  "vault": {
+   "address": "0x420b219233d394120568D9C4d184C2310324311b",
+   "link": "https://sepolia.basescan.org/address/0x420b219233d394120568D9C4d184C2310324311b",
+   "mintLink": "https://sepolia.basescan.org/tx/0xf49dee61d492ab3cd8221a381e77319cb950a22fdd06a9af3dd58e36a98ccc68"
+  },
+  "spend": {
+   "address": "0x3E70dEf169bE696D922C987B09F1bd705Df070d3",
+   "link": "https://sepolia.basescan.org/address/0x3E70dEf169bE696D922C987B09F1bd705Df070d3",
+   "mintLink": "https://sepolia.basescan.org/tx/0xefd8d77b36f78b2b4b8a4cac6c7c1c45a1273763d71194f2c139aec26d30c892"
+  }
+ },
+ "steps": [
+  {
+   "id": "P1",
+   "title": "Mint Vault from Rabby on the live site, gas limit set by hand to 16,777,216 (2^24)",
+   "sender": "owner (Rabby)",
+   "hash": "0xf49dee61d492ab3cd8221a381e77319cb950a22fdd06a9af3dd58e36a98ccc68",
+   "gasLimit": "16777216",
+   "gasUsed": "16152485",
+   "status": "success",
+   "block": 68112704,
+   "at": "2026-12-06T08:06:49.000Z",
+   "link": "https://sepolia.basescan.org/tx/0xf49dee61d492ab3cd8221a381e77319cb950a22fdd06a9af3dd58e36a98ccc68",
+   "verdict": "PASS"
+  },
+  {
+   "id": "P2",
+   "title": "Mint Spend from Rabby on the live site, gas limit set by hand to 16,777,216 (2^24)",
+   "sender": "owner (Rabby)",
+   "hash": "0xefd8d77b36f78b2b4b8a4cac6c7c1c45a1273763d71194f2c139aec26d30c892",
+   "gasLimit": "16777216",
+   "gasUsed": "16152485",
+   "status": "success",
+   "block": 68112831,
+   "at": "2026-12-06T08:07:15.000Z",
+   "link": "https://sepolia.basescan.org/tx/0xefd8d77b36f78b2b4b8a4cac6c7c1c45a1273763d71194f2c139aec26d30c892",
+   "verdict": "PASS"
+  },
+  {
+   "id": "P3",
+   "title": "Owner signs 2 Vault and 2 Spend batches in Rabby; the page downloads niyam-vault-signed-420b21.json and niyam-spend-signed-3E70dE.json (signatures valid until 09:07 UTC)",
+   "sender": "owner (Rabby)",
+   "verdict": "PASS"
+  },
+  {
+   "id": "P4",
+   "title": "pnpm submit-signed: Vault guard batch",
+   "sender": "Vault broadcaster",
+   "hash": "0x4c7931f4425cd844f870bd58bb8d659f01b1a67bf9ead3b2773ff42ebd30c9b4",
+   "gasLimit": "2300000",
+   "gasUsed": "1260897",
+   "status": "success",
+   "block": 68113438,
+   "at": "2026-12-06T08:09:16.000Z",
+   "link": "https://sepolia.basescan.org/tx/0x4c7931f4425cd844f870bd58bb8d659f01b1a67bf9ead3b2773ff42ebd30c9b4",
+   "record": "COMPLETED",
+   "verdict": "PASS"
+  },
+  {
+   "id": "P5",
+   "title": "pnpm submit-signed: Vault role batch",
+   "sender": "Vault broadcaster",
+   "hash": "0xf42591d9f49e48e32cd603c6d7f7b2d74f736171a9e6e48969d4b921ae59da95",
+   "gasLimit": "2300000",
+   "gasUsed": "832504",
+   "status": "success",
+   "block": 68113444,
+   "at": "2026-12-06T08:09:17.000Z",
+   "link": "https://sepolia.basescan.org/tx/0xf42591d9f49e48e32cd603c6d7f7b2d74f736171a9e6e48969d4b921ae59da95",
+   "record": "COMPLETED",
+   "verdict": "PASS"
+  },
+  {
+   "id": "P6",
+   "title": "pnpm submit-signed: Spend guard batch",
+   "sender": "Spend broadcaster",
+   "hash": "0xb4004b81d0534ef6d214a2d375f9cdacd917fd7fa96086267438d6dfd79cc31a",
+   "gasLimit": "2300000",
+   "gasUsed": "1257193",
+   "status": "success",
+   "block": 68113473,
+   "at": "2026-12-06T08:09:23.000Z",
+   "link": "https://sepolia.basescan.org/tx/0xb4004b81d0534ef6d214a2d375f9cdacd917fd7fa96086267438d6dfd79cc31a",
+   "record": "COMPLETED",
+   "verdict": "PASS"
+  },
+  {
+   "id": "P7",
+   "title": "pnpm submit-signed: Spend role batch",
+   "sender": "Spend broadcaster",
+   "hash": "0xa85dab02e50cb2435158d9d637f9fd602a1a2e5163d88dfbbfa1a24071b0afe7",
+   "gasLimit": "2300000",
+   "gasUsed": "1216205",
+   "status": "success",
+   "block": 68113480,
+   "at": "2026-12-06T08:09:24.000Z",
+   "link": "https://sepolia.basescan.org/tx/0xa85dab02e50cb2435158d9d637f9fd602a1a2e5163d88dfbbfa1a24071b0afe7",
+   "record": "COMPLETED",
+   "verdict": "PASS"
+  },
+  {
+   "id": "P8",
+   "title": "Read back Vault and Spend (script, wallet-free readProtection over the public RPC)",
+   "sender": "script",
+   "verdict": "PASS",
+   "result": "Protected, both"
+  }
+ ],
+ "earlyReadBack": "Before P4, the owner clicked Read back on the page: \"Not protected yet\" for both, whitelist [] and niyamPay on no role. Correct for that moment (the signed batches were not on-chain yet); the page now says \"Signed, not submitted yet\" in that state.",
+ "readBack": {
+  "by": "script, independent of the page (readProtection), 2026-12-06",
+  "vault": {
+   "account": "0x420b219233d394120568D9C4d184C2310324311b",
+   "official": true,
+   "owner": "0xB508a41DDeDF9aBC7CfE20E2454b8196EBE09f98",
+   "broadcasters": [
+    "0x36dcED39A3344c3f72b0ea580cFB6c0b41858c13"
+   ],
+   "recovery": "0x76F3B83F2a6B14864A34BD630D08713fa3d70090",
+   "timeLockPeriodSec": "86400",
+   "payees": [
+    "0x25B9d186A368DB5867C50B56F43B2F08cd3a016d"
+   ],
+   "forbidden": [],
+   "protected": true
+  },
+  "spend": {
+   "account": "0x3E70dEf169bE696D922C987B09F1bd705Df070d3",
+   "official": true,
+   "owner": "0xB508a41DDeDF9aBC7CfE20E2454b8196EBE09f98",
+   "broadcasters": [
+    "0x3840E9486877112b3A805931ebB601c71F53f7b4"
+   ],
+   "recovery": "0x76F3B83F2a6B14864A34BD630D08713fa3d70090",
+   "timeLockPeriodSec": "86400",
+   "payees": [
+    "0x25B9d186A368DB5867C50B56F43B2F08cd3a016d"
+   ],
+   "forbidden": [],
+   "protected": true
+  }
+ },
+ "notRun": [
+  "5d enforcement payments: skipped by the owner's decision; allowed vs look-alike is proven on-chain in ENFORCEMENT_FINDINGS §7 and §10"
+ ]
+}

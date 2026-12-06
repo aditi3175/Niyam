@@ -24,7 +24,7 @@ type Eip1193 = { request(a: { method: string; params?: unknown[] }): Promise<unk
 const eth = (): Eip1193 | undefined => (globalThis as { ethereum?: Eip1193 }).ethereum;
 
 type Acct = 'vault' | 'spend';
-interface State { address?: Address; mintHash?: string; signed?: boolean; audit?: { ok: boolean; notes: string[] } }
+interface State { address?: Address; mintHash?: string; signed?: boolean; audit?: { ok: boolean; notes: string[]; verdict: ReadBackVerdict } }
 
 type Saved = { owner?: Address; off?: boolean; roles: { vaultBroadcaster: string; spendBroadcaster: string; guardian: string }; acct: Record<Acct, State> };
 
@@ -132,7 +132,7 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
     const e = enc[k]!;
     const payees = e.approved.filter((id) => id.startsWith('payee:')).map((id) => getAddress(id.slice('payee:'.length)));
     const audit = await auditPermissions(pub as any, chain, acct[k].address!, owner!, { whitelist: { [NIYAM_PAY_SELECTOR]: payees } });
-    setAcct((s) => ({ ...s, [k]: { ...s[k], audit: { ok: audit.ok, notes: audit.notes } } }));
+    setAcct((s) => ({ ...s, [k]: { ...s[k], audit: { ok: audit.ok, notes: audit.notes, verdict: readBackVerdict(audit) } } }));
   });
 
   // The <ol> numbers the steps; the heading carries the title only.
@@ -188,9 +188,11 @@ export function ProvisionFlow({ choice, network, remember, layout = 'list', stat
               <div key={k}>
                 <button type="button" onClick={() => readBack(k)} disabled={!!busy || !owner || !acct[k].signed}>Read back {k === 'vault' ? 'Vault' : 'Spend'}</button>
                 {why(!acct[k].signed ? `Sign the ${name(k)} batches first.` : !owner && 'Connect the owner wallet first.')}
-                {acct[k].audit ? (acct[k].audit!.ok
+                {acct[k].audit ? (acct[k].audit!.verdict === 'protected'
                   ? <p className="ok">Protected: the rulebook matches what you signed and no role holds native transfer, transfer, transferFrom or approve.</p>
-                  : <div className="error-box" role="alert"><p><strong>Not protected yet.</strong> {acct[k].audit!.notes.join(' · ')}</p></div>) : null}
+                  : acct[k].audit!.verdict === 'not-submitted'
+                    ? <p className="muted" role="status"><strong>Signed, not submitted yet:</strong> {NOT_SUBMITTED}</p>
+                    : <div className="error-box" role="alert"><p><strong>Not protected yet.</strong> {acct[k].audit!.notes.join(' · ')}</p></div>) : null}
               </div>
             ))}
           </div>
@@ -272,7 +274,19 @@ export function mintFailedMessage(gasSent: bigint | undefined, hash: string): st
   return `the mint transaction reverted (tx ${hash}).`;
 }
 
-export const RELAY_MESSAGE = 'Your wallet could not send the transaction (its relay timed out). Nothing was sent. If MetaMask Smart Transactions is on, turn it off and try again.';
+export type ReadBackVerdict = 'protected' | 'not-submitted' | 'not-protected';
+export const NOT_SUBMITTED = 'a broadcaster runs pnpm submit-signed with the downloaded file to apply your rules; then read back again. Until then the account has only its default permissions.';
+/**
+ * A read-back before the broadcaster submits finds no role holding niyamPay and nothing forbidden: the signed batches
+ * are simply not on-chain yet, which is not a failure.
+ */
+export function readBackVerdict(a: { ok: boolean; held: Record<string, string[]>; niyamPayBitmap: Record<string, number | null> }): ReadBackVerdict {
+  if (a.ok) return 'protected';
+  const nothingApplied = Object.values(a.niyamPayBitmap).every((b) => b === null) && Object.values(a.held).every((h) => h.length === 0);
+  return nothingApplied ? 'not-submitted' : 'not-protected';
+}
+
+export const RELAY_MESSAGE = `Your wallet could not send the transaction (its relay timed out). Nothing was sent. MetaMask's relay can't send this mint. Rabby sends it directly; set the gas limit to ${MINT_GAS_LIMIT.toLocaleString('en-US')} in its confirm screen.`;
 const WALLET_RELAY = /relay error|FAILED_TIMEOUT|smart transaction/i;
 
 /** Every message an error carries: its own, viem's short message and details, and those of each cause. */

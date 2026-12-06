@@ -524,8 +524,39 @@ broadcaster `0x3840…f7b4`, guardian `0x76F3…0090`: four distinct keys, check
 `transfer`, `transferFrom` or `approve`; owner `0xB508…9f98`, broadcaster as named above, recovery = the guardian; time
 lock 86,400 s (one day).
 
-**Not run here:** the 5d enforcement payments (one allowed Spend payment, one to a look-alike). With a browser-wallet
-owner each needs the owner's signature in the wallet. The same refusals are proven in §7 (steps 3a/3b) and §8.
+**Not run here:** the 5d enforcement payments (one allowed Spend payment, one to a look-alike), skipped by the owner's
+decision. Allowed versus look-alike is proven on-chain in §7 and §10.
+
+### Run 2: Rabby, everything on the live site
+
+Same day, same owner `0xB508…9f98`, same three keys, Poisoning-case example; everything in the browser on
+`niyam-lake.vercel.app/provision`, to test whether run 1's relay failure is MetaMask-only. Evidence:
+[`docs/onchain/browser-provision-84532-2026-12-06-rabby.json`](onchain/browser-provision-84532-2026-12-06-rabby.json).
+**8 steps, 0 FAIL.** Rabby sent the mint from the deployed site, so the relay failure did not occur with Rabby.
+
+**Two reverted attempts first.** Rabby ignored the page's gas limit and sent its own estimate, 150,000; both mints ran
+out of gas: [`0x0f75…bc02`](https://sepolia.basescan.org/tx/0x0f750043e45fb015f72d5774cb9e5199a92e91c7c174c3d58e1f446f53f2bc02)
+and [`0x01d0…059d`](https://sepolia.basescan.org/tx/0x01d0dc2fa00cd3b26810645d06648c3653ab72118aa18991b5e8fb76f7f3059d)
+(147,773 gas used each). Replayed at the block before the first, the same call reverts with 150,000 and succeeds with
+16,777,216. The owner then set the gas limit to 16,777,216 by hand in Rabby's confirm screen. These two are recorded as
+`attempts`, not steps: the wallet's gas setting, not a check. The page now names the gas limit the wallet sent when a
+mint reverts.
+
+| # | Step | By | Result | Tx |
+|---|---|---|---|---|
+| P1 | Mint Vault [`0x420b…311b`](https://sepolia.basescan.org/address/0x420b219233d394120568D9C4d184C2310324311b), gas limit 16,777,216 set by hand | owner (Rabby) | success, 16,152,485 gas | [`0xf49d…cc68`](https://sepolia.basescan.org/tx/0xf49dee61d492ab3cd8221a381e77319cb950a22fdd06a9af3dd58e36a98ccc68) |
+| P2 | Mint Spend [`0x3E70…70d3`](https://sepolia.basescan.org/address/0x3E70dEf169bE696D922C987B09F1bd705Df070d3), same | owner (Rabby) | success, 16,152,485 gas | [`0xefd8…c892`](https://sepolia.basescan.org/tx/0xefd8d77b36f78b2b4b8a4cac6c7c1c45a1273763d71194f2c139aec26d30c892) |
+| P3 | Sign 2 Vault + 2 Spend batches; the page downloads the two signed packages | owner (Rabby) | done | — |
+| P4 | `pnpm submit-signed`: Vault guard batch | Vault broadcaster | record COMPLETED | [`0x4c79…c9b4`](https://sepolia.basescan.org/tx/0x4c7931f4425cd844f870bd58bb8d659f01b1a67bf9ead3b2773ff42ebd30c9b4) |
+| P5 | `pnpm submit-signed`: Vault role batch | Vault broadcaster | record COMPLETED | [`0xf425…da95`](https://sepolia.basescan.org/tx/0xf42591d9f49e48e32cd603c6d7f7b2d74f736171a9e6e48969d4b921ae59da95) |
+| P6 | `pnpm submit-signed`: Spend guard batch | Spend broadcaster | record COMPLETED | [`0xb400…c31a`](https://sepolia.basescan.org/tx/0xb4004b81d0534ef6d214a2d375f9cdacd917fd7fa96086267438d6dfd79cc31a) |
+| P7 | `pnpm submit-signed`: Spend role batch | Spend broadcaster | record COMPLETED | [`0xa85d…afe7`](https://sepolia.basescan.org/tx/0xa85dab02e50cb2435158d9d637f9fd602a1a2e5163d88dfbbfa1a24071b0afe7) |
+| P8 | Read back Vault and Spend, wallet-free (`readProtection`) | script | Protected, both | — |
+
+Read back: both accounts minted by the official BasicFactory; whitelist under `niyamPay` exactly `[0x25B9…016d]`; no
+role holds native transfer, `transfer`, `transferFrom` or `approve`; time lock 86,400 s. Before P4 the owner clicked
+Read back on the page and got "Not protected yet" (whitelist `[]`, `niyamPay` on no role): correct for that moment, since
+the signed batches were not on-chain yet. The page now says "Signed, not submitted yet" in that state.
 
 ## 10. A governed agent: can request, cannot pay
 

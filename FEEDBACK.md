@@ -214,3 +214,8 @@ three attempts ended in *"Transaction relay error - FAILED_TIMEOUT"* (Smart Tran
 ([ENFORCEMENT_FINDINGS §9](docs/ENFORCEMENT_FINDINGS.md#9-browser-provisioning-run-base-sepolia-84532)). For a
 self-owner mint from a consumer wallet this is an onboarding blocker. Request: a mint path that leaves headroom under the
 cap (a lighter clone initialisation, or a two-step deploy then initialise), and a docs line on the gas a mint needs.
+A second wallet, the same day: Rabby sent the mint from the deployed site (no relay failure), but ignored the page's gas
+limit and sent its own estimate, 150,000; two mints reverted out of gas
+([`0x0f75…bc02`](https://sepolia.basescan.org/tx/0x0f750043e45fb015f72d5774cb9e5199a92e91c7c174c3d58e1f446f53f2bc02),
+[`0x01d0…059d`](https://sepolia.basescan.org/tx/0x01d0dc2fa00cd3b26810645d06648c3653ab72118aa18991b5e8fb76f7f3059d)) until
+the gas limit was set to 16,777,216 by hand. So with either wallet a consumer cannot mint without a manual step.
