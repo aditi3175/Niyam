@@ -1079,3 +1079,16 @@ a[href*="basescan.org"][target="_blank"]:not(.ext)::after { content: "\00a0↗";
 }
 .addr-row a.addr::after { content: none; } /* a full address breaks anywhere: its arrow would sit alone on a line; the card has its own tx ↗ and Copy */
 .home .stats-runs { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.88rem; }
+
+/* /provision: wallet-free read-back of accounts already provisioned */
+.check-accts { margin-top: 3.5rem; padding-top: 2rem; border-top: 1px solid var(--line); }
+.check-accts h2 { margin: 0 0 0.4rem; font-size: 1.4rem; }
+.check-accts > p { margin: 0.2rem 0; }
+.check-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 0.8rem; align-items: end; margin-top: 1rem; }
+.check-form label { display: grid; gap: 0.3rem; font-weight: 600; font-size: 0.9rem; min-width: 0; }
+.check-form input { font: 0.9rem var(--mono); padding: 0.55rem 0.7rem; border: 1px solid var(--faint); border-radius: 8px; background: var(--panel); min-width: 0; }
+.check-form button { border-radius: 999px; padding: 0.6rem 1.4rem; }
+@media (max-width: 40rem) { .check-form { grid-template-columns: minmax(0, 1fr); } }
+.check-ok { margin-top: 1rem; border: 1px solid var(--ok); background: var(--ok-bg); border-radius: 10px; padding: 0.8rem 1rem; }
+.check-ok p { margin: 0; color: var(--ok); }
+.check-ok ul, .check-accts .error-box ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }

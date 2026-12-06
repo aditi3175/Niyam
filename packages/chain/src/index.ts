@@ -272,3 +272,18 @@ export async function auditPermissions(pub: PublicClient, chain: Chain, account:
   }
   return { ok, notes, held, niyamPayBitmap };
 }
+
+/**
+ * Wallet-free read-back of any account (the /provision "Check an account" box): which factory minted it, who holds
+ * each role, whom `niyamPay` may pay, and whether any role holds native transfer, transfer, transferFrom or approve.
+ * `owner()` is public; every other getter is read as that owner (an eth_call, no signature).
+ */
+export async function readProtection(pub: PublicClient, chain: Chain, net: NetworkConfig, account: Address) {
+  const owner = (await new GuardController(pub, undefined, account, chain).owner()) as Address;
+  const official = Boolean(await new BasicFactory(pub, undefined, net.contracts.BasicFactory, chain).isClone(account));
+  const roles = await readRoles(pub, chain, account, owner);
+  const payees = (await new GuardController(pub, undefined, account, chain, owner).getFunctionWhitelistTargets(NIYAM_PAY_SELECTOR, owner)) as Address[];
+  const audit = await auditPermissions(pub, chain, account, owner, { whitelist: { [NIYAM_PAY_SELECTOR]: payees } });
+  const forbidden = [...new Set(Object.values(audit.held).flat())];
+  return { account, official, owner, broadcasters: roles.broadcasters, recovery: roles.recovery, timeLockPeriodSec: roles.timeLockPeriodSec, payees, forbidden, protected: official && forbidden.length === 0 };
+}

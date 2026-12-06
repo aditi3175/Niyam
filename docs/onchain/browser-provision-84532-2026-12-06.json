@@ -137,7 +137,8 @@
    "title": "Read back Vault and Spend on the page (auditPermissions, expected payees = what the owner signed)",
    "sender": "owner (page, localhost)",
    "verdict": "PASS",
-   "note": "clicked by the owner; reported done"
+   "note": "clicked by the owner on the localhost page; the page showed \"Protected\" for both accounts (owner's report)",
+   "result": "Protected (Vault and Spend), as reported by the owner"
   }
  ],
  "readBack": {

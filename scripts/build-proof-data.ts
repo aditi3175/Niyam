@@ -12,6 +12,7 @@
  *  - the newest complete agent proof (docs/onchain/agent-proof-84532-*.json, `pnpm agent-proof -- --record`) and its
  *    approval, once recorded (docs/onchain/agent-approve-84532-*.json, `pnpm agent-proof approve -- --record`);
  *  - the "Who holds what" table in README.md, copied cell for cell;
+ *  - the newest browser-wallet provisioning run (docs/onchain/browser-provision-84532-*.json, ENFORCEMENT_FINDINGS §9);
  *  - the newest poisoning survey (docs/survey/poisoning-*.json, not the .full file): subjects and those with a look-alike pair.
  * Full addresses stay in the data; the page truncates them when it renders.
  */
@@ -35,6 +36,8 @@ const clockFiles = files.filter((f) => f.startsWith('clock-84532-'));
 const agentFile = files.filter((f) => f.startsWith('agent-proof-84532-')).reverse().find((f) => { const j = read(f); return !j.stoppedReason && j.a1 && j.steps.every((x: any) => x.verdict === 'PASS'); });
 if (!agentFile) throw new Error('No complete agent-proof evidence (docs/onchain/agent-proof-84532-*.json).');
 const agentRun = read(agentFile);
+const browserFile = files.filter((f) => f.startsWith('browser-provision-84532-')).reverse()[0];
+const browser = browserFile ? read(browserFile) : undefined;
 const surveyFile = readdirSync('docs/survey').filter((f) => /^poisoning-[\d-]+\.json$/.test(f)).sort().reverse()[0];
 if (!surveyFile) throw new Error('No docs/survey/poisoning-*.json.');
 const survey = JSON.parse(readFileSync(`docs/survey/${surveyFile}`, 'utf8')).summary;
@@ -124,11 +127,13 @@ const runs = [
     refused: groups.filter((g) => g.id !== 'other').flatMap((g) => g.rows).filter((r) => r.source === proofFile && r.ok && reverted(r.actual)).length },
   { id: 'agent', name: 'the run with your agent', at: agentRun.startedAt as string, file: agentFile, steps: agentRun.steps.length, failed: agentRun.steps.filter((s: Step) => s.verdict === 'FAIL').length,
     refused: agentRun.steps.filter((s: Step) => s.verdict === 'PASS' && reverted(s.actual)).length },
+  ...(browser ? [{ id: 'browser', name: 'the browser-wallet run', at: browser.steps[0].at as string, file: browserFile!, steps: browser.steps.length,
+    failed: browser.steps.filter((s: Step) => s.verdict === 'FAIL').length, refused: browser.steps.filter((s: Step) => s.verdict === 'PASS' && reverted(s.actual ?? '')).length }] : []),
 ];
 const totals = { runs: runs.length, steps: runs.reduce((n, r) => n + r.steps, 0), failed: runs.reduce((n, r) => n + r.failed, 0), refused: runs.reduce((n, r) => n + r.refused, 0) };
 
 const data = {
-  sources: [proofFile, provFile, ...cancelFiles, ...clockFiles, agentFile, ...(agentApproveFile ? [agentApproveFile] : []), 'README.md#who-holds-what', `docs/survey/${surveyFile}`],
+  sources: [proofFile, provFile, ...cancelFiles, ...clockFiles, agentFile, ...(agentApproveFile ? [agentApproveFile] : []), 'README.md#who-holds-what', ...(browserFile ? [browserFile] : []), `docs/survey/${surveyFile}`],
   runs,
   totals,
   run: { at: proof.startedAt, packages: proof.packages, network: proof.network, steps: steps.length, failed: steps.filter((s) => s.verdict === 'FAIL').length },
@@ -143,6 +148,9 @@ const data = {
   groups,
   clocks,
   agent,
+  // the accounts minted from a browser wallet (§9), prefilled in /provision's wallet-free read-back
+  browserRun: browser ? { file: browserFile, at: browser.steps[0].at as string, owner: browser.roles.owner.address as string,
+    vault: browser.accounts.vault, spend: browser.accounts.spend, payees: browser.readBack.expectedPayees as string[] } : null,
   survey: { file: `docs/survey/${surveyFile.replace(/\.json$/, '.md')}`, subjects: survey.subjects as number, withLookalikePair: survey.withHighPair as number },
 };
 const text = JSON.stringify(data, null, 1) + '\n';

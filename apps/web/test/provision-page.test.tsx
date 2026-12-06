@@ -55,3 +55,24 @@ for (const x of EXAMPLES) {
     assert.ok(!/<details[^>]*class="apps-fold"[^>]*open/.test(html), 'apps start folded');
   });
 }
+
+test('/provision: a wallet-free "Check an account already provisioned" box, prefilled with the browser-wallet run', async () => {
+  const { PROOF } = await import('../app/proof-data');
+  const { CheckAccounts, verdictLines } = await import('../app/check-account');
+  const run = PROOF.browserRun!;
+  const html = renderToStaticMarkup(<CheckAccounts />);
+  assert.match(html, /Check an account already provisioned/);
+  assert.match(html, /No wallet\./);
+  assert.ok(html.includes(`value="${run.vault.address}"`) && html.includes(`value="${run.spend.address}"`), 'prefilled from proof-data');
+  assert.ok(text(html).includes(`our run on ${run.at.slice(0, 10)} →`));
+  assert.ok(html.includes(`href="${run.vault.link}"`) && html.includes(`href="${run.spend.link}"`), 'Basescan links');
+  assert.ok(!/Connect wallet/.test(html), 'no wallet anywhere in the box');
+  const base = { account: run.vault.address, official: true, owner: run.owner, broadcasters: ['0x36dcED39A3344c3f72b0ea580cFB6c0b41858c13'], recovery: '0x76F3B83F2a6B14864A34BD630D08713fa3d70090', timeLockPeriodSec: 86_400n, payees: run.payees, forbidden: [] as string[], protected: true };
+  const ok = verdictLines(base);
+  assert.ok(ok.ok);
+  assert.ok(ok.lines.includes('No role holds native transfer, transfer, transferFrom or approve.'));
+  assert.ok(ok.lines.some((l) => l.startsWith('Time lock: 1 day.')));
+  const bad = verdictLines({ ...base, forbidden: ['approve(address,uint256)'], protected: false });
+  assert.ok(!bad.ok && bad.lines.some((l) => /A role holds approve/.test(l)));
+  assert.ok(verdictLines({ ...base, official: false, protected: false }).lines[0]!.startsWith('Not minted by the official'));
+});

@@ -517,7 +517,7 @@ broadcaster `0x3840…f7b4`, guardian `0x76F3…0090`: four distinct keys, check
 | P5 | `pnpm submit-signed`: Vault role batch | Vault broadcaster | record COMPLETED | [`0xb24d…8e2f`](https://sepolia.basescan.org/tx/0xb24d91fd00389c19bd22d1c3effca6279758d3eb932de8ddd3734bbe171c8e2f) |
 | P6 | `pnpm submit-signed`: Spend guard batch | Spend broadcaster | record COMPLETED | [`0x0777…5f8e`](https://sepolia.basescan.org/tx/0x07774600324b4cb95709abe9d9da0bd67f38aa995d53864d4fde5c0e30105f8e) |
 | P7 | `pnpm submit-signed`: Spend role batch | Spend broadcaster | record COMPLETED | [`0x7d59…e97e`](https://sepolia.basescan.org/tx/0x7d596321599733a36f7fcf8e19a046c345abf3f2770944e776e11baf7194e97e) |
-| P8 | Read back Vault and Spend on the page | owner (page) | clicked by the owner | — |
+| P8 | Read back Vault and Spend on the page | owner (page) | "Protected" for both (owner's report) | — |
 
 **Independent read-back** (a script, not the page, over the public RPC): on both accounts the whitelist under
 `niyamPay` (`0x846cbbd7`) is exactly `[0x25B9…016d]`, the rulebook's one payee; no role holds native transfer,

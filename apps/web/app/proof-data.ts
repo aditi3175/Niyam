@@ -32,6 +32,8 @@ export interface ProofData {
   };
   /** The newest poisoning survey: how many active Base wallets were sampled, and how many had a look-alike pair. */
   survey: { file: string; subjects: number; withLookalikePair: number };
+  /** The accounts minted from a browser wallet (ENFORCEMENT_FINDINGS §9), for /provision's wallet-free read-back. */
+  browserRun: { file: string; at: string; owner: string; vault: { address: string; link: string; mintLink: string }; spend: { address: string; link: string; mintLink: string }; payees: string[] } | null;
 }
 
 export const PROOF = raw as unknown as ProofData;

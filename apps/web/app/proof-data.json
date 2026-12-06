@@ -7,6 +7,7 @@
   "clock-84532-2-2026-12-05T15-07-05-169Z.json",
   "agent-proof-84532-2026-12-06T00-13-55-264Z.json",
   "README.md#who-holds-what",
+  "browser-provision-84532-2026-12-06.json",
   "docs/survey/poisoning-2026-12-04.json"
  ],
  "runs": [
@@ -27,11 +28,20 @@
    "steps": 17,
    "failed": 0,
    "refused": 6
+  },
+  {
+   "id": "browser",
+   "name": "the browser-wallet run",
+   "at": "2026-12-06T04:29:22.000Z",
+   "file": "browser-provision-84532-2026-12-06.json",
+   "steps": 8,
+   "failed": 0,
+   "refused": 0
   }
  ],
  "totals": {
-  "runs": 2,
-  "steps": 54,
+  "runs": 3,
+  "steps": 62,
   "failed": 0,
   "refused": 30
  },
@@ -808,6 +818,24 @@
    "requestLink": "https://sepolia.basescan.org/tx/0x21e7eb8d75942af619a1166b0b6467a48984f28cfcb1025d69a9d5db258e8d13",
    "approval": null
   }
+ },
+ "browserRun": {
+  "file": "browser-provision-84532-2026-12-06.json",
+  "at": "2026-12-06T04:29:22.000Z",
+  "owner": "0xB508a41DDeDF9aBC7CfE20E2454b8196EBE09f98",
+  "vault": {
+   "address": "0x0Fdda69C04BF1f86B941164eCC7cb610FCD77C12",
+   "link": "https://sepolia.basescan.org/address/0x0Fdda69C04BF1f86B941164eCC7cb610FCD77C12",
+   "mintLink": "https://sepolia.basescan.org/tx/0x882c730d3fdb6e62dd13c8e9409d7468940df758356641bda1c60aba6e652289"
+  },
+  "spend": {
+   "address": "0xf19a39771f310FBe27A04DDf678935f62507A9D3",
+   "link": "https://sepolia.basescan.org/address/0xf19a39771f310FBe27A04DDf678935f62507A9D3",
+   "mintLink": "https://sepolia.basescan.org/tx/0x7a746b2a2d999d34719420bfc5e66a87d2db35f8a06e99959f7305ee684a0aef"
+  },
+  "payees": [
+   "0x25B9d186A368DB5867C50B56F43B2F08cd3a016d"
+  ]
  },
  "survey": {
   "file": "docs/survey/poisoning-2026-12-04.md",

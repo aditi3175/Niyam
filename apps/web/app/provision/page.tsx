@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { NETWORKS } from '@niyam/config';
 import { ScanForm } from '../scan-form';
 import { pageMeta } from '../page-meta';
+import { CheckAccounts } from '../check-account';
 
 export const metadata: Metadata = pageMeta('Provision your own accounts', 'Mint a time-locked Vault and a fast Spend account from your own wallet, with the rules Niyam read from your history.');
 
@@ -18,6 +19,7 @@ export default async function ProvisionPage({ searchParams }: { searchParams: Pr
       </header>
       <ScanForm provision initialAddress={q.address ?? ''} initialExample={q.example}
         networks={Object.values(NETWORKS).map((n) => ({ key: n.key, name: n.name, explorer: n.explorer }))} />
+      <CheckAccounts />
     </main>
   );
 }
